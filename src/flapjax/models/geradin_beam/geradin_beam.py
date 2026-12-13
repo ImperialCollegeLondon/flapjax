@@ -30,12 +30,15 @@ def generate_geradin_beam(
         .at[:, direction_index]
         .set(jnp.linspace(0, length, n_nodes))
     )
-    struct = BeamStructure(
-        num_nodes=n_nodes, connectivity=conn, y_vector=y_vect[None, :]
-    )
-
     k_coeffs = jnp.full(6, 1e12)
     k_coeffs = k_coeffs.at[1:3].set(3.231e8)
     k_coeffs = k_coeffs.at[4:6].set(9.345e6)
-    struct.set_design_variables(coords, jnp.diag(k_coeffs), m_cs)
-    return struct
+
+    return BeamStructure(
+        num_nodes=n_nodes,
+        connectivity=conn,
+        y_vector=y_vect[None, :],
+        coords=coords,
+        k_cs=jnp.diag(k_coeffs),
+        m_cs=m_cs,
+    )

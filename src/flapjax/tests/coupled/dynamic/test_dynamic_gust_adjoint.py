@@ -8,7 +8,7 @@ from flapjax.coupled.data_structures import AeroelasticFullStates
 from flapjax.coupled.gradients.data_structures import AeroelasticGradsToCompute
 from flapjax.models.cantilever_wing.cantilever_wing import generate_cantilever_wing
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.utils.data_structures import ConvergenceSettings
+from flapjax.utils.data_structures import AdjointSolverSettings, ConvergenceSettings
 
 # Discretisation parameters shared across all tests
 u_inf = jnp.array((10.0, 0.0, 0.1))
@@ -114,7 +114,7 @@ class TestDynamicGustAdjoint:
             objective=_dynamic_objective,
             approx_grads=False,
             grads_to_compute=grads_to_compute,
-            matrix_free=cls.matrix_free,
+            solver_settings=AdjointSolverSettings(matrix_free=cls.matrix_free),
         )
 
     def test_gust_amplitude_gradient(self):

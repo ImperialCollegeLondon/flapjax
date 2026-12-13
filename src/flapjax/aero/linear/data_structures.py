@@ -10,7 +10,6 @@ from jax import numpy as jnp
 
 from flapjax.aero.data_structures import AeroCase
 from flapjax.algebra.array_utils import ArrayList
-from flapjax.plotting.pvd import write_pvd
 
 
 @dataclass
@@ -78,6 +77,10 @@ class AeroLinearResult:
         :param index: Index or slice of time steps to plot. If None, plot all time steps.
         :param plot_wake: If True, plot the wake grid
         """
+
+        # local import to defer vtk
+        from flapjax.plotting.pvd import write_pvd
+
         if isinstance(index, slice):
             index_ = jnp.arange(self.n_tstep)[index]
         elif isinstance(index, Sequence):
@@ -169,5 +172,5 @@ class AeroLinearResult:
             exclude_edge=self.reference.exclude_edge,
             free_wake=self.reference.free_wake,
             gamma_dot_relaxation=self.reference.gamma_dot_relaxation,
-            batch_size=1,  # chosen default value
+            batch_size=None,  # auto-sized, as for UVLM
         )

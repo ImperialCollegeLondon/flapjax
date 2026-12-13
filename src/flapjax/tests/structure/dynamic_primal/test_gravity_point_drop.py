@@ -43,7 +43,7 @@ class TestXGravityPointDrop:
         init_cond.v_dot = init_cond.v_dot.at[:, cls.g_direction_index].set(cls.g)
 
         output = struct.dynamic_solve(
-            init_state=init_cond,
+            init_case=init_cond,
             n_tstep=n_tstep,
             dt=dt,
             f_ext_follower=None,

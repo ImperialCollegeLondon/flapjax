@@ -20,8 +20,6 @@ from flapjax.aero.utils import (
 )
 from flapjax.algebra.array_utils import ArrayList
 from flapjax.algebra.base import finite_difference
-from flapjax.plotting.aerogrid import plot_grid_to_vtk
-from flapjax.plotting.pvd import write_pvd
 from flapjax.utils.utils import index_to_arr, make_pytree
 
 
@@ -520,6 +518,10 @@ class AeroCase:
             Ignored for snapshots.
         :return: Sequence of paths to the saved PVD (batched) or VTU (snapshot) files.
         """
+
+        # local import to defer vtk
+        from flapjax.plotting.pvd import write_pvd
+
         directory_path = Path(directory)
         directory_path.mkdir(parents=True, exist_ok=True)
 
@@ -802,6 +804,10 @@ class _AeroSurfacePlot:
             plot_bound: bool = True,
             plot_wake: bool = True,
     ) -> Sequence[Path]:
+
+        # local import to defer vtk
+        from flapjax.plotting.aerogrid import plot_grid_to_vtk
+
         Path(directory).mkdir(parents=True, exist_ok=True)
         paths: list[Path] = []
         if plot_bound:

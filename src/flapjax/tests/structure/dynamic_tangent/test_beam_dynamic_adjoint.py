@@ -10,6 +10,7 @@ from flapjax.structure import (
     StructureFullStates,
 )
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
+from flapjax.utils.data_structures import AdjointSolverSettings
 
 
 class TestBeamTranslationAdjoint:
@@ -51,21 +52,21 @@ class TestBeamTranslationAdjoint:
             (n_nodes - 1, 6),
         )
 
-        init_state = beam.reference_configuration(
+        init_case = beam.reference_configuration(
             use_f_ext_follower=True, prescribed_dofs=()
         ).to_dynamic()
         v_dot_init = jnp.linalg.solve(
             beam.assemble_matrix_from_entries(beam.make_m_t(d=d_ref)),
             jnp.zeros(n_nodes * 6).at[0].set(f_mag),
         ).reshape(n_nodes, 6)
-        init_state.a = v_dot_init
-        init_state.v_dot = v_dot_init
-        init_state.f_ext_follower = (
-            cast(Array, init_state.f_ext_follower).at[0, 0].set(f_mag)
+        init_case.a = v_dot_init
+        init_case.v_dot = v_dot_init
+        init_case.f_ext_follower = (
+            cast(Array, init_case.f_ext_follower).at[0, 0].set(f_mag)
         )
 
         solution = beam.dynamic_solve(
-            init_state=init_state,
+            init_case=init_case,
             n_tstep=n_tstep,
             dt=dt,
             f_ext_follower=f_ext,
@@ -99,7 +100,7 @@ class TestBeamTranslationAdjoint:
             structure=solution,
             objective=objective,
             dt=dt,
-            matrix_free=matrix_free,
+            solver_settings=AdjointSolverSettings(matrix_free=matrix_free),
             p_q0_p_x=None,
             grads_to_compute=StructureGradsToCompute(
                 k_cs=True,

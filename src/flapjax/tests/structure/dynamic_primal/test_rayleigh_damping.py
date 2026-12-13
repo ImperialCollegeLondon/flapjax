@@ -97,7 +97,7 @@ class TestRayleighDamping:
         f_beam = jnp.zeros((n_tstep, CantileverBase.n_nodes, 6)).at[:, -1, 2].set(0.3)
 
         nl_sol = beam.dynamic_solve(
-            init_state=None,
+            init_case=None,
             prescribed_dofs=tuple(range(6)),
             f_ext_dead=f_beam,
             f_ext_follower=None,

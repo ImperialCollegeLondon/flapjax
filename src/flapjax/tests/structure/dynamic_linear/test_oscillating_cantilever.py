@@ -70,7 +70,7 @@ class TestOscillatingCantileverDead:
         f_beam = f_beam.at[:, -1, 2].set(1.0)  # tip load
 
         nl_sol = cls.beam.dynamic_solve(
-            init_state=None,
+            init_case=None,
             prescribed_dofs=tuple(range(6)),
             f_ext_dead=f_beam if cls.is_dead else None,
             f_ext_follower=None if cls.is_dead else f_beam,
@@ -123,7 +123,7 @@ class TestOscillatingCantileverDead:
 
         # nonlinear case
         nl_sol = cls.beam.dynamic_solve(
-            init_state=ref,
+            init_case=ref,
             prescribed_dofs=tuple(range(6)),
             f_ext_dead=f_ext_perturb if cls.is_dead else None,
             f_ext_follower=None if cls.is_dead else f_ext_perturb,

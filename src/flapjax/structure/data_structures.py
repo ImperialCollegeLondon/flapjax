@@ -14,8 +14,6 @@ from jax import numpy as jnp
 from flapjax.aero.data_structures import AeroCase
 from flapjax.aero.gradients.data_structures import AeroFullStates
 from flapjax.algebra.array_utils import ArrayList, ArrayListShape
-from flapjax.plotting.beam import BeamVTUSeries, plot_beam_to_vtk
-from flapjax.plotting.pvd import write_pvd
 from flapjax.structure.gradients.data_structures import StructureFullStates
 from flapjax.structure.utils import (
     apply_frame_transform,
@@ -28,6 +26,7 @@ from flapjax.utils.print_utils import warn
 from flapjax.utils.utils import index_to_arr, make_pytree
 
 if TYPE_CHECKING:
+    from flapjax.plotting.beam import BeamVTUSeries
     from flapjax.structure.gradients.beam import BeamStructure
 
 
@@ -546,6 +545,11 @@ class StructureCase:
         :param n_interp: Number of interpolation points to add between each element for smoother visualisation.
         :param index: For batched Structures only, time step indices to plot.
         """
+
+        # local import to defer vtk
+        from flapjax.plotting.beam import BeamVTUSeries
+        from flapjax.plotting.pvd import write_pvd
+
         if self.is_batched:
             index_ = index_to_arr(index=index, n_entries=self.n_tstep)
             directory_path = Path(directory).resolve()
@@ -579,6 +583,10 @@ class StructureCase:
 
     def _plot_single(self, directory: os.PathLike | str, n_interp: int) -> Path:
         """Create a single VTU for this snapshot."""
+
+        # local import to defer vtk
+        from flapjax.plotting.beam import plot_beam_to_vtk
+
         # represent all vectors in the inertial frame
         data = deepcopy(self)
         data.to_global()

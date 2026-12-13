@@ -10,6 +10,7 @@ from flapjax.structure import (
     StructureFullStates,
 )
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
+from flapjax.utils.data_structures import AdjointSolverSettings
 
 
 class TestLumpedMassTranslationAdjoint:
@@ -45,18 +46,18 @@ class TestLumpedMassTranslationAdjoint:
         f_ext = jnp.zeros((n_tstep, n_nodes, 6))
         f_ext = f_ext.at[:, 0, 0].set(f_mag)
 
-        init_state = beam.reference_configuration(
+        init_case = beam.reference_configuration(
             use_f_ext_follower=True, prescribed_dofs=()
         ).to_dynamic()
-        init_state.a = init_state.a.at[0, 0].set(f_mag / m_l[0, 0, 0])
-        init_state.v_dot = init_state.v_dot.at[0, 0].set(f_mag / m_l[0, 0, 0])
-        assert init_state.f_ext_follower is not None, (
+        init_case.a = init_case.a.at[0, 0].set(f_mag / m_l[0, 0, 0])
+        init_case.v_dot = init_case.v_dot.at[0, 0].set(f_mag / m_l[0, 0, 0])
+        assert init_case.f_ext_follower is not None, (
             "Initial state has no f_ext_follower"
         )
-        init_state.f_ext_follower = init_state.f_ext_follower.at[0, 0].set(f_mag)
+        init_case.f_ext_follower = init_case.f_ext_follower.at[0, 0].set(f_mag)
 
         solution = beam.dynamic_solve(
-            init_state=init_state,
+            init_case=init_case,
             n_tstep=n_tstep,
             dt=dt,
             f_ext_follower=f_ext,
@@ -94,7 +95,7 @@ class TestLumpedMassTranslationAdjoint:
                 f_ext_follower=True,
                 f_ext_dead=True,
             ),
-            matrix_free=matrix_free,
+            solver_settings=AdjointSolverSettings(matrix_free=matrix_free),
         )
 
         f_follower_grad = cast(Array, grads.f_ext_follower)[0, :, 0, 0].sum()

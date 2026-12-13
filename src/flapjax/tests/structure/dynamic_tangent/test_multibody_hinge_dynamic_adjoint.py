@@ -12,6 +12,7 @@ from flapjax.structure import (
     StructureFullStates,
 )
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
+from flapjax.utils.data_structures import AdjointSolverSettings
 
 
 class TestMultibodyHingeDynamicAdjoint:
@@ -37,7 +38,7 @@ class TestMultibodyHingeDynamicAdjoint:
         def run_primal(case) -> StructureCase:
             init = case.reference_configuration().to_dynamic()
             return case.dynamic_solve(
-                init_state=init,
+                init_case=init,
                 n_tstep=n_tstep,
                 dt=dt,
                 f_ext_dead=make_f_ext(case.n_nodes),
@@ -65,7 +66,7 @@ class TestMultibodyHingeDynamicAdjoint:
             structure=solution,
             objective=objective,
             dt=dt,
-            matrix_free=matrix_free,
+            solver_settings=AdjointSolverSettings(matrix_free=matrix_free),
             p_q0_p_x=None,
             approx_grads=False,
             grads_to_compute=StructureGradsToCompute(k_cs=True, m_cs=True),

@@ -3,6 +3,7 @@ from __future__ import annotations
 import jax.numpy as jnp
 
 from flapjax.models.cantilever_wing.cantilever_wing import generate_cantilever_wing
+from flapjax.utils.data_structures import ModalFilter
 
 C_REF = 1.0
 RHO_REF = 1.225
@@ -39,15 +40,15 @@ class TestModalRescaled:
     def test_identity_rescale(self):
         """Rescaling with the reference inputs should give the same result."""
         n_modes = 8
-        kwargs = {
-            "n_modes": n_modes,
-            "remove_complex_conjugate": True,
-            "sort": "frequency",
-            "min_struct_content": 0.0,
-        }
-        evals_modal, _ = self.linear_ref.modal(**kwargs)
+        mode_filter = ModalFilter(
+            n_modes=n_modes,
+            remove_complex_conjugate=True,
+            sort="frequency",
+            min_struct_content=0.0,
+        )
+        evals_modal, _ = self.linear_ref.modal(mode_filter=mode_filter)
         evals_rescaled, _ = self.linear_ref.modal_rescaled(
-            velocity=U_REF, density=RHO_REF, chord=C_REF, **kwargs
+            velocity=U_REF, density=RHO_REF, chord=C_REF, mode_filter=mode_filter
         )
 
         assert jnp.allclose(evals_modal, evals_rescaled, rtol=1e-10, atol=1e-12), (
@@ -59,16 +60,16 @@ class TestModalRescaled:
     def test_velocity_density_rescale(self):
         """Rescaled aeroelastic eigenvalues must match a full re-linearisation."""
         n_modes = 8
-        kwargs = {
-            "n_modes": n_modes,
-            "remove_complex_conjugate": True,
-            "sort": "frequency",
-            "min_struct_content": 0.05,
-        }
-        evals_rescaled, _ = self.linear_ref.modal_rescaled(
-            velocity=U_TEST, density=RHO_TEST, chord=C_REF, **kwargs
+        mode_filter = ModalFilter(
+            n_modes=n_modes,
+            remove_complex_conjugate=True,
+            sort="frequency",
+            min_struct_content=0.05,
         )
-        evals_truth, _ = self.linear_test.modal(**kwargs)
+        evals_rescaled, _ = self.linear_ref.modal_rescaled(
+            velocity=U_TEST, density=RHO_TEST, chord=C_REF, mode_filter=mode_filter
+        )
+        evals_truth, _ = self.linear_test.modal(mode_filter=mode_filter)
 
         # pair by damped frequency then compare both real and imaginary parts
         idx_r = jnp.argsort(jnp.abs(evals_rescaled.imag))

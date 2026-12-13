@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -25,17 +24,22 @@ from flapjax.algebra.array_utils import (
 )
 from flapjax.algebra.base import ADMode, JacOptions, jacrev_custom
 from flapjax.algebra.se3 import exp_se3, ha_to_ha_tilde
-from flapjax.coupled import AeroelasticCase
 from flapjax.coupled.linear.data_structures import (
     AeroelasticInputUnflattened,
     AeroelasticLinearResult,
     AeroelasticOutputUnflattened,
     AeroelasticStateUnflattened,
 )
-from flapjax.plotting.modal import plot_modes_vtu
+from flapjax.structure.data_structures import AeroelasticCase
 from flapjax.structure.linear.linear_beam import LinearBeam
 from flapjax.structure.utils import get_solve_dofs
 from flapjax.utils.constants import BASE_LOBATTO_ORDER
+from flapjax.utils.data_structures import (
+    DEFAULT_MODAL_FILTER,
+    DEFAULT_MODAL_OUTPUT,
+    ModalFilter,
+    ModalOutputSettings,
+)
 from flapjax.utils.linear import (
     LinearComponent,
     LinearModel,
@@ -982,49 +986,22 @@ class LinearCoupled(
 
     def modal(
             self,
-            n_modes: int | None = None,
-            freq_range: tuple[float | Array, float | Array] = (0.0, jnp.inf),
-            damp_range: tuple[float | Array, float | Array] = (-jnp.inf, jnp.inf),
-            min_struct_content: float | Array = 0.0,
-            remove_complex_conjugate: bool = True,
-            plot_eigvals: bool = False,
-            sort: Literal["frequency", "damping"] = "frequency",
-            plot_xlim: tuple[float, float] = (-500.0, 50.0),
-            plot_ylim: tuple[float, float] = (-400.0, 400.0),
-            n_plot_vtk: int = 0,
-            vtu_directory: os.PathLike | str = "./modal",
-            n_phase: int = 8,
-            n_interp: int = 0,
-            max_disp: float = 0.2,
-            max_ang: float = 0.2,
-            max_gamma: float = 100.0,
+            mode_filter: ModalFilter = DEFAULT_MODAL_FILTER,
+            output: ModalOutputSettings = DEFAULT_MODAL_OUTPUT,
     ) -> tuple[Array, Array]:
         r"""
         Compute stability eigenvalues of the linear system A matrix.
-        :param n_modes: Number of modes to be kept. If None, all eigenvalues are returned.
-        :param freq_range: (min, max) natural frequency window in Hz. Modes outside are pushed past the
-        truncation and dropped when n_modes is set.
-        :param damp_range: (min, max) damping-ratio window. Modes outside are pushed past the truncation and
-        dropped when n_modes is set.
-        :param min_struct_content: Minimum fraction of eigenvector energy that must live in the beam
-        ``(q, q_dot)`` states in range `[0, 1]`. Modes below this threshold (typically wake convection modes) are pushed
-        past the truncation.
-        :param remove_complex_conjugate: If true, one mode from each complex-conjugate pair is dropped.
-        :param plot_eigvals: If true, plot the eigenvalues with Matplotlib.
-        :param sort: Method for sorting eigenvalues before truncation, can be either "frequency" or "damping".
-        :param plot_xlim: Range of real component to be used for plotting.
-        :param plot_ylim: Range of imaginary component to be used for plotting.
-        :param n_plot_vtk: Number of modes (starting from the most damped) to write to VTK for visualisation. Set to 0
-        to skip plotting.
-        :param vtu_directory: Directory for plotting vtu files, defaults to "./modal".
-        :param n_phase: Number of phase samples of the complex eigenvector to plot per mode.
-        :param n_interp: Number of interpolation points to add along each beam element in the beam VTU output.
-        :param max_disp: Maximum linear displacement used to normalise the plotted mode shape (in reference units).
-        :param max_ang: Maximum angular displacement used to normalise the plotted mode shape.
-        :param max_gamma: Maximum circulation used to normalise the plotted mode shape.
+        :param mode_filter: Which modes to keep and how to order them. See
+        :class:`~flapjax.utils.data_structures.ModalFilter`.
+        :param output: Plotting and VTK-export options. See
+        :class:`~flapjax.utils.data_structures.ModalOutputSettings`.
         :return: Tuple of (continuous-time eigenvalues, eigenvectors) of the system A matrix: eigenvalues
             ``(n_out,)`` and eigenvectors ``(n_out, n_states)``.
         """
+
+        # local import to defer vtk
+        from flapjax.plotting.modal import plot_modes_vtu
+
 
         evals_d, evecs = jnp.linalg.eig(self.sys.a)
         evals = jnp.log(evals_d) / self.dt  # convert to continuous time
@@ -1036,7 +1013,7 @@ class LinearCoupled(
 
         freq_natural_hz = omega_natural / (2.0 * jnp.pi)
 
-        match sort:
+        match mode_filter.sort:
             case "frequency":
                 idx = omega_natural.argsort()
             case "damping":
@@ -1044,7 +1021,7 @@ class LinearCoupled(
 
         # push conjugate partners past the truncation point (indexed by original position, then re-sorted so it
         # aligns with `idx`). Stable-argsort preserves the primary sort within each group.
-        if remove_complex_conjugate:
+        if mode_filter.remove_complex_conjugate:
             partner = conjugate_partner_mask(
                 freq_hz=freq_natural_hz, damping=damping, tiebreaker=evals.real
             )
@@ -1062,30 +1039,30 @@ class LinearCoupled(
         # push modes outside the requested natural-frequency / damping window to the back so truncation to
         # n_modes keeps only the in-range ones.
         in_range = (
-                (freq_natural_hz[idx] >= freq_range[0])
-                & (freq_natural_hz[idx] <= freq_range[1])
-                & (damping[idx] >= damp_range[0])
-                & (damping[idx] <= damp_range[1])
-                & (struct_content[idx] >= min_struct_content)
+                (freq_natural_hz[idx] >= mode_filter.freq_range[0])
+                & (freq_natural_hz[idx] <= mode_filter.freq_range[1])
+                & (damping[idx] >= mode_filter.damp_range[0])
+                & (damping[idx] <= mode_filter.damp_range[1])
+                & (struct_content[idx] >= mode_filter.min_struct_content)
         )
         idx = idx[jnp.argsort(~in_range, stable=True)]
 
-        if n_modes is not None:
-            idx = idx[:n_modes]
+        if mode_filter.n_modes is not None:
+            idx = idx[:mode_filter.n_modes]
 
         freq_damped_ordered = omega_damped[idx] / (2.0 * jnp.pi)
         freq_natural_ordered = omega_natural[idx] / (2.0 * jnp.pi)
         damping_ordered = damping[idx]
 
         # write to console
-        if n_modes is not None:
+        if mode_filter.n_modes is not None:
             print_table_line(inner_width=71)
             jax_print(
                 "| Mode | Damped Frequency [Hz] | Natural Frequency [Hz] | Damping Ratio |",
                 verbose_level="normal",
             )
             print_table_line(inner_width=71)
-            for i_mode in range(n_modes):
+            for i_mode in range(mode_filter.n_modes):
                 jax_print(
                     "| {mode:>4d} | {freq_damped:>21.3f} | {freq_natural:>22.3f} | {damp:>13.6f} |",
                     mode=i_mode + 1,
@@ -1096,21 +1073,21 @@ class LinearCoupled(
                 )
             print_table_line(inner_width=71)
 
-        if plot_eigvals:
+        if output.plot_eigvals:
             _, ax = plt.subplots()
             ax.scatter(
                 evals.real,
                 evals.imag,
             )
-            ax.set_xlim(*plot_xlim)
-            ax.set_ylim(*plot_ylim)
+            ax.set_xlim(*output.plot_xlim)
+            ax.set_ylim(*output.plot_ylim)
             ax.set_xlabel("Re(eig) [1/s]")
             ax.set_ylabel("Im(eig) [1/s]")
             ax.set_title("Eigenvalues")
             plt.show()
 
-        if n_plot_vtk > 0:
-            evecs_ordered = evecs[:, idx[:n_plot_vtk]].T  # (m, n_states)
+        if output.n_plot_vtk > 0:
+            evecs_ordered = evecs[:, idx[:output.n_plot_vtk]].T  # (m, n_states)
 
             q_mode = evecs_ordered[
                 :, self.state_slices["q"].slices
@@ -1118,7 +1095,7 @@ class LinearCoupled(
             if self.structure.modal_states:
                 q_mode = self.structure.modal_to_nodal(q_mode)  # (m, n_free_dof)
             q_full = (
-                jnp.zeros((n_plot_vtk, self.n_nodes * 6), dtype=complex)
+                jnp.zeros((output.n_plot_vtk, self.n_nodes * 6), dtype=complex)
                 .at[:, self.free_dofs]
                 .set(q_mode)
             )
@@ -1135,7 +1112,7 @@ class LinearCoupled(
                 )
                 return ArrayList(
                     [
-                        evecs_ordered[:, s].reshape((n_plot_vtk, *shape))
+                        evecs_ordered[:, s].reshape((output.n_plot_vtk, *shape))
                         for s, shape in zip(component.slices, component.shapes)
                     ]
                 )
@@ -1146,19 +1123,19 @@ class LinearCoupled(
 
             plot_modes_vtu(
                 reference=self.reference,
-                directory=vtu_directory,
-                q_full=q_full.reshape(n_plot_vtk, self.n_nodes, 6),
+                directory=output.vtu_directory,
+                q_full=q_full.reshape(output.n_plot_vtk, self.n_nodes, 6),
                 freqs=freq_damped_ordered,
                 dampings=damping_ordered,
                 gamma_b_full=gamma_b_full,
                 gamma_w_full=gamma_w_full,
                 zeta_w_full=zeta_w_full,
                 uvlm=self.aero.case,
-                n_phase=n_phase,
-                n_interp=n_interp,
-                max_disp=max_disp,
-                max_ang=max_ang,
-                max_gamma=max_gamma,
+                n_phase=output.n_phase,
+                n_interp=output.n_interp,
+                max_disp=output.max_disp,
+                max_ang=output.max_ang,
+                max_gamma=output.max_gamma,
             )
 
         return evals[idx], evecs[:, idx].T
@@ -1168,12 +1145,7 @@ class LinearCoupled(
             velocity: float | Array | None = None,
             density: float | Array | None = None,
             chord: float | Array | None = None,
-            n_modes: int | None = None,
-            freq_range: tuple[float | Array, float | Array] = (0.0, jnp.inf),
-            damp_range: tuple[float | Array, float | Array] = (-jnp.inf, jnp.inf),
-            min_struct_content: float | Array = 0.0,
-            remove_complex_conjugate: bool = True,
-            sort: Literal["frequency", "damping"] = "frequency",
+            mode_filter: ModalFilter = DEFAULT_MODAL_FILTER,
     ) -> tuple[Array, Array]:
         r"""
         Compute eigenvalues of the rescaled linear system at a new velocity, density, and chord length without
@@ -1184,12 +1156,8 @@ class LinearCoupled(
             If ``None``, the reference density is kept unchanged.
         :param chord: Reference chord length(s) at the new condition(s), scalar or broadcastable with ``velocity``.
             If ``None``, the reference chord is kept unchanged.
-        :param n_modes: Number of modes to keep. If ``None``, all eigenvalues are returned.
-        :param freq_range: (min, max) natural frequency window in Hz.
-        :param damp_range: (min, max) damping-ratio window.
-        :param min_struct_content: Minimum structural eigenvector energy fraction in ``[0, 1]``.
-        :param remove_complex_conjugate: Drop one partner from each conjugate pair.
-        :param sort: Sort eigenvalues by ``"frequency"`` or ``"damping"``.
+        :param mode_filter: Which modes to keep and how to order them. See
+            :class:`~flapjax.utils.data_structures.ModalFilter`.
         :return: Tuple of (continuous-time eigenvalues, eigenvectors) of the rescaled system(s).
             Eigenvalues are ``(n_out,)`` and eigenvectors ``(n_out, n_states)`` for scalar inputs, or
             ``(*n_points, n_out)`` and ``(*n_points, n_out, n_states)`` respectively for batched inputs.
@@ -1278,13 +1246,13 @@ class LinearCoupled(
             omega_natural = omega_damped / jnp.sqrt(1.0 - damping ** 2)
             freq_natural_hz = omega_natural / (2.0 * jnp.pi)
 
-            match sort:
+            match mode_filter.sort:
                 case "frequency":
                     idx = omega_natural.argsort()
                 case "damping":
                     idx = damping.argsort()
 
-            if remove_complex_conjugate:
+            if mode_filter.remove_complex_conjugate:
                 partner = conjugate_partner_mask(
                     freq_hz=freq_natural_hz, damping=damping, tiebreaker=evals.real
                 )
@@ -1298,16 +1266,16 @@ class LinearCoupled(
                              ) / evec_sq.sum(axis=0)
 
             in_range = (
-                    (freq_natural_hz[idx] >= freq_range[0])
-                    & (freq_natural_hz[idx] <= freq_range[1])
-                    & (damping[idx] >= damp_range[0])
-                    & (damping[idx] <= damp_range[1])
-                    & (struct_content[idx] >= min_struct_content)
+                    (freq_natural_hz[idx] >= mode_filter.freq_range[0])
+                    & (freq_natural_hz[idx] <= mode_filter.freq_range[1])
+                    & (damping[idx] >= mode_filter.damp_range[0])
+                    & (damping[idx] <= mode_filter.damp_range[1])
+                    & (struct_content[idx] >= mode_filter.min_struct_content)
             )
             idx = idx[jnp.argsort(~in_range, stable=True)]
 
-            if n_modes is not None:
-                idx = idx[:n_modes]
+            if mode_filter.n_modes is not None:
+                idx = idx[:mode_filter.n_modes]
 
             return evals[idx], evecs[:, idx].T
 

@@ -530,8 +530,9 @@ def generate_simple_hale(
         mirror_point=jnp.zeros(3) if half_model else None,
         mirror_normal=jnp.array((0.0, 1.0, 0.0)) if half_model else None,
     )
-    wing = CoupledAeroelastic(aero=aero, structure=structure)
-    wing.set_design_variables(
+    return CoupledAeroelastic(
+        aero=aero,
+        structure=structure,
         coords=coords,
         k_cs=jnp.stack([k_cs_wing, k_cs_fuselage, k_cs_tail], axis=0),
         m_cs=(
@@ -555,5 +556,3 @@ def generate_simple_hale(
         },
         orientation_euler=jnp.array((roll, alpha, beta)),
     )
-
-    return wing

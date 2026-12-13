@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping, Sequence
 from functools import partial
-from typing import TYPE_CHECKING, ClassVar, Literal, overload
+from typing import TYPE_CHECKING, ClassVar, Literal, Self, overload
 
 import equinox.internal as eqxi
 import jax
@@ -23,7 +23,6 @@ from flapjax.algebra.se3 import (
     t_se3,
 )
 from flapjax.algebra.so3 import vec_to_skew
-from flapjax.plotting.modal import plot_modes_vtu
 from flapjax.structure.constraints import HardConstraint, SoftConstraint
 from flapjax.structure.data_structures import (
     AeroelasticCase,
@@ -52,6 +51,7 @@ from flapjax.utils.constants import BASE_LEGENDRE_ORDER, BASE_LOBATTO_ORDER
 from flapjax.utils.data_structures import ConvergenceSettings, ConvergenceStatus
 from flapjax.utils.linear import conjugate_partner_mask
 from flapjax.utils.print_utils import (
+    VerbosityLevel,
     get_verbosity,
     jax_print,
     map_verbosity_level,
@@ -59,9 +59,14 @@ from flapjax.utils.print_utils import (
     warn,
 )
 from flapjax.utils.utils import (
+    KEEP,
+    Keep,
+    RequiredAttr,
     check_type,
+    keep_or,
     make_pytree,
     nested_list_to_tuple,
+    pytree_clone,
 )
 
 if TYPE_CHECKING:
@@ -130,45 +135,18 @@ class BaseBeamStructure:
             if con.node_j is not None
         )
 
-    @property
-    def k_cs(self) -> Array:
-        if self._k_cs is None:
-            raise ValueError("k_cs has not been set")
-        return self._k_cs
+    # design variables that must be set (via set_design_variables) before they can be read
+    k_cs = RequiredAttr[Array]()
+    m_cs = RequiredAttr[Array]()
+    m_lumped = RequiredAttr[Array]()
+    time_integrator = RequiredAttr[TimeIntegrator]()
 
-    @k_cs.setter
-    def k_cs(self, value: Array | None) -> None:
-        self._k_cs = value
-
-    @property
-    def m_cs(self) -> Array:
-        if self._m_cs is None:
-            raise ValueError("m_cs has not been set")
-        return self._m_cs
-
-    @m_cs.setter
-    def m_cs(self, value: Array | None) -> None:
-        self._m_cs = value
-
-    @property
-    def m_lumped(self) -> Array:
-        if self._m_lumped is None:
-            raise ValueError("m_lumped has not been set")
-        return self._m_lumped
-
-    @m_lumped.setter
-    def m_lumped(self, value: Array | None) -> None:
-        self._m_lumped = value
-
-    @property
-    def time_integrator(self) -> TimeIntegrator:
-        if self._time_integrator is None:
-            raise ValueError("time_integrator has not been set")
-        return self._time_integrator
-
-    @time_integrator.setter
-    def time_integrator(self, value: TimeIntegrator | None) -> None:
-        self._time_integrator = value
+    # backing fields written by RequiredAttr.__set__, assigned directly only for their initial unset value
+    # declared so that the reads which must tolerate an unset value resolve statically
+    _k_cs: Array | None
+    _m_cs: Array | None
+    _m_lumped: Array | None
+    _time_integrator: TimeIntegrator | None
 
     def __init__(
             self,
@@ -188,6 +166,13 @@ class BaseBeamStructure:
             beta_k: float = 0.0,
             struct_convergence_settings: ConvergenceSettings = DEFAULT_STRUCT_CONVERGENCE_SETTINGS,
             constraints: (Mapping[str, SoftConstraint | HardConstraint] | None) = None,
+            *,
+            coords: Array | None = None,
+            k_cs: Array | None = None,
+            m_cs: Array | None = None,
+            m_lumped: Array | None = None,
+            orientation_euler: Array | None = None,
+            thrust_reference: Mapping[str, Array | float] | None = None,
     ) -> None:
         r"""
         Initialise BaseBeamStructure class with all non-design parameters.
@@ -213,6 +198,18 @@ class BaseBeamStructure:
         :param beta_k: Stiffness-proportional Rayleigh damping coefficient.
         :param struct_convergence_settings: Structure convergence settings.
         :param constraints: Named dict ``{name: constraint}``, or None, which add
+        :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``. Supplying this (together
+        with ``k_cs``) sets the design variables during construction, so that the returned object is immediately
+        usable; otherwise call :meth:`set_design_variables` before solving.
+        :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``. See ``coords``.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``. Only used when ``coords`` and
+        ``k_cs`` are given; ``None`` then requests a zero mass matrix.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``. Only used when ``coords`` and ``k_cs``
+        are given.
+        :param orientation_euler: Euler angles in radians to rotate the reference configuration by, ``(3, )``. Only
+        used when ``coords`` and ``k_cs`` are given.
+        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``. Only used when ``coords`` and
+        ``k_cs`` are given.
         """
 
         check_type(num_nodes, int)
@@ -283,9 +280,9 @@ class BaseBeamStructure:
         self.x0_reference: Array = jnp.zeros((num_nodes, 3))  # unoriented
         self.x0: Array = jnp.zeros((num_nodes, 3))  # oriented
 
-        self.m_cs = None
-        self.k_cs = None
-        self.m_lumped = None
+        self._m_cs = None
+        self._k_cs = None
+        self._m_lumped = None
         self.use_lumped_mass: bool = m_lumped_index is not None
 
         # initialise auxiliary arrays
@@ -381,9 +378,27 @@ class BaseBeamStructure:
         self.alpha_m: float = float(alpha_m)
         self.beta_k: float = float(beta_k)
 
-        self.time_integrator = None
+        self._time_integrator = None
 
         self.constraints: dict[str, SoftConstraint | HardConstraint] = named_constraints
+
+        # optionally set the design variables now, so that the object is complete after construction
+        _dv_given = {
+            "coords": coords,
+            "k_cs": k_cs,
+            "m_cs": m_cs,
+            "m_lumped": m_lumped,
+            "orientation_euler": orientation_euler,
+            "thrust_reference": thrust_reference,
+        }
+        if coords is not None and k_cs is not None:
+            self.set_design_variables(**_dv_given)
+        elif any(v is not None for v in _dv_given.values()):
+            raise ValueError(
+                "Design variables passed to the constructor must include at least `coords` and `k_cs`; "
+                f"got {sorted(k for k, v in _dv_given.items() if v is not None)}. Pass none of them to set "
+                "the design variables later via set_design_variables()."
+            )
 
     def set_design_variables(
             self,
@@ -394,19 +409,25 @@ class BaseBeamStructure:
             orientation_euler: Array | None = None,
             thrust_reference: Mapping[str, Array | float] | None = None,
             *,
-            remove_checks: bool = False,
+            skip_checks: bool = False,
     ) -> None:
         r"""
         Set design variables and compute initial configuration dependent quantities.
+
+        Every design variable must be supplied. To change only some of them, use
+        :meth:`update_design_variables` (in place) or :meth:`with_design_variables` (returns a copy).
+
         :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``.
         :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
-        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
-        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``. Passing ``None`` requests a
+        zero mass matrix.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``. Passing ``None`` leaves any existing
+        lumped masses unchanged.
         :param orientation_euler: Euler angles in radians which to rotate the reference configuration by, ``(3, )``. This rotation
         is performed about the origin, and will default to the identity is no Array is passed. These are rotated in
         z-y-x order.
         :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``.
-        :param remove_checks: Flag to ignore input checks, used when function is JIT compiled.
+        :param skip_checks: Flag to ignore input checks, used when function is JIT compiled.
         """
 
         # orientation
@@ -442,7 +463,7 @@ class BaseBeamStructure:
         check_arr_shape(k_cs, (None, 6, 6), "k_cs")
 
         if (
-                not remove_checks
+                not skip_checks
                 and k_cs.shape[0] != jnp.unique_values(jnp.array(self.k_cs_index)).size
         ):
             warn(
@@ -451,7 +472,7 @@ class BaseBeamStructure:
 
         self.k_cs = k_cs
         if m_cs is None:
-            if not remove_checks and self.use_gravity and m_lumped is None:
+            if not skip_checks and self.use_gravity and m_lumped is None:
                 warn(
                     "No mass matrices provided, but gravity is enabled. Assuming zero mass.",
                 )
@@ -465,7 +486,7 @@ class BaseBeamStructure:
         check_arr_shape(m_cs_, (None, 6, 6), "m_cs")
 
         if (
-                not remove_checks
+                not skip_checks
                 and m_cs_.shape[0] != jnp.unique_values(jnp.array(self.m_cs_index)).size
                 and m_cs is not None
         ):
@@ -486,7 +507,7 @@ class BaseBeamStructure:
                 check_arr_shape(v, (1,), f"thrust_reference[{k}]")
 
         if m_lumped is not None:
-            if not remove_checks:
+            if not skip_checks:
                 check_arr_shape(m_lumped, (None, 6, 6), "m_lumped")
 
                 if self.m_lumped_index is None:
@@ -497,7 +518,7 @@ class BaseBeamStructure:
                         "Number of entries in m_lumped does not match number of indices in m_lumped_index."
                     )
 
-            self.m_lumped = m_lumped
+            self._m_lumped = m_lumped
 
         # obtain initial orientation and length
         x_elem = jnp.take(
@@ -506,7 +527,7 @@ class BaseBeamStructure:
         dx = x_elem[:, 1, :] - x_elem[:, 0, :]  # (n_elem, 3)
 
         # ensure out-of-plane vector and beam vector are not collinear
-        if not remove_checks and jnp.any(
+        if not skip_checks and jnp.any(
                 jnp.linalg.norm(jnp.cross(dx, self.y_vector_reference_arr, 1, 1), axis=-1)
                 < 1e-6
         ):
@@ -550,6 +571,79 @@ class BaseBeamStructure:
             con.resolve_hg_ref(self.hg0)
         for con in self.multibody_constraints:
             con.resolve_hg_ref(self.hg0)
+
+    def update_design_variables(
+            self,
+            coords: Array | Keep = KEEP,
+            k_cs: Array | Keep = KEEP,
+            m_cs: Array | None | Keep = KEEP,
+            m_lumped: Array | None | Keep = KEEP,
+            orientation_euler: Array | None | Keep = KEEP,
+            thrust_reference: Mapping[str, Array | float] | None | Keep = KEEP,
+            *,
+            skip_checks: bool = False,
+    ) -> None:
+        r"""
+        Update a subset of the design variables in place, leaving the rest at their current values. Any argument left
+        as :data:`~flapjax.utils.utils.KEEP` reuses the value currently held by this object, so a parameter sweep need
+        only pass what actually varies.
+
+        Note that ``None`` is not the same as :data:`KEEP` — passing ``m_cs=None`` explicitly requests a
+        zero mass matrix.
+
+        :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``.
+        :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``, or None for zero mass.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``.
+        :param orientation_euler: Euler angles in radians to rotate the reference configuration by, ``(3, )``.
+        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``.
+        :param skip_checks: Flag to ignore input checks, used when the function is JIT compiled.
+        """
+        # read the private backing fields: the public properties raise when a design variable has not yet
+        # been set, but KEEP must tolerate that and simply pass the unset value straight through
+        k_cs_ = keep_or(k_cs, self._k_cs)
+        if k_cs_ is None:
+            raise ValueError("k_cs has not been set, so it must be supplied here")
+        self.set_design_variables(
+            coords=keep_or(coords, self.x0_reference),
+            k_cs=k_cs_,
+            m_cs=keep_or(m_cs, self._m_cs),
+            m_lumped=keep_or(m_lumped, self._m_lumped),
+            orientation_euler=keep_or(orientation_euler, self.orientation_euler),
+            thrust_reference=keep_or(thrust_reference, self.thrust_reference),
+            skip_checks=skip_checks,
+        )
+
+    def with_design_variables(
+            self,
+            coords: Array | Keep = KEEP,
+            k_cs: Array | Keep = KEEP,
+            m_cs: Array | None | Keep = KEEP,
+            m_lumped: Array | None | Keep = KEEP,
+            orientation_euler: Array | None | Keep = KEEP,
+            thrust_reference: Mapping[str, Array | float] | None | Keep = KEEP,
+            *,
+            skip_checks: bool = False,
+    ) -> Self:
+        r"""
+        Return a copy of this object with a subset of the design variables updated.
+
+        Functional counterpart to :meth:`update_design_variables`, which leaves ``self`` untouched. This
+        removes the need to ``deepcopy`` before each evaluation of a design sweep. Arguments are as for
+        :meth:`update_design_variables`.
+        :return: Updated copy of ``self``.
+        """
+        inner = pytree_clone(self)
+        inner.update_design_variables(
+            coords=coords,
+            k_cs=k_cs,
+            m_cs=m_cs,
+            m_lumped=m_lumped,
+            orientation_euler=orientation_euler,
+            thrust_reference=thrust_reference,
+            skip_checks=skip_checks,
+        )
+        return inner
 
     def get_design_variables(
             self,
@@ -1118,6 +1212,10 @@ class BaseBeamStructure:
         :return: Tuple of natural frequencies (n_free_dof), damping ratios (n_free_dof), and mode shapes with no
          normalisation ``(n_modes, n_free_dof)``.
         """
+
+        # local import to defer vtk
+        from flapjax.plotting.modal import plot_modes_vtu
+
         freqs, damping, modes, *_ = self.base_modal(
             case=case,
             freq_range=freq_range,
@@ -2465,6 +2563,58 @@ class BaseBeamStructure:
         prescribed_dofs_: tuple[int, ...] = self.make_prescribed_dofs_tuple(
             prescribed_dofs
         )
+
+        if print_header and map_verbosity_level(get_verbosity()) >= map_verbosity_level(
+                "normal"
+        ):
+            ConvergenceStatus.print_header(dynamic=False)
+
+        result = self._static_solve_jit(
+            prescribed_dofs=prescribed_dofs_,
+            f_ext_follower=f_ext_follower,
+            f_ext_dead=f_ext_dead,
+            f_ext_aero=f_ext_aero,
+            load_steps=load_steps,
+            postprocess_constraints=postprocess_constraints,
+            verbosity_level=get_verbosity(),
+        )
+
+        if print_header and map_verbosity_level(get_verbosity()) >= map_verbosity_level(
+                "normal"
+        ):
+            ConvergenceStatus.print_line(dynamic=False)
+
+        return result
+
+    @partial(
+        jax.jit,
+        static_argnames=(
+                "prescribed_dofs",
+                "load_steps",
+                "postprocess_constraints",
+                "verbosity_level",
+        ),
+    )
+    def _static_solve_jit(
+            self,
+            prescribed_dofs: tuple[int, ...],
+            f_ext_follower: Array | None,
+            f_ext_dead: Array | None,
+            f_ext_aero: Array | None,
+            load_steps: int,
+            postprocess_constraints: bool,
+            verbosity_level: VerbosityLevel,
+    ) -> StructureCase:
+        r"""
+        Compiled core of :meth:`static_solve`. The table header and footer stay in the caller so they are emitted per
+        call rather than per trace.
+
+        :param verbosity_level: Verbosity active at the call site. Only used to key the compilation cache - the body
+        reads the level through ``get_verbosity()`` as usual.
+        """
+        del verbosity_level  # static jit cache key only
+
+        prescribed_dofs_ = prescribed_dofs
         solve_dofs: Array = jnp.array(
             get_solve_dofs(n_dof=self.n_dof, prescribed_dofs=prescribed_dofs_)
         )
@@ -2611,11 +2761,6 @@ class BaseBeamStructure:
 
             return hg_solve
 
-        if print_header and map_verbosity_level(get_verbosity()) >= map_verbosity_level(
-                "normal"
-        ):
-            ConvergenceStatus.print_header(dynamic=False)
-
         # solve for each load step
         hg = jax.lax.fori_loop(
             0,
@@ -2623,11 +2768,6 @@ class BaseBeamStructure:
             lambda *args: convergence_loop(*args),
             self.hg0,
         )
-
-        if print_header and map_verbosity_level(get_verbosity()) >= map_verbosity_level(
-                "normal"
-        ):
-            ConvergenceStatus.print_line(dynamic=False)
 
         # postprocess final results
         d, eps, f_ext_dead_local, f_ext_aero_local, f_grav, f_int, _, _, f_res = (
@@ -2726,8 +2866,58 @@ class BaseBeamStructure:
     ) -> StructureCase | AeroelasticCase:
         r"""
         Generic dynamic solver. Both the structural dynamic solve, and aeroelastic dynamic solve, are formed as wrappers
-        of this
+        of this.
+
+        This is a thin wrapper around :meth:`_base_dynamic_solve_jit`, which carries the ``jax.jit`` that lets repeated
+        solves reuse one trace. The current verbosity is forwarded as a static argument so that changing it invalidates
+        the cache rather than silently replaying the level that was active when the solver was first traced.
         """
+
+        return self._base_dynamic_solve_jit(
+            struct_case=struct_case,
+            struct_convergence_status=struct_convergence_status,
+            t=t,
+            solve_dofs=solve_dofs,
+            load_steps=load_steps,
+            f_ext_dead=f_ext_dead,
+            f_ext_follower=f_ext_follower,
+            thrust_t=thrust_t,
+            aero_obj=aero_obj,
+            aero_case=aero_case,
+            fsi_convergence_status=fsi_convergence_status,
+            cs_ang_t=cs_ang_t,
+            cs_vel_t=cs_vel_t,
+            verbosity_level=get_verbosity(),
+        )
+
+    @partial(
+        jax.jit,
+        static_argnames=("solve_dofs", "load_steps", "verbosity_level"),
+    )
+    def _base_dynamic_solve_jit(
+            self,
+            struct_case: StructureCase,
+            struct_convergence_status: ConvergenceStatus,
+            t: Array,
+            solve_dofs: tuple[int, ...],
+            load_steps: int,
+            f_ext_dead: Array | None,
+            f_ext_follower: Array | None,
+            thrust_t: dict[str, Array],
+            aero_obj: DynamicAeroSolver | None,
+            aero_case: AeroCase | None,
+            fsi_convergence_status: ConvergenceStatus | None,
+            cs_ang_t: dict[str, Array] | None,
+            cs_vel_t: dict[str, Array] | None,
+            verbosity_level: VerbosityLevel,
+    ) -> StructureCase | AeroelasticCase:
+        r"""
+        Compiled core of :meth:`base_dynamic_solve`.
+
+        :param verbosity_level: Verbosity active at the call site. Only used to key the compilation cache - the body
+        reads the level through ``get_verbosity()`` as usual.
+        """
+        del verbosity_level  # static jit cache key only
 
         if not (0.0 < self.relaxation_factor <= 1.0):
             raise ValueError("Relaxation factor must be in range (0, 1]")
@@ -3632,7 +3822,7 @@ class BaseBeamStructure:
 
     def dynamic_solve(
             self,
-            init_state: StructureCase | None,
+            init_case: StructureCase | None,
             n_tstep: int,
             dt: Array | float,
             prescribed_dofs: Sequence[int] | Array | slice | int | None = None,
@@ -3644,7 +3834,7 @@ class BaseBeamStructure:
     ) -> StructureCase:
         r"""
         Perform dynamic solve of the structure under external loads
-        :param init_state: Initial state of the structure, either static or a
+        :param init_case: Initial state of the structure, either static or a
         dynamic snapshot. If None, the reference configuration is used with zero
         velocities.
         :param prescribed_dofs: Degrees of freedom which are prescribed (not solved for). If None, inherit
@@ -3671,9 +3861,9 @@ class BaseBeamStructure:
 
         if prescribed_dofs is None:
             # inherit prescribed dofs from initial state
-            if init_state is None:
-                raise ValueError("prescribed_dofs cannot be None if init_state is None")
-            prescribed_dofs = init_state.prescribed_dofs
+            if init_case is None:
+                raise ValueError("prescribed_dofs cannot be None if init_case is None")
+            prescribed_dofs = init_case.prescribed_dofs
 
         # degrees of freedom to solve for
         prescribed_dofs_arr = self.make_prescribed_dofs_tuple(prescribed_dofs)
@@ -3709,25 +3899,25 @@ class BaseBeamStructure:
         )
 
         def evaluate_initial_equilibrium(
-                init_state__: StructureCase,
+                init_case__: StructureCase,
         ) -> StructureCase:
             r"""
             Evaluates the forces for a given initial state to check whether it is in equilibrium. If not, a warning is
             raised with the maximum residual force. This is important to ensure that the time integration starts from a
             consistent state.
-            :param init_state__: Structure containing the initial state to evaluate.
+            :param init_case__: Structure containing the initial state to evaluate.
             :return: Structure with the forces evaluated for the initial state.
             """
             d, eps, f_ext_dead_, f_ext_aero_, f_grav, f_int, f_gyr, f_iner, f_res = (
                 self.resolve_forces(
-                    hg=init_state__.hg,
+                    hg=init_case__.hg,
                     dynamic=True,
-                    f_ext_dead=init_state__.f_ext_dead,
-                    f_ext_aero=init_state__.f_ext_aero,
-                    thrust=init_state__.thrust,
-                    f_ext_follower=init_state__.f_ext_follower,
-                    v=init_state__.v,
-                    v_dot=init_state__.v_dot,
+                    f_ext_dead=init_case__.f_ext_dead,
+                    f_ext_aero=init_case__.f_ext_aero,
+                    thrust=init_case__.thrust,
+                    f_ext_follower=init_case__.f_ext_follower,
+                    v=init_case__.v,
+                    v_dot=init_case__.v_dot,
                 )
             )
 
@@ -3741,17 +3931,17 @@ class BaseBeamStructure:
             f_elem = self.make_f_elem(eps=eps)
 
             return StructureCase(
-                hg=init_state__.hg,
+                hg=init_case__.hg,
                 conn=self.connectivity,
                 hinge_conn=self.hinge_connectivity,
                 o0=self.o0,
                 d=d,
                 eps=eps,
-                varphi=init_state__.varphi,
-                v=init_state__.v,
-                v_dot=init_state__.v_dot,
-                a=init_state__.v_dot,  # initial pseudo-acceleration set equal to initial acceleration
-                f_ext_follower=init_state__.f_ext_follower,
+                varphi=init_case__.varphi,
+                v=init_case__.v,
+                v_dot=init_case__.v_dot,
+                a=init_case__.v_dot,  # initial pseudo-acceleration set equal to initial acceleration
+                f_ext_follower=init_case__.f_ext_follower,
                 f_ext_dead=f_ext_dead_,
                 f_ext_aero=f_ext_aero_,
                 f_grav=f_grav,
@@ -3759,44 +3949,44 @@ class BaseBeamStructure:
                 f_elem=f_elem,
                 f_iner_gyr=f_iner + f_gyr,  # type: ignore
                 f_res=f_res,
-                thrust=init_state__.thrust,
+                thrust=init_case__.thrust,
                 thrust_nodes=self.thrust_nodes,
                 thrust_direction=self.thrust_direction,
-                t=init_state__.t,
-                i_ts=init_state__.i_ts,
+                t=init_case__.t,
+                i_ts=init_case__.i_ts,
                 prescribed_dofs=prescribed_dofs_arr,
             )
 
         # time steps
         t = jnp.arange(n_tstep) * dt
-        if init_state is not None and init_state.is_dynamic:
-            if init_state.is_batched:
-                t += init_state.t[0]
+        if init_case is not None and init_case.is_dynamic:
+            if init_case.is_batched:
+                t += init_case.t[0]
             else:
-                t += init_state.t
+                t += init_case.t
 
         # set up initial state
-        if init_state is None:
-            init_state_: StructureCase = self.reference_configuration(
+        if init_case is None:
+            init_case_: StructureCase = self.reference_configuration(
                 use_f_aero=f_ext_aero is not None,
                 use_f_ext_dead=f_ext_dead is not None,
                 use_f_ext_follower=f_ext_follower is not None,
                 prescribed_dofs=tuple(prescribed_dofs_arr),
             ).to_dynamic(t=None)
-        elif not init_state.is_dynamic:
-            init_state_ = init_state.to_dynamic(t=None)
-        elif not init_state.is_batched:
-            init_state_ = init_state
+        elif not init_case.is_dynamic:
+            init_case_ = init_case.to_dynamic(t=None)
+        elif not init_case.is_batched:
+            init_case_ = init_case
         else:
             raise TypeError(
-                "dynamic_solve init_state cannot be a batched Structure; pass a "
+                "dynamic_solve init_case cannot be a batched Structure; pass a "
                 "snapshot or static state"
             )
 
         # check if initial state satisfies equilibrium
-        init_state_eval = evaluate_initial_equilibrium(init_state_)
+        init_case_eval = evaluate_initial_equilibrium(init_case_)
         dynamic_struct = StructureCase.initialise(
-            initial_snapshot=init_state_eval,
+            initial_snapshot=init_case_eval,
             t=t,
             use_f_ext_follower=f_ext_follower is not None,
             use_f_ext_dead=f_ext_dead is not None,

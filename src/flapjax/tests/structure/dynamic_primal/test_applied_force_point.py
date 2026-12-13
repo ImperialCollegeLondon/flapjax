@@ -69,7 +69,7 @@ class TestLinXForcePoint:
         )
 
         output = struct.dynamic_solve(
-            init_state=init_cond,
+            init_case=init_cond,
             n_tstep=n_tstep,
             dt=dt,
             f_ext_follower=jnp.zeros((n_tstep, 1, 6))

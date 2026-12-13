@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from jax import Array
 
-from flapjax.structure import StructureCase
+from flapjax.structure.data_structures import StructureCase
 
 
 @dataclass

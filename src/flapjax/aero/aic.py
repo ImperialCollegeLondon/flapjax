@@ -7,6 +7,31 @@ from jax import numpy as jnp
 from flapjax.aero.utils import KernelFunction, mirror_grid
 from flapjax.algebra.array_utils import ArrayList, block_axis
 
+# Budget, in bytes, for the influence block one mapped batch is allowed to materialise
+AIC_BATCH_BYTES: int = 256 * 1024 ** 2
+
+
+def resolve_batch_size(
+        batch_size: int | None, n_targets: int, n_sources: int
+) -> int | None:
+    """
+    Resolve the batch size handed to ``jax.lax.map`` for a Biot-Savart pass.
+
+    An explicit ``batch_size`` is passed through untouched. ``None`` means "auto": vectorise over
+    every target at once unless that would exceed :data:`AIC_BATCH_BYTES`, in which case use the
+    largest batch that fits.
+    :param batch_size: Requested batch size, or None to size it automatically.
+    :param n_targets: Number of target points the map runs over.
+    :param n_sources: Number of source filaments each target is evaluated against.
+    :return: Batch size for ``jax.lax.map``.
+    """
+    if batch_size is not None:
+        return batch_size
+    if n_targets == 0 or n_sources == 0:
+        return None
+    bytes_per_target = n_sources * 3 * 8  # (3, ) float64 influence per source filament
+    return min(n_targets, max(1, AIC_BATCH_BYTES // bytes_per_target))
+
 
 def compute_aic_grid(
         c: Array,
@@ -23,7 +48,7 @@ def compute_aic_grid(
     :param n: Normal vectors at collocation points, ``(c_m, c_n, 3)``, or None.
     :param zeta: Grid vertices, ``(zeta_m, zeta_n, 3)``.
     :param kernel: Kernel function to compute the influence.
-    :param batch_size: Batch size for vectorising AIC computations.
+    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
     :param exclude_edge: ``(low, high)`` flags; where True, drops the source grid's ``n=0``/``n=-1`` streamwise
         filament in the m-direction.
     :return: ``(c_m, c_n, zeta_m, zeta_n, 3)`` if normal is None, else ``(c_m, c_n, zeta_m, zeta_n)``.
@@ -66,7 +91,11 @@ def compute_aic_grid(
     return jax.lax.map(
         row,
         (c.reshape(-1, 3), n.reshape(-1, 3) if n is not None else None),
-        batch_size=batch_size,
+        batch_size=resolve_batch_size(
+            batch_size,
+            n_targets=c_m * c_n,
+            n_sources=m_vect_flat.shape[0] + n_vect_flat.shape[0],
+        ),
     ).reshape(c_m, c_n, m_panels, n_panels)
 
 
@@ -86,7 +115,7 @@ def compute_aic_sys(
     :param cs: List of target points to compute the AIC at, ``(n_target,)(c_m, c_n, 3)``.
     :param ns: Bound normal vectors, ``(c_m, c_n, 3)``. If None, no projection will be done.
     :param kernels: List of kernel functions to use for each source surface, ``(n_source, )``.
-    :param batch_size: Batch size for vectorising AIC computations.
+    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
     :param mirror_normal: Normal vector to mirror across, ``(3, )``. If None, no mirroring will be done.
     :param mirror_point: Point on mirror plane, ``(3, )``. If None, no mirroring will be done.
     :param exclude_edges: Per-source-surface ``(low, high)`` edge-exclusion flags, ``(n_source, )``. If None, no
@@ -175,7 +204,7 @@ def compute_aic_solve(
     as in the dynamic case the wake influence is instead included in the boundary conditions.
     :param kernels_b: Bound grid kernels.
     :param kernels_w: Wake grid kernels.
-    :param batch_size: Batch size for vectorising AIC computations.
+    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
     :param mirror_normal: Normal vector to mirror across, ``(3, )``. If None, no mirroring will be done.
     :param mirror_point: Point on mirror plane, ``(3, )``. If None, no mirroring will be done.
     :param exclude_edges: Per-surface ``(low, high)`` edge-exclusion flags, ``(n_source, )``, applied only to the
@@ -244,7 +273,7 @@ def v_ind_vmap(
     :param zeta: Filament grid, ``(zeta_m, zeta_n, 2, 3)``.
     :param gamma: Circulation strengths, ``(zeta_m, zeta_n)``.
     :param kernel: Kernel function.
-    :param batch_size: Batch size for vectorising AIC computations.
+    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
     :return: Induced velocity, ``(c_m, c_n, 3)``.
     """
     c_m, c_n = c.shape[:2]
@@ -265,7 +294,13 @@ def v_ind_vmap(
 
         return jnp.einsum("lm,l->m", influence, gamma_flat)  # [3]
 
-    result = jax.lax.map(row, c_flat, batch_size=batch_size)  # [c_m * c_n, 3]
+    result = jax.lax.map(
+        row,
+        c_flat,
+        batch_size=resolve_batch_size(
+            batch_size, n_targets=c_m * c_n, n_sources=zeta_flat.shape[0]
+        ),
+    )  # [c_m * c_n, 3]
     return result.reshape(c_m, c_n, 3)
 
 
@@ -288,7 +323,7 @@ def compute_v_ind[T: Array | ArrayList](
     :param kernels: Kernel function.
     :param mirror_point: Mirror point, ``(3, )``. If None, no mirroring will be done.
     :param mirror_normal: Normal mirror vector, ``(3, )``. If None, no mirroring will be done.
-    :param batch_size: Batch size for vectorising AIC computations.
+    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
     :param exclude_edges: Per-source-surface ``(low, high)`` edge-exclusion flags.
     :return: Array or ArrayList of induced velocity, ``(c_m, c_n, 3)`` or ``(n_target,)(c_m, c_n, 3)``.
     """

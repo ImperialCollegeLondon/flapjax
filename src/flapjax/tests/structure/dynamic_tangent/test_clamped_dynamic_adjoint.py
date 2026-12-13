@@ -12,6 +12,7 @@ from flapjax.structure import (
     StructureFullStates,
 )
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
+from flapjax.utils.data_structures import AdjointSolverSettings
 
 
 class TestClampedBeamDynamicAdjoint:
@@ -50,7 +51,7 @@ class TestClampedBeamDynamicAdjoint:
                 prescribed_dofs=prescribed_dofs
             ).to_dynamic()
             return case.dynamic_solve(
-                init_state=init, n_tstep=n_tstep, dt=dt, f_ext_dead=f_ext
+                init_case=init, n_tstep=n_tstep, dt=dt, f_ext_dead=f_ext
             )
 
         def tip_vz(sol: StructureCase) -> float:
@@ -71,7 +72,7 @@ class TestClampedBeamDynamicAdjoint:
             structure=solution,
             objective=objective,
             dt=dt,
-            matrix_free=matrix_free,
+            solver_settings=AdjointSolverSettings(matrix_free=matrix_free),
             p_q0_p_x=None,
             approx_grads=False,
             grads_to_compute=StructureGradsToCompute(k_cs=True, m_cs=True),

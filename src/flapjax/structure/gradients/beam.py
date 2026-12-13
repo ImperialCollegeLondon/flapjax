@@ -15,9 +15,12 @@ from flapjax.algebra.base import (
     resolve_adjoint_i_ts_range,
 )
 from flapjax.algebra.se3 import exp_se3, log_se3
-from flapjax.structure import OptionalJacobians, StructureCase
 from flapjax.structure.beam import BaseBeamStructure
-from flapjax.structure.data_structures import StructureMinimalStates
+from flapjax.structure.data_structures import (
+    OptionalJacobians,
+    StructureCase,
+    StructureMinimalStates,
+)
 from flapjax.structure.gradients.data_structures import (
     StructureDesignVariables,
     StructureFullStates,
@@ -25,6 +28,10 @@ from flapjax.structure.gradients.data_structures import (
 )
 from flapjax.structure.time_integration import TimeIntegrator
 from flapjax.structure.utils import get_solve_dofs, transform_nodal_vect
+from flapjax.utils.data_structures import (
+    DEFAULT_STRUCT_ADJOINT_SOLVER_SETTINGS,
+    AdjointSolverSettings,
+)
 from flapjax.utils.print_utils import jax_print
 from flapjax.utils.utils import dv_or, make_pytree, pytree_clone
 
@@ -56,7 +63,7 @@ class BeamStructure(BaseBeamStructure):
             m_lumped=dv_or(dv.m_lumped, self._m_lumped),
             orientation_euler=dv_or(dv.orientation_euler, self.orientation_euler),
             thrust_reference=dv_or(thrust_t_dv, self.thrust_reference),
-            remove_checks=True,
+            skip_checks=True,
         )
 
         return inner_case
@@ -1081,13 +1088,12 @@ class BeamStructure(BaseBeamStructure):
             structure: StructureCase,
             objective: StructureObjectiveFunction,
             dt: Array | float,
-            matrix_free: bool = False,
             p_q0_p_x: StructureDesignVariables | None = None,
             save_adjoint: bool = False,
             approx_grads: bool = True,
             grads_to_compute: StructureGradsToCompute = GRADS_TO_COMPUTE_DEFAULT,
             i_ts_adjoint_range: tuple[int | None, int | None] = (None, None),
-            gmres_precond: bool = True,
+            solver_settings: AdjointSolverSettings = DEFAULT_STRUCT_ADJOINT_SOLVER_SETTINGS,
     ) -> tuple[StructureDesignVariables, Array | None]:
         r"""
         Dynamic structure grads problem. This computes the gradient of the objective of the dynamic response with
@@ -1099,19 +1105,18 @@ class BeamStructure(BaseBeamStructure):
         :param structure: Dynamic structure solution object.
         :param objective: Objective function :math:`j(\mathbf{x}, \mathbf{y}_i)`.
         :param dt: Timestep used for the ``base_dynamic_solve`` that produced ``structure``.
-        :param matrix_free: Whether to use matrix-free methods for solving the linear systems. Default is False, as
-        structural problems generally do not benefit from this solve.
         :param p_q0_p_x: Optional Jacobian used to describe the sensitivities of the initial structural degrees of
         freedom to the design variables.
         :param save_adjoint: Whether to save the full adjoint vectors.
         :param approx_grads: If true, some gradient contributions which are assumed to be near-zero are removed to
         decrease computational cost.
         :param grads_to_compute: Design variables with which to compute design gradients for.
+        :param solver_settings: Linear-solver settings for the adjoint sweep (matrix-free vs direct, GMRES
+        options). See :class:`~flapjax.utils.data_structures.AdjointSolverSettings`.
         :param i_ts_adjoint_range: Optional ``(start, end)`` window of time step indices over which the objective
         contributes to the gradient. ``start`` defaults to the first step (``1``) when ``None``; defining a start
         time step that is nonzero will skip the initial state adjoint contribution. ``end``, when ``None`` (the
         default), is auto-detected as the last time step at which ``objective`` has a non-zero gradient.
-        :param gmres_precond: If ``matrix_free``, precondition the GMRES solve.
         :return: Objective gradient :math:`\frac{dJ}{d\mathbf{x}}` and adjoint states
         """
 
@@ -1200,8 +1205,8 @@ class BeamStructure(BaseBeamStructure):
                 rev_i_ts=rev_i_ts_,
                 d_j_d_x_=d_j_d_x_,
                 adj_=adj_,
-                p_r_np1_p_q_n=None if matrix_free else coupling_arr,
-                adj_t_p_r_np1_p_q_n=coupling_arr if matrix_free else None,
+                p_r_np1_p_q_n=None if solver_settings.matrix_free else coupling_arr,
+                adj_t_p_r_np1_p_q_n=coupling_arr if solver_settings.matrix_free else None,
                 q_n=q_n,
                 structure=structure,
                 objective=objective,
@@ -1211,17 +1216,17 @@ class BeamStructure(BaseBeamStructure):
                 solve_dofs=solve_dofs,
                 approx_grads=approx_grads,
                 save_adjoint=save_adjoint,
-                matrix_free=matrix_free,
+                matrix_free=solver_settings.matrix_free,
                 n_j=n_j,
                 jac_options=self.JAC_OPTIONS,
                 i_ts_end=i_ts_end_adj_,
-                gmres_precond=gmres_precond,
+                gmres_precond=solver_settings.gmres_precond,
             )
 
         # coupling array is either a Jacobian or a VJP depending on if using matrix free or not
         coupling_init = (
             jnp.zeros((n_j, n_adj_dof))
-            if matrix_free
+            if solver_settings.matrix_free
             else jnp.zeros((n_adj_dof, n_adj_dof))
         )
 
@@ -1256,7 +1261,7 @@ class BeamStructure(BaseBeamStructure):
                 .reshape(n_j, -1)
             )
 
-            if matrix_free:
+            if solver_settings.matrix_free:
                 adj0 = -p_j0_solve - coupling0
             else:
                 adj0 = -p_j0_solve - (adj[1, ...] if save_adjoint else adj) @ coupling0

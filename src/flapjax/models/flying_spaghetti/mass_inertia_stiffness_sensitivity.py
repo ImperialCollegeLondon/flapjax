@@ -76,14 +76,12 @@ def solve(
     inertia_scale: float,
     bending_scale: float,
 ) -> StructureCase:
-    struct.set_design_variables(
-        coords=struct.x0_reference,
+    struct.update_design_variables(
         k_cs=build_k_cs(bending_scale),
         m_cs=build_m_cs(mass_scale, inertia_scale),
-        m_lumped=None,
     )
     return struct.dynamic_solve(
-        init_state=None,
+        init_case=None,
         n_tstep=N_TSTEP,
         dt=DT,
         f_ext_follower=None,

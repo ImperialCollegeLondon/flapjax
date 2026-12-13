@@ -14,7 +14,6 @@ from jax import numpy as jnp
 if TYPE_CHECKING:
     from flapjax.aero.data_structures import AeroCase
 from flapjax.algebra.array_utils import ArrayList, ArrayListShape, vect_to_arrs
-from flapjax.plotting.aerogrid import plot_grid_to_vtk
 from flapjax.utils.data_structures import DesignVariableEntries, DesignVariables
 from flapjax.utils.print_utils import warn
 from flapjax.utils.utils import make_pytree
@@ -288,6 +287,10 @@ class AeroDesignVariables(DesignVariables):
         :param directory: Directory in which to save the plots.
         :return: Sequence of paths of data created.
         """
+
+        # local import to defer vtk
+        from flapjax.plotting.aerogrid import plot_grid_to_vtk
+
         if self.f_size != 1:
             raise ValueError("Can only plot gradients for scalar objective functions.")
 

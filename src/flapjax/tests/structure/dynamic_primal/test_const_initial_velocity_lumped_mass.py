@@ -46,7 +46,7 @@ class TestConstVelocityLumpedMass:
         init_cond.v = v_init
 
         output = struct.dynamic_solve(
-            init_state=init_cond,
+            init_case=init_cond,
             n_tstep=n_tstep,
             dt=dt,
             f_ext_follower=None,

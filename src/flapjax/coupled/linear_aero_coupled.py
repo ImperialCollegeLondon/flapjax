@@ -17,7 +17,7 @@ from flapjax.aero.utils import compute_c, compute_nc, cs_ang_to_cs_vel
 from flapjax.algebra.array_utils import ArrayList, check_arr_shape
 from flapjax.coupled.coupled import DEFAULT_FSI_CONVERGENCE_SETTINGS
 from flapjax.coupled.data_structures import AeroelasticCase
-from flapjax.structure import BeamStructure
+from flapjax.structure.gradients.beam import BeamStructure
 from flapjax.structure.time_integration import TimeIntegrator
 from flapjax.structure.utils import get_solve_dofs
 from flapjax.utils.data_structures import ConvergenceSettings, ConvergenceStatus

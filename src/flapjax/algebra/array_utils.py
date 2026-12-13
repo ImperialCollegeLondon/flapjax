@@ -132,6 +132,30 @@ class ArrayList:
     def __init__(self, arrs: Sequence[Array]) -> None:
         self.data: list[Array] = list(arrs)
 
+    @classmethod
+    def coerce(cls, value: ArrayList | Sequence[Array] | Array, name: str) -> ArrayList:
+        r"""
+        Normalise a per-surface input to an :class:`ArrayList`.
+
+        A bare ``Array`` is treated as the single-surface case and wrapped; a ``Sequence`` of arrays
+        is converted; an existing ``ArrayList`` is returned unchanged.
+
+        :param value: Value to normalise.
+        :param name: Parameter name, used in the error message.
+        :return: ``value`` as an :class:`ArrayList`.
+        :raises TypeError: If ``value`` is none of the accepted types.
+        """
+        if isinstance(value, cls):
+            return value
+        if isinstance(value, Array):
+            return cls([value])
+        if isinstance(value, Sequence):
+            return cls(value)
+        raise TypeError(
+            f"Invalid type for `{name}`: expected ArrayList, Sequence[Array] or Array, "
+            f"got {type(value).__name__}"
+        )
+
     def __add__(self, other: ArrayList) -> ArrayList:
         return ArrayList([self.data[i] + other.data[i] for i in range(len(self.data))])
 

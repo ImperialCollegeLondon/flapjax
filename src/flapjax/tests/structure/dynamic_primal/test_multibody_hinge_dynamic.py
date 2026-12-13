@@ -52,7 +52,7 @@ class TestMultibodyHingeDynamic:
         init.v_dot = init.v_dot.at[:, :3].set(g[None, :])
 
         out = beam.dynamic_solve(
-            init_state=init,
+            init_case=init,
             n_tstep=n_tstep,
             dt=dt,
         )

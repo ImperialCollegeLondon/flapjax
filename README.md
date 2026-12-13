@@ -118,7 +118,8 @@ wing = CoupledAeroelastic(beam, uvlm)
 
 # set the design variables that describe the system
 wing.set_design_variables(
-    coords=jnp.zeros((n + 1, 3)).at[:, 1].set(jnp.linspace(0.0, b_ref, n + 1)),  # beam coordinates
+    # beam coordinates
+    coords=jnp.zeros((n + 1, 3)).at[:, 1].set(jnp.linspace(0.0, b_ref, n + 1)),
     k_cs=jnp.diag(jnp.array((1e7, 1e7, 1e7, 1e5, 1e7, 2e4))),  # cross-sectional stiffness
     m_cs=jnp.diag(jnp.full(6, 10.0)),  # cross-sectional mass
     m_lumped=None,  # no lumped masses
@@ -126,7 +127,7 @@ wing.set_design_variables(
     flowfield=OneMinusCosineFlowField(  # flowfield object describes the freestrewam
         u_inf=u_inf,
         rho=1.225,  # freestream density
-        relative_motion=True,  # relative motion True means the gust moves (False freezes it in place)
+        relative_motion=True,  # relative motion True means the gust moves
         gust_length=20.0,
         gust_amplitude=4.0,
         gust_x0=jnp.array((-25.0, 0.0, 0.0)),  # gust starts 25 m upstream of the wing
@@ -136,7 +137,7 @@ wing.set_design_variables(
 )
 
 # static aeroelastic equilibrium
-# we clamp the wing by eliminating the six root degrees of freedom (degrees of freedom are in increasing node order)
+# we clamp the wing by eliminating the six root degrees of freedom
 static_sol = wing.static_solve(prescribed_dofs=jnp.arange(6))
 
 # fly the deformed wing through the gust for 400 timesteps

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import fields, is_dataclass
-from typing import Any, Protocol, TypeVar
+from typing import Any, Protocol, Self, TypeVar, cast
 
 from jax import Array, tree_util
 from jax import numpy as jnp
@@ -72,6 +72,44 @@ def dv_or[V](dv_val: V | None, fallback: V) -> V:
     return dv_val if dv_val is not None else fallback
 
 
+class Keep:
+    r"""
+    Sentinel type for leaving design variables at their current value.
+
+    A distinct sentinel is needed because ``None`` is already a meaningful value for several
+    design variables.
+    """
+
+    _instance: Keep | None = None
+
+    def __new__(cls) -> Self:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cast(Self, cls._instance)
+
+    def __repr__(self) -> str:
+        return "KEEP"
+
+    def __bool__(self) -> bool:
+        raise TypeError(
+            "The KEEP sentinel has no truth value; compare with `is KEEP` instead."
+        )
+
+
+KEEP = Keep()
+r"""Sentinel meaning "reuse the value currently held by the object"."""
+
+
+def keep_or[V](value: V | Keep, current: V) -> V:
+    r"""
+    Resolve a possible sentinel design variable against the value currently held by the object.
+    :param value: Supplied value, or :data:`KEEP` to reuse ``current``.
+    :param current: Value currently held by the object.
+    :return: ``current`` if ``value`` is :data:`KEEP`, otherwise ``value``.
+    """
+    return current if isinstance(value, Keep) else value
+
+
 def pytree_clone[V](obj: V) -> V:
     r"""
     Cheap clone of a pytree-registered object
@@ -121,3 +159,35 @@ def nested_list_to_tuple(a: list[Any]) -> tuple[Any, ...]:
             return a_
 
     return inner_func(a)
+
+
+class RequiredAttr[V]:
+    r"""
+    Descriptor for an attribute that must be assigned before it can be read.
+
+    Replaces the repeated ``@property`` / ``@<name>.setter`` pair that raises when the backing
+    value is still ``None``.
+
+    The value is stored under ``_<name>``, so pytree flattening (which walks ``vars(self)``) and
+    any existing direct access to the private field are unaffected.
+
+    :param message: Optional override for the error raised when the attribute is unset.
+    """
+
+    def __init__(self, message: str | None = None) -> None:
+        self._message = message
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self._name = name
+        self._private = f"_{name}"
+
+    def __get__(self, obj: Any, objtype: type | None = None) -> V:
+        if obj is None:
+            return self  # type: ignore[return-value]
+        value = getattr(obj, self._private, None)
+        if value is None:
+            raise ValueError(self._message or f"{self._name} has not been set")
+        return value
+
+    def __set__(self, obj: Any, value: V | None) -> None:
+        setattr(obj, self._private, value)

@@ -59,14 +59,14 @@ def generate_cantilever_wing(
         mirror_normal=jnp.array((0.0, 1.0, 0.0)),
     )
 
-    wing = CoupledAeroelastic(beam, uvlm)
-
     beam_coords = jnp.zeros((n_nodes, 3)).at[:, 1].set(jnp.linspace(0, b_ref, n_nodes))
     grid = make_rectangular_grid(m, n, c_ref, ea)
     dt = c_ref / (jnp.linalg.norm(u_inf) * m)
     flowfield = ConstantFlowField(u_inf=u_inf, rho=rho, relative_motion=True)
 
-    wing.set_design_variables(
+    return CoupledAeroelastic(
+        beam,
+        uvlm,
         coords=beam_coords,
         k_cs=k_cs,
         m_cs=m_cs,
@@ -76,8 +76,6 @@ def generate_cantilever_wing(
         delta_w=None,
         zeta_b0=grid,
     )
-
-    return wing
 
 
 if __name__ == "__main__":

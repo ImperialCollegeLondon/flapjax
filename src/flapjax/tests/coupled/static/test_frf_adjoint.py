@@ -72,7 +72,7 @@ def _apply_dv(
             relative_motion=True,
         ),
         zeta_b0=wing.aero.zeta_b0,
-        remove_checks=True,
+        skip_checks=True,
     )
 
 

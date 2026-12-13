@@ -99,8 +99,6 @@ def generate_patil_wing(
         grid_func=aero_grid_func,  # type: ignore
     )
 
-    wing = CoupledAeroelastic(beam, uvlm)
-
     beam_coords = (
         jnp.zeros((n_nodes, 3)).at[:, 1].set(jnp.linspace(-b_ref, b_ref, n_nodes))
     )
@@ -108,7 +106,9 @@ def generate_patil_wing(
     dt = c_ref / (jnp.linalg.norm(u_inf) * m)
     flowfield = ConstantFlowField(u_inf=u_inf, rho=rho, relative_motion=True)
 
-    wing.set_design_variables(
+    return CoupledAeroelastic(
+        beam,
+        uvlm,
         coords=beam_coords,
         k_cs=k_cs,
         m_cs=m_cs,
@@ -123,5 +123,3 @@ def generate_patil_wing(
         },
         orientation_euler=jnp.array((0.0, jnp.deg2rad(5.0), 0.0)),
     )
-
-    return wing

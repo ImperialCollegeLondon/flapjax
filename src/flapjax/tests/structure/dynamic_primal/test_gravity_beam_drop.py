@@ -50,7 +50,7 @@ class TestGravityBeamDrop:
         init_cond.v_dot = init_cond.v_dot.at[:, :3].set(g_vec[None, :])
 
         output = struct.dynamic_solve(
-            init_state=init_cond,
+            init_case=init_cond,
             n_tstep=n_tstep,
             dt=dt,
             f_ext_follower=None,

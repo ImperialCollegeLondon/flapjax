@@ -73,7 +73,7 @@ class TestConstRotationalVelocity:
             init_cond.hg = init_cond.hg.at[2, beam_direction_index, 3].set(r_ext)
 
         output = struct.dynamic_solve(
-            init_state=init_cond,
+            init_case=init_cond,
             n_tstep=n_tstep,
             dt=dt,
         )

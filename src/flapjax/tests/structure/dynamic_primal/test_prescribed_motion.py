@@ -51,7 +51,7 @@ class TestPrescribedMotion:
         )
         beam = _short_beam(cls.n_nodes, constraints={"prescribed_motion": pm})
         return beam.dynamic_solve(
-            init_state=None,
+            init_case=None,
             prescribed_dofs=(),
             n_tstep=cls.n_tstep,
             dt=cls.dt,

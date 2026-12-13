@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.plotting.beam import plot_beam_to_vtk
 from flapjax.utils.data_structures import DesignVariableEntries, DesignVariables
 from flapjax.utils.utils import make_pytree
 
@@ -170,6 +169,10 @@ class StructureDesignVariables(DesignVariables):
             directory: os.PathLike | str,
             n_interp: int = 0,
     ) -> Path:
+
+        # local import to defer vtk
+        from flapjax.plotting.beam import plot_beam_to_vtk
+
         if self.f_size != 1:
             raise ValueError("Can only plot gradients for scalar objective functions.")
 

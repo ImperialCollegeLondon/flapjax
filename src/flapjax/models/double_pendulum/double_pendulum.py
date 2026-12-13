@@ -46,15 +46,6 @@ def generate_double_pendulum(
     root_hinge = GroundedHinge(node_i=0, axis=jnp.array(hinge_axis))
     mid_hinge = MultibodyHinge(node_i=n - 1, node_j=None, axis=jnp.array(hinge_axis))
 
-    beam = BeamStructure(
-        num_nodes=n_nodes,
-        connectivity=conn,
-        y_vector=jnp.array((0.0, 0.0, 1.0)),
-        constraints={"root_hinge": root_hinge, "mid_hinge": mid_hinge},
-        gravity=jnp.array(gravity) if gravity is not None else None,
-        spectral_radius=0.9,
-    )
-
     x = jnp.linspace(0.0, 2 * length, 2 * n - 1)
     coords = jnp.stack((x, jnp.zeros(n_nodes), jnp.zeros(n_nodes)), axis=1)
 
@@ -63,5 +54,16 @@ def generate_double_pendulum(
     )
     m_cs = block_diag(mass_per_length * jnp.eye(3), rotary_inertia * jnp.eye(3))
 
-    beam.set_design_variables(coords=coords, k_cs=k_cs, m_cs=m_cs)
+    beam = BeamStructure(
+        num_nodes=n_nodes,
+        connectivity=conn,
+        y_vector=jnp.array((0.0, 0.0, 1.0)),
+        constraints={"root_hinge": root_hinge, "mid_hinge": mid_hinge},
+        gravity=jnp.array(gravity) if gravity is not None else None,
+        spectral_radius=0.9,
+        coords=coords,
+        k_cs=k_cs,
+        m_cs=m_cs,
+    )
+
     return beam, root_hinge, mid_hinge

@@ -29,7 +29,7 @@ class TestParallelSpaghetti:
 
         def solve(case_):
             return case_.dynamic_solve(
-                init_state=None,
+                init_case=None,
                 n_tstep=n_tstep,
                 dt=dt,
                 f_ext_follower=None,

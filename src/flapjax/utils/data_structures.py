@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import prod
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Literal, Self
 
 import numpy as np
 from jax import Array
@@ -26,6 +27,135 @@ class ConvergenceSettings:
     abs_disp_tol: float | None
     rel_force_tol: float | None
     abs_force_tol: float | None
+
+
+@dataclass(frozen=True)
+class TrimSolverSettings:
+    r"""
+    Iteration settings for the trim solver.
+
+    Separates how the trim is solved from what is being trimmed (the DOFs, control surfaces
+    and thrust nodes, which stay on :meth:`CoupledAeroelastic.trim` itself).
+
+    :param method: ``"adjoint"`` rebuilds the trim Jacobian each iteration via the adjoint method.
+        ``"finite_difference"`` approximates the Jacobian with a forward finite-difference sweep,
+        and is usually faster for a small number of trim variables.
+    :param f_abs_tolerance: Absolute maximum force residual at the clamped nodes for convergence.
+    :param relaxation: Relaxation factor for updates to the trim degrees of freedom.
+    :param broyden_fd_step: Step size for the finite-difference bootstrap of the Broyden Jacobian.
+    :param max_iter: Maximum number of trim iterations. A warning is emitted if the routine fails
+        to converge within this limit.
+    """
+
+    method: Literal["adjoint", "finite_difference"] = "finite_difference"
+    f_abs_tolerance: float = 1e-2
+    relaxation: float = 0.9
+    broyden_fd_step: float = 1e-3
+    max_iter: int = 100
+
+
+DEFAULT_TRIM_SOLVER_SETTINGS = TrimSolverSettings()
+
+
+@dataclass(frozen=True)
+class ModalFilter:
+    r"""
+    Selection and ordering criteria for picking modes out of an eigenvalue spectrum.
+
+    Shared by :meth:`LinearCoupled.modal` and :meth:`LinearCoupled.modal_rescaled`. Frozen so that instances are
+    hashable and can be passed as a static argument to ``jax.jit``.
+
+    :param n_modes: Number of modes to keep. If None, all eigenvalues are returned.
+    :param freq_range: (min, max) natural frequency window in Hz. Modes outside are pushed past the
+        truncation and dropped when ``n_modes`` is set.
+    :param damp_range: (min, max) damping-ratio window, treated the same way as ``freq_range``.
+    :param min_struct_content: Minimum fraction of eigenvector energy that must live in the beam
+        ``(q, q_dot)`` states, in ``[0, 1]``. Modes below this threshold (typically wake convection
+        modes) are pushed past the truncation.
+    :param remove_complex_conjugate: If True, one mode from each complex-conjugate pair is dropped.
+    :param sort: Ordering applied before truncation, either ``"frequency"`` or ``"damping"``.
+    """
+
+    n_modes: int | None = None
+    freq_range: tuple[float, float] = (0.0, float("inf"))
+    damp_range: tuple[float, float] = (-float("inf"), float("inf"))
+    min_struct_content: float = 0.0
+    remove_complex_conjugate: bool = True
+    sort: Literal["frequency", "damping"] = "frequency"
+
+
+DEFAULT_MODAL_FILTER = ModalFilter()
+
+
+@dataclass(frozen=True)
+class ModalOutputSettings:
+    r"""
+    Plotting and VTK-export options for a modal analysis.
+
+    :param plot_eigvals: If True, plot the eigenvalues with Matplotlib.
+    :param plot_xlim: Range of the real component used for plotting.
+    :param plot_ylim: Range of the imaginary component used for plotting.
+    :param n_plot_vtk: Number of modes (starting from the most damped) to write to VTK. 0 disables
+        VTK output.
+    :param vtu_directory: Directory for the VTU files.
+    :param n_phase: Number of phase samples of the complex eigenvector to plot per mode.
+    :param n_interp: Number of interpolation points to add along each beam element in the VTU output.
+    :param max_disp: Maximum linear displacement used to normalise the plotted mode shape.
+    :param max_ang: Maximum angular displacement used to normalise the plotted mode shape.
+    :param max_gamma: Maximum circulation used to normalise the plotted mode shape.
+    """
+
+    plot_eigvals: bool = False
+    plot_xlim: tuple[float, float] = (-500.0, 50.0)
+    plot_ylim: tuple[float, float] = (-400.0, 400.0)
+    n_plot_vtk: int = 0
+    vtu_directory: str = "./modal"
+    n_phase: int = 8
+    n_interp: int = 0
+    max_disp: float = 0.2
+    max_ang: float = 0.2
+    max_gamma: float = 100.0
+
+
+DEFAULT_MODAL_OUTPUT = ModalOutputSettings()
+
+
+@dataclass(frozen=True)
+class AdjointSolverSettings:
+    r"""
+    Linear-solver settings for the time-domain discrete adjoint.
+    Frozen so that instances are hashable and can be passed as a static argument to ``jax.jit``.
+
+    :param matrix_free: If True, solve the reduced structural adjoint system with GMRES using a
+        matrix-free matvec instead of materialising its Jacobian via ``jax.jacrev``. If False, solve
+        it directly via a dense factorisation.
+    :param gmres_mode: If ``matrix_free``, sets the solve method for GMRES.
+    :param gmres_warm_start: If True, use the previous timestep's structural adjoint vector as the
+        first guess for the current value. Otherwise, initialise with the zero vector.
+    :param gmres_precond: If True and ``preconditioner`` is None, precondition the GMRES solve with
+        the LU factorisation of the current step's structure-only Jacobian.
+    :param gmres_restart: Number of times to restart the GMRES algorithm.
+    :param preconditioner: Optional preconditioner callable operating on the reduced structural
+        adjoint vector (size ``4 * n_solve``: ``varphi``, ``v``, ``v_dot``, ``a``), used in place of
+        the default structure-Jacobian preconditioner. Intended for profiling.
+    :param include_initial_state_grad: If False, skip the initial-equilibrium sensitivity
+        contribution. Intended for profiling only.
+    """
+
+    matrix_free: bool = True
+    gmres_mode: Literal["batched", "incremental"] = "incremental"
+    gmres_warm_start: bool = True
+    gmres_precond: bool = True
+    gmres_restart: int = 50
+    preconditioner: Callable[[Array], Array] | None = None
+    include_initial_state_grad: bool = True
+
+
+DEFAULT_ADJOINT_SOLVER_SETTINGS = AdjointSolverSettings()
+r"""Default adjoint solver settings for the coupled aeroelastic adjoint (matrix-free GMRES)."""
+
+DEFAULT_STRUCT_ADJOINT_SOLVER_SETTINGS = AdjointSolverSettings(matrix_free=False)
+r"""Default adjoint solver settings for the structure-only adjoint (direct dense solve)."""
 
 
 @make_pytree

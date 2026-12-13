@@ -1,6 +1,7 @@
 from jax import numpy as jnp
 
 from flapjax.models.simple_hale.simple_hale import generate_simple_hale
+from flapjax.utils.data_structures import TrimSolverSettings
 
 
 class TestHingedWingtipEquilibrium:
@@ -22,9 +23,8 @@ class TestHingedWingtipEquilibrium:
             thrust_nodes="thrust",
             trim_orientation="y",
             horseshoe=False,
-            trim_relaxation=0.4,
-            broyden_fd_step=1e-2,
             trim_hinges=["left_hinge", "right_hinge"],
+            solver_settings=TrimSolverSettings(relaxation=0.4, broyden_fd_step=1e-2),
         )
 
         dynamic_init = hale.initialise_dynamic(

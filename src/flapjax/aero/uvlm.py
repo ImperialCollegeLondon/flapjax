@@ -4,7 +4,7 @@ import os
 from collections.abc import Sequence
 from functools import singledispatchmethod
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, Self
 
 import jax
 import jax.numpy as jnp
@@ -48,7 +48,15 @@ from flapjax.algebra.se3 import vect_product as se3_vect_product
 from flapjax.algebra.test_routines import check_if_all_se3_a, check_if_all_se3_g
 from flapjax.structure.utils import transform_nodal_vect
 from flapjax.utils.constants import HORSESHOE_LENGTH
-from flapjax.utils.utils import dv_or, make_pytree, pytree_clone
+from flapjax.utils.utils import (
+    KEEP,
+    Keep,
+    RequiredAttr,
+    dv_or,
+    keep_or,
+    make_pytree,
+    pytree_clone,
+)
 
 if TYPE_CHECKING:
     from flapjax.aero.linear.linear_uvlm import LinearUVLM, LinearWakeType
@@ -98,65 +106,22 @@ class UVLM:
         "polar_circulation_scale",
     )
 
-    @property
-    def flowfield(self) -> FlowField:
-        if self._flowfield is None:
-            raise ValueError("flowfield has not been set")
-        return self._flowfield
+    # design variables that must be set (via set_design_variables) before they can be read
+    flowfield = RequiredAttr[FlowField]()
+    zeta_b0 = RequiredAttr[ArrayList]()
+    zeta_b_ref = RequiredAttr[ArrayList]()
+    zeta_w_ref = RequiredAttr[ArrayList]()
+    delta_w = RequiredAttr[list[Array | None]]()
+    hg_ref = RequiredAttr[Array]()
 
-    @flowfield.setter
-    def flowfield(self, value: FlowField | None) -> None:
-        self._flowfield = value
-
-    @property
-    def zeta_b0(self) -> ArrayList:
-        if self._zeta_b0 is None:
-            raise ValueError("zeta_b0 has not been set")
-        return self._zeta_b0
-
-    @zeta_b0.setter
-    def zeta_b0(self, value: ArrayList | None) -> None:
-        self._zeta_b0 = value
-
-    @property
-    def zeta_b_ref(self) -> ArrayList:
-        if self._zeta_b_ref is None:
-            raise ValueError("zeta_b_ref has not been set")
-        return self._zeta_b_ref
-
-    @zeta_b_ref.setter
-    def zeta_b_ref(self, value: ArrayList | None) -> None:
-        self._zeta_b_ref = value
-
-    @property
-    def zeta_w_ref(self) -> ArrayList:
-        if self._zeta_w_ref is None:
-            raise ValueError("zeta_w_ref has not been set")
-        return self._zeta_w_ref
-
-    @zeta_w_ref.setter
-    def zeta_w_ref(self, value: ArrayList | None) -> None:
-        self._zeta_w_ref = value
-
-    @property
-    def delta_w(self) -> list[Array | None]:
-        if self._delta_w is None:
-            raise ValueError("delta_w has not been set")
-        return self._delta_w
-
-    @delta_w.setter
-    def delta_w(self, value: list[Array | None] | None) -> None:
-        self._delta_w = value
-
-    @property
-    def hg_ref(self) -> Array:
-        if self._hg_ref is None:
-            raise ValueError("hg_ref has not been set")
-        return self._hg_ref
-
-    @hg_ref.setter
-    def hg_ref(self, value: Array | None) -> None:
-        self._hg_ref = value
+    # backing fields written by RequiredAttr.__set__, assigned directly only for their initial unset
+    # value; declared so that reads of the private name resolve statically
+    _flowfield: FlowField | None
+    _zeta_b0: ArrayList | None
+    _zeta_b_ref: ArrayList | None
+    _zeta_w_ref: ArrayList | None
+    _delta_w: list[Array | None] | None
+    _hg_ref: Array | None
 
     def __init__(
             self,
@@ -170,10 +135,17 @@ class UVLM:
             free_wake: bool = False,
             gamma_dot_relaxation: float | Array = 0.7,
             include_unsteady_force: bool = True,
-            batch_size: int | None = 64,
+            batch_size: int | None = None,
             polar_data: Sequence[Any | None] | None = None,
             polar_function: Sequence[PolarFunction | None] | None = None,
             polar_circulation_scale: float = 0.0,
+            *,
+            dt: float | Array | None = None,
+            flowfield: FlowField | None = None,
+            zeta_b0: ArrayList | Sequence[Array] | Array | None = None,
+            hg0: Array | None = None,
+            delta_w: Sequence[Array | None] | Array | None = None,
+            cs_angles_reference: dict[str, Array] | None = None,
     ) -> None:
         r"""
         Initialise UVLM class with all non-design parameters.
@@ -193,7 +165,8 @@ class UVLM:
         strengths.
         :param include_unsteady_force: If True, include forces due to apparent mass for simulation.
         :param batch_size: Batch size for vectorising AIC computations. Larger values may result in faster computations,
-        at the expense of increased memory usage. Setting to None is equivelant to a vmap.
+        at the expense of increased memory usage. The default of None sizes the batch automatically, vectorising over
+        every target point at once unless that would exceed ``flapjax.aero.aic.AIC_BATCH_BYTES``.
         :param polar_data: Optional per-surface polar database used to correct the UVLM sectional forcing, which can
         be an arbitrary data type.
         :param polar_function: Per-surface function mapping ``(alpha, database) -> (cl, cd, cm)`` about the
@@ -203,18 +176,19 @@ class UVLM:
         correction factor ``cl_polar / cl_uvlm`` is applied to the bound circulation before it is stored and convected
         into the wake. A valud of 0 does not correct the circulation, whereas 1 fully rescales it so the shed vortex
         strength matches the polar-corrected lift.
+        :param dt: Time step length. Supplying this together with ``flowfield``, ``zeta_b0`` and ``hg0`` sets the
+        design variables during construction, so that the returned object is immediately usable; otherwise call
+        :meth:`set_design_variables` before solving.
+        :param flowfield: FlowField object defining the background flow in space and time. See ``dt``.
+        :param zeta_b0: Aerodynamic local grid coordinates, ``(n_surf, )(zeta_m, zeta_n, 3)``. See ``dt``.
+        :param hg0: Beam reference global grid coordinates, ``(n_nodes, 4, 4)``, i.e. ``beam.hg0``. See ``dt``.
+        :param delta_w: Variable wake segment lengths per surface. Only used when the four required design
+        variables above are given.
+        :param cs_angles_reference: Dictionary of {name: angle} for each control surface at the reference. Only
+        used when the four required design variables above are given.
         """
 
-        # case for single inputs
-        if isinstance(dof_mapping, Array):
-            dof_mapping_arrlist: ArrayList = ArrayList([dof_mapping])
-        elif isinstance(dof_mapping, Sequence):
-            dof_mapping_arrlist = ArrayList(dof_mapping)
-        elif isinstance(dof_mapping, ArrayList):
-            dof_mapping_arrlist = dof_mapping
-        else:
-            raise TypeError("Invalid dof mapping type")
-        self.dof_mapping: ArrayList = dof_mapping_arrlist
+        self.dof_mapping: ArrayList = ArrayList.coerce(dof_mapping, "dof_mapping")
 
         # number of aerodynamic surfaces
         self.n_surf: int = len(grid_shapes)
@@ -255,10 +229,10 @@ class UVLM:
         self.n_panels_tot: int = sum(self.n_bound_panels) + sum(self.n_wake_panels)
 
         # placeholder for aerodynamic local grid coordinates, and global coordinates for wing and wake
-        self.hg_ref = None
-        self.zeta_b0 = None
-        self.zeta_b_ref = None
-        self.zeta_w_ref = None
+        self._hg_ref = None
+        self._zeta_b0 = None
+        self._zeta_b_ref = None
+        self._zeta_w_ref = None
 
         # placeholder for which surfaces have spanwise edges that lie on the mirror plane
         # needed for force corrections
@@ -278,14 +252,14 @@ class UVLM:
             check_arr_shape(map_, ((gd.m if gd.beam_m else gd.n) + 1,), "grid_disc")
 
         # this must be optional as it is set as a design variable later
-        self.flowfield = None
+        self._flowfield = None
 
         # time step length
         self._dt: Array | None = None
 
         # wake discretisation parameters
         self.variable_wake_disc: bool = variable_wake_disc
-        self.delta_w = None
+        self._delta_w = None
 
         # kernel definitions per surface (separate for wing and wake)
         self.kernels_b: Sequence[KernelFunction] = self.n_surf * [
@@ -361,6 +335,19 @@ class UVLM:
         self.cs_ang0: dict[str, Array] = {}
         self.cs_vel0: dict[str, Array] = {}
 
+        # optionally set the design variables now, so that the object is complete after construction
+        _dv_required = {"dt": dt, "flowfield": flowfield, "zeta_b0": zeta_b0, "hg0": hg0}
+        _dv_optional = {"delta_w": delta_w, "cs_angles_reference": cs_angles_reference}
+        if all(v is not None for v in _dv_required.values()):
+            self.set_design_variables(**_dv_required, **_dv_optional)
+        elif any(v is not None for v in (*_dv_required.values(), *_dv_optional.values())):
+            missing = sorted(k for k, v in _dv_required.items() if v is None)
+            raise ValueError(
+                "Design variables passed to the constructor must include all of `dt`, `flowfield`, `zeta_b0` "
+                f"and `hg0`; missing {missing}. Pass none of them to set the design variables later via "
+                "set_design_variables()."
+            )
+
     @property
     def dt(self) -> Array:
         r"""
@@ -414,10 +401,14 @@ class UVLM:
             zeta_b0: ArrayList | Sequence[Array] | Array,
             hg0: Array,
             delta_w: Sequence[Array | None] | Array | None = None,
-            reference_cs_angles: dict[str, Array] | None = None,
+            cs_angles_reference: dict[str, Array] | None = None,
     ) -> None:
         r"""
         Set aerodynamic design variables for solution.
+
+        Every design variable must be supplied. To change only some of them, use
+        :meth:`update_design_variables` (in place) or :meth:`with_design_variables` (returns a copy).
+
         :param dt: Time step length
         :param flowfield: FlowField object defining the background flow in space and time
         :param delta_w: Vector to define segment lengths of a variable wake discretisation per surface. If None, this
@@ -425,7 +416,7 @@ class UVLM:
         :param zeta_b0: Aerodynamic local grid coordinates, ``(n_surf, )(zeta_m, zeta_n, 3)``.
         :param hg0: Beam reference global grid coordinates, ``(n_nodes, 4, 4)``.
         dictionary input for deflections, and returns an ArrayList of the local deflected grid.
-        :param reference_cs_angles: Dictionary of {name: angle} for each control surface at the reference. If None,
+        :param cs_angles_reference: Dictionary of {name: angle} for each control surface at the reference. If None,
         defaults to no control surfaces.
         """
 
@@ -444,14 +435,7 @@ class UVLM:
         else:
             raise TypeError("Invalid delta_w type")
 
-        if isinstance(zeta_b0, Array):
-            zeta_b0_arraylist = ArrayList([zeta_b0])
-        elif isinstance(zeta_b0, Sequence):
-            zeta_b0_arraylist = ArrayList(zeta_b0)
-        elif isinstance(zeta_b0, ArrayList):
-            zeta_b0_arraylist = zeta_b0
-        else:
-            raise TypeError("Invalid zeta_b0 type")
+        zeta_b0_arraylist = ArrayList.coerce(zeta_b0, "zeta_b0")
 
         # set aerodynamic local coordinates
         if len(zeta_b0_arraylist) != self.n_surf:
@@ -467,10 +451,10 @@ class UVLM:
             )
         self.zeta_b0 = zeta_b0_arraylist
 
-        if reference_cs_angles is not None:
-            self.cs_ang0 = reference_cs_angles
+        if cs_angles_reference is not None:
+            self.cs_ang0 = cs_angles_reference
             self.cs_vel0 = {
-                k: jnp.zeros_like(v) for k, v in reference_cs_angles.items()
+                k: jnp.zeros_like(v) for k, v in cs_angles_reference.items()
             }
 
         # set global grid coordinates for bound and wake
@@ -505,6 +489,66 @@ class UVLM:
                 self.delta_w.append(dw_)
         self.zeta_w_ref = self.initialise_wake()
 
+    def update_design_variables(
+            self,
+            dt: float | Array | Keep = KEEP,
+            flowfield: FlowField | Keep = KEEP,
+            zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
+            hg0: Array | Keep = KEEP,
+            delta_w: Sequence[Array | None] | Array | None | Keep = KEEP,
+            cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
+    ) -> None:
+        r"""
+        Update a subset of the aerodynamic design variables in place, leaving the rest at their current values.
+
+        This is the incremental counterpart to :meth:`set_design_variables`, which requires every design
+        variable to be supplied. Any argument left as :data:`~flapjax.utils.utils.KEEP` reuses the value
+        currently held by this object, so a velocity sweep need only pass what actually varies.
+
+        :param dt: Time step length.
+        :param flowfield: FlowField object defining the background flow in space and time.
+        :param zeta_b0: Aerodynamic local grid coordinates, ``(n_surf, )(zeta_m, zeta_n, 3)``.
+        :param hg0: Beam reference global grid coordinates, ``(n_nodes, 4, 4)``.
+        :param delta_w: Variable wake segment lengths per surface.
+        :param cs_angles_reference: Dictionary of {name: angle} for each control surface at the reference.
+        """
+        self.set_design_variables(
+            dt=keep_or(dt, self.dt),
+            flowfield=keep_or(flowfield, self.flowfield),
+            zeta_b0=keep_or(zeta_b0, self.zeta_b0),
+            hg0=keep_or(hg0, self.hg_ref),
+            delta_w=keep_or(delta_w, self.delta_w),
+            cs_angles_reference=keep_or(cs_angles_reference, self.cs_ang0),
+        )
+
+    def with_design_variables(
+            self,
+            dt: float | Array | Keep = KEEP,
+            flowfield: FlowField | Keep = KEEP,
+            zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
+            hg0: Array | Keep = KEEP,
+            delta_w: Sequence[Array | None] | Array | None | Keep = KEEP,
+            cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
+    ) -> Self:
+        r"""
+        Return a copy of this object with a subset of the aerodynamic design variables updated.
+
+        Functional counterpart to :meth:`update_design_variables`, which leaves ``self`` untouched, removing
+        the need to ``deepcopy`` before each evaluation of a design sweep. Arguments are as for
+        :meth:`update_design_variables`.
+        :return: Updated copy of ``self``.
+        """
+        inner = pytree_clone(self)
+        inner.update_design_variables(
+            dt=dt,
+            flowfield=flowfield,
+            zeta_b0=zeta_b0,
+            hg0=hg0,
+            delta_w=delta_w,
+            cs_angles_reference=cs_angles_reference,
+        )
+        return inner
+
     def case_from_dv(self, dv: AeroDesignVariables) -> UVLM:
         r"""
         Create a new UVLM instance as a function of design variables, allowing it to have defined gradients w.r.t.
@@ -529,7 +573,7 @@ class UVLM:
             delta_w=self.delta_w,
             zeta_b0=dv_or(dv.zeta_b0, self.zeta_b0),
             hg0=self.hg_ref,
-            reference_cs_angles=cs_angles,
+            cs_angles_reference=cs_angles,
         )
 
         return inner_case

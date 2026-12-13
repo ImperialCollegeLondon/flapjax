@@ -886,8 +886,9 @@ def generate_xhale(
     else:
         delta_w = None
 
-    aircraft = CoupledAeroelastic(aero=aero, structure=structure)
-    aircraft.set_design_variables(
+    return CoupledAeroelastic(
+        aero=aero,
+        structure=structure,
         coords=coords,
         k_cs=k_cs,
         m_cs=m_cs,
@@ -905,5 +906,3 @@ def generate_xhale(
         },
         orientation_euler=jnp.array((roll, alpha, beta)),
     )
-
-    return aircraft

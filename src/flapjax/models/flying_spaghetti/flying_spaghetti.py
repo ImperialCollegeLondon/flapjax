@@ -72,9 +72,10 @@ def generate_flying_spaghetti(
         spectral_radius=spectral_radius,
         m_lumped_index=m_lumped_index,
         m_cs_index=m_cs_index,
-    )
-    struct.set_design_variables(
-        coords=coords, k_cs=k_cs, m_cs=m_cs, m_lumped=m_lump_arr
+        coords=coords,
+        k_cs=k_cs,
+        m_cs=m_cs,
+        m_lumped=m_lump_arr,
     )
 
     n_tstep = t.shape[0]

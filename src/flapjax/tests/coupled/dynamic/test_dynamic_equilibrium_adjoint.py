@@ -9,7 +9,7 @@ from flapjax.coupled.data_structures import (
 from flapjax.coupled.gradients.data_structures import AeroelasticGradsToCompute
 from flapjax.models.cantilever_wing.cantilever_wing import generate_cantilever_wing
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.utils.data_structures import ConvergenceSettings
+from flapjax.utils.data_structures import AdjointSolverSettings, ConvergenceSettings
 
 
 class TestDynamicEquilibriumAdjoint:
@@ -93,10 +93,11 @@ class TestDynamicEquilibriumAdjoint:
         dynamic_grad, *_ = wing.dynamic_adjoint(
             case=dynamic_sol,
             objective=dynamic_objective,
-            matrix_free=matrix_free,
             approx_grads=False,
             grads_to_compute=grads_to_compute,
-            gmres_precond=matrix_free,
+            solver_settings=AdjointSolverSettings(
+                matrix_free=matrix_free, gmres_precond=matrix_free
+            ),
         )
 
         assert (

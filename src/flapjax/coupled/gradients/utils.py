@@ -41,25 +41,24 @@ def parse_groups(
         return []
     if isinstance(value, str):
         return [(value,)]
-    if isinstance(value, Sequence):
-        groups: list[tuple[str, ...]] = []
-        for item in value:
-            if isinstance(item, str):
-                groups.append((item,))
-            elif isinstance(item, Sequence):
-                if not item:
-                    raise ValueError(
-                        f"Each {arg_name} group must contain at least one key."
-                    )
-                groups.append(tuple(item))
-            else:
-                raise TypeError(
-                    f"{arg_name} entries must be a string or sequence of strings. Got {type(item)}."
-                )
-        return groups
-    raise ValueError(
-        f"{arg_name} must be a string, a sequence, or None. Got {type(value)}."
-    )
+    if not isinstance(value, Sequence):
+        raise TypeError(
+            f"{arg_name} must be a string, a sequence, or None. Got {type(value)}."
+        )
+
+    groups: list[tuple[str, ...]] = []
+    for item in value:
+        if isinstance(item, str):
+            groups.append((item,))
+        elif isinstance(item, Sequence):
+            if not item:
+                raise ValueError(f"Each {arg_name} group must contain at least one key.")
+            groups.append(tuple(item))
+        else:
+            raise TypeError(
+                f"{arg_name} entries must be a string or sequence of strings. Got {type(item)}."
+            )
+    return groups
 
 
 def check_unique_members(groups: Sequence[Sequence[str]], arg_name: str) -> None:

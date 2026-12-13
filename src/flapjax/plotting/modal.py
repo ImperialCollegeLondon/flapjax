@@ -13,7 +13,7 @@ from flapjax.algebra.se3 import exp_se3
 from flapjax.plotting.aerogrid import GridVTSSeries
 from flapjax.plotting.beam import BeamVTUSeries
 from flapjax.plotting.pvd import write_pvd
-from flapjax.structure import StructureCase
+from flapjax.structure.data_structures import StructureCase
 
 if TYPE_CHECKING:
     from flapjax.aero.uvlm import UVLM

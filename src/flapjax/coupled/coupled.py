@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from copy import copy
-from typing import TYPE_CHECKING, ClassVar, Literal
+from functools import partial
+from typing import TYPE_CHECKING, ClassVar, Literal, Self
 
 import equinox.internal as eqxi
+import jax
 from jax import Array, vmap
 from jax import numpy as jnp
 
@@ -20,7 +22,8 @@ from flapjax.coupled.data_structures import (
 )
 from flapjax.coupled.gradients.data_structures import AeroelasticGradsToCompute
 from flapjax.coupled.linear.linear_coupled import LinearCoupled
-from flapjax.structure import BeamStructure, StructureCase
+from flapjax.structure.data_structures import StructureCase
+from flapjax.structure.gradients.beam import BeamStructure
 from flapjax.structure.time_integration import TimeIntegrator
 from flapjax.structure.utils import (
     get_solve_dofs,
@@ -29,11 +32,17 @@ from flapjax.structure.utils import (
 from flapjax.utils.constants import BASE_LOBATTO_ORDER
 from flapjax.utils.data_structures import ConvergenceSettings, ConvergenceStatus
 from flapjax.utils.print_utils import (
+    VerbosityLevel,
     get_verbosity,
     map_verbosity_level,
     warn,
 )
-from flapjax.utils.utils import make_pytree
+from flapjax.utils.utils import (
+    KEEP,
+    Keep,
+    make_pytree,
+    pytree_clone,
+)
 
 if TYPE_CHECKING:
     from flapjax.aero.uvlm import UVLM
@@ -56,10 +65,71 @@ class BaseCoupledAeroelastic:
             structure: BeamStructure,
             aero: UVLM,
             fsi_convergence_settings: ConvergenceSettings = DEFAULT_FSI_CONVERGENCE_SETTINGS,
+            *,
+            coords: Array | None = None,
+            k_cs: Array | None = None,
+            m_cs: Array | None = None,
+            m_lumped: Array | None = None,
+            dt: float | Array | None = None,
+            flowfield: FlowField | None = None,
+            zeta_b0: ArrayList | Sequence[Array] | Array | None = None,
+            delta_w: Sequence[Array | None] | Array | None = None,
+            thrust_reference: dict[str, Array] | None = None,
+            orientation_euler: Array | None = None,
+            cs_angles_reference: dict[str, Array] | None = None,
     ):
+        r"""
+        Compose a beam structure and a UVLM aerodynamic model into a coupled aeroelastic case.
+
+        The design variables may be supplied here, in which case :meth:`set_design_variables` is called during
+        construction and the returned object is immediately usable. Supplying none of them leaves the case to be
+        completed later via :meth:`set_design_variables`.
+
+        :param structure: Beam structure model.
+        :param aero: UVLM aerodynamic model.
+        :param fsi_convergence_settings: Convergence settings for the Picard FSI iteration.
+        :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``. Required, along with
+        ``k_cs``, ``dt``, ``flowfield`` and ``zeta_b0``, to set the design variables during construction.
+        :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``.
+        :param dt: Time step length.
+        :param flowfield: FlowField object defining the background flow in space and time.
+        :param zeta_b0: Aerodynamic local grid coordinates, ``(n_surf, )(zeta_m, zeta_n, 3)``.
+        :param delta_w: Variable wake segment lengths per surface.
+        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``.
+        :param orientation_euler: Euler angles in radians to rotate the reference configuration by, ``(3, )``.
+        :param cs_angles_reference: Dictionary of {name: angle} for each control surface at the reference.
+        """
         self.structure: BeamStructure = structure
         self.aero: UVLM = aero
         self.fsi_convergence_settings = fsi_convergence_settings
+
+        # optionally set the design variables now, so that the case is complete after construction
+        _dv_required = {
+            "coords": coords,
+            "k_cs": k_cs,
+            "dt": dt,
+            "flowfield": flowfield,
+            "zeta_b0": zeta_b0,
+        }
+        _dv_optional = {
+            "m_cs": m_cs,
+            "m_lumped": m_lumped,
+            "delta_w": delta_w,
+            "thrust_reference": thrust_reference,
+            "orientation_euler": orientation_euler,
+            "cs_angles_reference": cs_angles_reference,
+        }
+        if all(v is not None for v in _dv_required.values()):
+            self.set_design_variables(**_dv_required, **_dv_optional)
+        elif any(v is not None for v in (*_dv_required.values(), *_dv_optional.values())):
+            missing = sorted(k for k, v in _dv_required.items() if v is None)
+            raise ValueError(
+                "Design variables passed to the constructor must include all of `coords`, `k_cs`, `dt`, "
+                f"`flowfield` and `zeta_b0`; missing {missing}. Pass none of them to set the design "
+                "variables later via set_design_variables()."
+            )
 
     def set_design_variables(
             self,
@@ -75,8 +145,29 @@ class BaseCoupledAeroelastic:
             orientation_euler: Array | None = None,
             cs_angles_reference: dict[str, Array] | None = None,
             *,
-            remove_checks: bool = False,
-    ):
+            skip_checks: bool = False,
+    ) -> None:
+        r"""
+        Set the structural and aerodynamic design variables together.
+
+        Every design variable must be supplied. To change only some of them, use
+        :meth:`update_design_variables` (in place) or :meth:`with_design_variables` (returns a copy).
+
+        :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``.
+        :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``. Passing ``None`` requests a
+        zero mass matrix; it does *not* leave the current value unchanged.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``. Passing ``None`` leaves any existing
+        lumped masses unchanged.
+        :param dt: Time step length.
+        :param flowfield: FlowField object defining the background flow in space and time.
+        :param zeta_b0: Aerodynamic local grid coordinates, ``(n_surf, )(zeta_m, zeta_n, 3)``.
+        :param delta_w: Variable wake segment lengths per surface.
+        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``.
+        :param orientation_euler: Euler angles in radians to rotate the reference configuration by, ``(3, )``.
+        :param cs_angles_reference: Dictionary of {name: angle} for each control surface at the reference.
+        :param skip_checks: Flag to ignore input checks, used when the function is JIT compiled.
+        """
         self.structure.set_design_variables(
             coords=coords,
             k_cs=k_cs,
@@ -84,7 +175,7 @@ class BaseCoupledAeroelastic:
             m_lumped=m_lumped,
             thrust_reference=thrust_reference,
             orientation_euler=orientation_euler,
-            remove_checks=remove_checks,
+            skip_checks=skip_checks,
         )
         self.aero.set_design_variables(
             dt=dt,
@@ -92,8 +183,96 @@ class BaseCoupledAeroelastic:
             delta_w=delta_w,
             zeta_b0=zeta_b0,
             hg0=self.structure.hg0,
-            reference_cs_angles=cs_angles_reference,
+            cs_angles_reference=cs_angles_reference,
         )
+
+    def update_design_variables(
+            self,
+            coords: Array | Keep = KEEP,
+            k_cs: Array | Keep = KEEP,
+            m_cs: Array | None | Keep = KEEP,
+            m_lumped: Array | None | Keep = KEEP,
+            dt: float | Array | Keep = KEEP,
+            flowfield: FlowField | Keep = KEEP,
+            zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
+            delta_w: Sequence[Array | None] | Array | None | Keep = KEEP,
+            thrust_reference: dict[str, Array] | None | Keep = KEEP,
+            orientation_euler: Array | None | Keep = KEEP,
+            cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
+            *,
+            skip_checks: bool = False,
+    ) -> None:
+        r"""
+        Update a subset of the design variables in place, leaving the rest at their current values.
+
+        This is the incremental counterpart to :meth:`set_design_variables`, which requires every design
+        variable to be supplied. Any argument left as :data:`~flapjax.utils.utils.KEEP` reuses the value
+        currently held by this object, so a velocity sweep need only pass what actually varies::
+
+        Note that ``None`` is not the same as :data:`KEEP` — passing ``m_cs=None`` explicitly requests a
+        zero mass matrix.
+
+        Arguments are as for :meth:`set_design_variables`.
+        """
+        self.structure.update_design_variables(
+            coords=coords,
+            k_cs=k_cs,
+            m_cs=m_cs,
+            m_lumped=m_lumped,
+            thrust_reference=thrust_reference,
+            orientation_euler=orientation_euler,
+            skip_checks=skip_checks,
+        )
+        self.aero.update_design_variables(
+            dt=dt,
+            flowfield=flowfield,
+            delta_w=delta_w,
+            zeta_b0=zeta_b0,
+            hg0=self.structure.hg0,
+            cs_angles_reference=cs_angles_reference,
+        )
+
+    def with_design_variables(
+            self,
+            coords: Array | Keep = KEEP,
+            k_cs: Array | Keep = KEEP,
+            m_cs: Array | None | Keep = KEEP,
+            m_lumped: Array | None | Keep = KEEP,
+            dt: float | Array | Keep = KEEP,
+            flowfield: FlowField | Keep = KEEP,
+            zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
+            delta_w: Sequence[Array | None] | Array | None | Keep = KEEP,
+            thrust_reference: dict[str, Array] | None | Keep = KEEP,
+            orientation_euler: Array | None | Keep = KEEP,
+            cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
+            *,
+            skip_checks: bool = False,
+    ) -> Self:
+        r"""
+        Return a copy of this object with a subset of the design variables updated.
+
+        Functional counterpart to :meth:`update_design_variables`, which leaves ``self`` untouched. This
+        removes the need to ``deepcopy`` before each evaluation of a design sweep::
+
+        Arguments are as for :meth:`update_design_variables`.
+        :return: Updated copy of ``self``.
+        """
+        inner = pytree_clone(self)
+        inner.update_design_variables(
+            coords=coords,
+            k_cs=k_cs,
+            m_cs=m_cs,
+            m_lumped=m_lumped,
+            dt=dt,
+            flowfield=flowfield,
+            zeta_b0=zeta_b0,
+            delta_w=delta_w,
+            thrust_reference=thrust_reference,
+            orientation_euler=orientation_euler,
+            cs_angles_reference=cs_angles_reference,
+            skip_checks=skip_checks,
+        )
+        return inner
 
     def case_from_dv(self, dv: AeroelasticDesignVariables) -> BaseCoupledAeroelastic:
         return BaseCoupledAeroelastic(
@@ -191,6 +370,54 @@ class BaseCoupledAeroelastic:
                 f"fsi_omega_min must be in (0, fsi_relaxation], got {fsi_omega_min}."
             )
 
+        ConvergenceStatus.print_header(dynamic=False)
+
+        result = self._static_solve_jit(
+            prescribed_dofs=prescribed_dofs,
+            f_ext_follower=f_ext_follower,
+            f_ext_dead=f_ext_dead,
+            t=jnp.asarray(t),
+            load_steps=load_steps,
+            horseshoe=horseshoe,
+            fsi_relaxation=jnp.asarray(fsi_relaxation),
+            fsi_omega_min=jnp.asarray(fsi_omega_min),
+            verbosity_level=get_verbosity(),
+        )
+
+        ConvergenceStatus.print_line(dynamic=False)
+
+        return result
+
+    @partial(
+        jax.jit,
+        static_argnames=(
+                "prescribed_dofs",
+                "load_steps",
+                "horseshoe",
+                "verbosity_level",
+        ),
+    )
+    def _static_solve_jit(
+            self,
+            prescribed_dofs: tuple[int, ...],
+            f_ext_follower: Array | None,
+            f_ext_dead: Array | None,
+            t: Array,
+            load_steps: int,
+            horseshoe: bool,
+            fsi_relaxation: Array,
+            fsi_omega_min: Array,
+            verbosity_level: VerbosityLevel,
+    ) -> AeroelasticCase:
+        r"""
+        Compiled core of :meth:`static_solve`. Input validation and the table header and footer stay in the caller so
+        they run per call rather than per trace.
+
+        :param verbosity_level: Verbosity active at the call site. Only used to key the compilation cache - the body
+        reads the level through ``get_verbosity()`` as usual.
+        """
+        del verbosity_level  # static jit cache key only
+
         # mask out prescribed dofs from the force residual
         free_mask = jnp.ones((self.structure.n_nodes, 6), dtype=bool)
         for dof in prescribed_dofs:
@@ -230,7 +457,7 @@ class BaseCoupledAeroelastic:
             omega = jnp.where(
                 converge_status_.i_iter >= 2,
                 omega_aitken,
-                jnp.array(fsi_relaxation),
+                fsi_relaxation,
             )
 
             # apply relaxation to the forcing, using the full forcing for the first iteration
@@ -286,7 +513,6 @@ class BaseCoupledAeroelastic:
             return converge_status_, struct_case_np1, aero_case_np1, omega, r_curr
 
         fsi_converge_status = ConvergenceStatus(self.fsi_convergence_settings)
-        fsi_converge_status.print_header(dynamic=False)
 
         _, struct_case, aero_case, _, _ = eqxi.while_loop(
             lambda args_: ~args_[0].get_status(),
@@ -301,14 +527,12 @@ class BaseCoupledAeroelastic:
                     prescribed_dofs=prescribed_dofs,
                 ),
                 self.aero.static_solve(t=t, hg=self.structure.hg0, horseshoe=horseshoe),
-                jnp.array(fsi_relaxation),
+                fsi_relaxation,
                 jnp.zeros((self.structure.n_nodes, 6)),
             ),
             max_steps=self.fsi_convergence_settings.max_n_iter,
             kind="bounded",
         )
-
-        fsi_converge_status.print_line(dynamic=False)
 
         struct_case.constraint_data = self.structure.postprocess_constraints(
             hg=struct_case.hg
@@ -379,6 +603,65 @@ class BaseCoupledAeroelastic:
             n_dof=self.structure.n_dof, prescribed_dofs=prescribed_dofs
         )
 
+        fsi_converge_status_header: ConvergenceStatus = ConvergenceStatus(
+            self.fsi_convergence_settings
+        )
+        fsi_converge_status_header.print_header(dynamic=True)
+
+        out = self._dynamic_solve_jit(
+            init_case=init_case,
+            n_tstep=n_tstep,
+            prescribed_dofs=prescribed_dofs,
+            solve_dofs=solve_dofs,
+            f_ext_follower=f_ext_follower,
+            f_ext_dead=f_ext_dead,
+            t_init=jnp.asarray(t_init),
+            load_steps=load_steps,
+            thrust_t=thrust_t_,
+            cs_ang_t=cs_ang_t if cs_ang_t is not None else {},
+            cs_vel_t=cs_vel_t if cs_vel_t is not None else {},
+            verbosity_level=get_verbosity(),
+        )
+
+        fsi_converge_status_header.print_line(dynamic=True)
+        return out
+
+    @partial(
+        jax.jit,
+        static_argnames=(
+                "n_tstep",
+                "prescribed_dofs",
+                "solve_dofs",
+                "load_steps",
+                "verbosity_level",
+        ),
+    )
+    def _dynamic_solve_jit(
+            self,
+            init_case: AeroelasticCase | None,
+            n_tstep: int,
+            prescribed_dofs: tuple[int, ...],
+            solve_dofs: tuple[int, ...],
+            f_ext_follower: Array | None,
+            f_ext_dead: Array | None,
+            t_init: Array,
+            load_steps: int,
+            thrust_t: dict[str, Array],
+            cs_ang_t: dict[str, Array],
+            cs_vel_t: dict[str, Array],
+            verbosity_level: VerbosityLevel,
+    ) -> AeroelasticCase:
+        r"""
+        Compiled core of :meth:`dynamic_solve`. Input validation and the table header and footer stay in the caller so
+        they run per call rather than per trace.
+
+        :param verbosity_level: Verbosity active at the call site. Only used to key the compilation cache - the body
+        reads the level through ``get_verbosity()`` as usual.
+        """
+        del verbosity_level  # static jit cache key only
+
+        thrust_t_ = thrust_t
+
         t = jnp.arange(n_tstep) * self.aero.dt + t_init
 
         self.structure.time_integrator = TimeIntegrator(
@@ -429,9 +712,8 @@ class BaseCoupledAeroelastic:
         fsi_converge_status: ConvergenceStatus = ConvergenceStatus(
             self.fsi_convergence_settings
         )
-        fsi_converge_status.print_header(dynamic=True)
 
-        out = self.structure.base_dynamic_solve(
+        return self.structure.base_dynamic_solve(
             struct_case=case.structure,
             struct_convergence_status=ConvergenceStatus(
                 self.structure.struct_convergence_settings
@@ -445,12 +727,9 @@ class BaseCoupledAeroelastic:
             aero_case=case.aero,
             fsi_convergence_status=fsi_converge_status,
             thrust_t=thrust_t_,
-            cs_ang_t=cs_ang_t if cs_ang_t is not None else {},
-            cs_vel_t=cs_vel_t if cs_vel_t is not None else {},
+            cs_ang_t=cs_ang_t,
+            cs_vel_t=cs_vel_t,
         )
-
-        fsi_converge_status.print_line(dynamic=True)
-        return out
 
     def initialise_dynamic(
             self,

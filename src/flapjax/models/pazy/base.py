@@ -249,15 +249,6 @@ def generate_generic_pazy_wing(
         mirror_point=jnp.zeros(3),
         mirror_normal=jnp.array((0.0, 1.0, 0.0)),
     )
-    wing = CoupledAeroelastic(structure=structure, aero=aero)
-    wing.fsi_convergence_settings = ConvergenceSettings(
-        max_n_iter=40,
-        rel_disp_tol=1e-3,
-        abs_disp_tol=1e-3,
-        rel_force_tol=1e-2,
-        abs_force_tol=1e-2,
-    )
-
     if variable_disc_wake:
         m_base = 3 * m
         wake_delta = jnp.ones(m_star)
@@ -265,7 +256,16 @@ def generate_generic_pazy_wing(
     else:
         wake_delta = None
 
-    wing.set_design_variables(
+    return CoupledAeroelastic(
+        structure=structure,
+        aero=aero,
+        fsi_convergence_settings=ConvergenceSettings(
+            max_n_iter=40,
+            rel_disp_tol=1e-3,
+            abs_disp_tol=1e-3,
+            rel_force_tol=1e-2,
+            abs_force_tol=1e-2,
+        ),
         coords=sweep_coords,
         k_cs=k_cs,
         m_cs=m_cs,
@@ -280,8 +280,6 @@ def generate_generic_pazy_wing(
              * flowfield.u_inf_mag,  # all ones for base wake, increase values for variable disc
         orientation_euler=jnp.array((0.0, aoa, 0.0)),
     )
-
-    return wing
 
 
 def build_lumped_mass_matrices(

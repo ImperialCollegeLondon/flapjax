@@ -22,7 +22,7 @@ from flapjax.coupled.data_structures import (
     AeroelasticFullStates,
 )
 from flapjax.models.cantilever_wing.cantilever_wing import generate_cantilever_wing
-from flapjax.utils.data_structures import ConvergenceSettings
+from flapjax.utils.data_structures import AdjointSolverSettings, ConvergenceSettings
 
 N_TSTEP: int = (
     30  # evolved timesteps in the short gust case (per-step cost averages over these)
@@ -120,13 +120,15 @@ def make_adjoint_step(
         return wing.dynamic_adjoint(
             case=case,
             objective=wrbm_sq_objective,
-            matrix_free=matrix_free,
-            gmres_mode="incremental",
-            gmres_precond=gmres_precond,
-            preconditioner=preconditioner,
             grads_to_compute=None,  # gradients for all design variables
             approx_grads=True,
-            include_initial_state_grad=False,  # skip initial state sensitivities
+            solver_settings=AdjointSolverSettings(
+                matrix_free=matrix_free,
+                gmres_mode="incremental",
+                gmres_precond=gmres_precond,
+                preconditioner=preconditioner,
+                include_initial_state_grad=False,  # skip initial state sensitivities
+            ),
         )
 
     return step
