@@ -2863,7 +2863,7 @@ plt.show()</div>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">set_wing_alpha</span><span class="p">(</span>
-        <span class="n">wing</span><span class="p">:</span> <span class="n">CoupledAeroelastic</span><span class="p">,</span> <span class="n">alpha_deg</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">remove_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">wing</span><span class="p">:</span> <span class="n">CoupledAeroelastic</span><span class="p">,</span> <span class="n">alpha_deg</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Set the design variables on the wing."""</span>
     <span class="n">u_inf</span> <span class="o">=</span> <span class="n">u_mag</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
@@ -2880,7 +2880,7 @@ plt.show()</div>
         <span class="n">flowfield</span><span class="o">=</span><span class="n">flowfield</span><span class="p">,</span>
         <span class="n">delta_w</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">zeta_b0</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
-        <span class="n">remove_checks</span><span class="o">=</span><span class="n">remove_checks</span><span class="p">,</span>
+        <span class="n">skip_checks</span><span class="o">=</span><span class="n">skip_checks</span><span class="p">,</span>
     <span class="p">)</span>
 
 
@@ -2938,7 +2938,7 @@ def build_wing_base(
 
 
 def set_wing_alpha(
-        wing: CoupledAeroelastic, alpha_deg: Array | float, *, remove_checks: bool = False
+        wing: CoupledAeroelastic, alpha_deg: Array | float, *, skip_checks: bool = False
 ) -&gt; None:
     """Set the design variables on the wing."""
     u_inf = u_mag * jnp.array(
@@ -2955,7 +2955,7 @@ def set_wing_alpha(
         flowfield=flowfield,
         delta_w=None,
         zeta_b0=grid,
-        remove_checks=remove_checks,
+        skip_checks=skip_checks,
     )
 
 
@@ -3008,7 +3008,7 @@ def build_wing(
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">solve_at_alpha</span><span class="p">(</span><span class="n">wing</span><span class="p">:</span> <span class="n">CoupledAeroelastic</span><span class="p">,</span> <span class="n">alpha_deg</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Array</span><span class="p">,</span> <span class="n">Array</span><span class="p">]:</span>
-    <span class="n">set_wing_alpha</span><span class="p">(</span><span class="n">wing</span><span class="p">,</span> <span class="n">alpha_deg</span><span class="p">,</span> <span class="n">remove_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">set_wing_alpha</span><span class="p">(</span><span class="n">wing</span><span class="p">,</span> <span class="n">alpha_deg</span><span class="p">,</span> <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">sol</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span>
         <span class="n">prescribed_dofs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">6</span><span class="p">)),</span> <span class="n">horseshoe</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)</span>
@@ -3031,7 +3031,7 @@ def build_wing(
 <span class="n">cl_corrected</span><span class="p">,</span> <span class="n">cd_corrected</span> <span class="o">=</span> <span class="n">sweep_corrected</span><span class="p">(</span><span class="n">alphas_deg</span><span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-5">def solve_at_alpha(wing: CoupledAeroelastic, alpha_deg: Array) -&gt; tuple[Array, Array]:
-    set_wing_alpha(wing, alpha_deg, remove_checks=True)
+    set_wing_alpha(wing, alpha_deg, skip_checks=True)
     sol = wing.static_solve(
         prescribed_dofs=tuple(range(6)), horseshoe=True
     )

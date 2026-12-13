@@ -2423,7 +2423,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoupledAeroelastic</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.straight.pazy_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_pazy_wing</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.swept_pazy_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_swept_pazy_wing</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span><span class="p">,</span> <span class="n">ModalFilter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-1">from copy import deepcopy
@@ -2442,7 +2442,7 @@ from flapjax.aero.flowfields import ConstantFlowField
 from flapjax.coupled import CoupledAeroelastic
 from flapjax.models.pazy.straight.pazy_wing import generate_pazy_wing
 from flapjax.models.pazy.swept.swept_pazy_wing import generate_swept_pazy_wing
-from flapjax.utils.data_structures import ConvergenceSettings
+from flapjax.utils.data_structures import ConvergenceSettings, ModalFilter
 from flapjax.utils.print_utils import set_verbosity</div>
 </div>
 </div>
@@ -2715,7 +2715,7 @@ output_dir = Path("./flutter_outputs/")</div>
             <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">),</span>
         <span class="n">zeta_b0</span><span class="o">=</span><span class="n">inner_wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b0</span><span class="p">,</span>
-        <span class="n">remove_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="c1"># obtain static equilibrium</span>
@@ -2729,10 +2729,7 @@ output_dir = Path("./flutter_outputs/")</div>
     <span class="p">)</span>
 
     <span class="c1"># obtain eigenvalies of linearised system</span>
-    <span class="n">eigvals</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">linear_sol</span><span class="o">.</span><span class="n">modal</span><span class="p">(</span>
-        <span class="n">n_modes</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
-        <span class="n">plot_eigvals</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="n">eigvals</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">linear_sol</span><span class="o">.</span><span class="n">modal</span><span class="p">(</span><span class="n">mode_filter</span><span class="o">=</span><span class="n">ModalFilter</span><span class="p">(</span><span class="n">n_modes</span><span class="o">=</span><span class="mi">5</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">eigvals</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-4">def eigs_at_velocity(u_mag: Array, wing: CoupledAeroelastic) -&gt; Array:
@@ -2764,7 +2761,7 @@ output_dir = Path("./flutter_outputs/")</div>
             relative_motion=True,
         ),
         zeta_b0=inner_wing.aero.zeta_b0,
-        remove_checks=True,
+        skip_checks=True,
     )
 
     # obtain static equilibrium
@@ -2778,10 +2775,7 @@ output_dir = Path("./flutter_outputs/")</div>
     )
 
     # obtain eigenvalies of linearised system
-    eigvals, _ = linear_sol.modal(
-        n_modes=5,
-        plot_eigvals=False,
-    )
+    eigvals, _ = linear_sol.modal(mode_filter=ModalFilter(n_modes=5))
     return eigvals</div>
 </div>
 </div>

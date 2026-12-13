@@ -2705,7 +2705,7 @@ struct, f_dead_2d, _ = generate_flying_spaghetti(
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h2 id="solve-dynamic-system">Solve dynamic system<a class="anchor-link" href="#solve-dynamic-system">¶</a></h2><p>Solve the structural dynamics problem using the <code>dynamic_solve</code> method. This takes the following inputs:</p>
 <ul>
-<li><code>init_state</code>: The initial state of the system, for instance if initialising a dynamic system at a deformed state. If set to <code>None</code>, the initial state is set to the undeformed state.</li>
+<li><code>init_case</code>: The initial state of the system, for instance if initialising a dynamic system at a deformed state. If set to <code>None</code>, the initial state is set to the undeformed state.</li>
 <li><code>n_tstep</code>: The number of time steps to solve for.</li>
 <li><code>dt</code>: The time step length.</li>
 <li><code>f_ext_follower</code>: The time-dependent nodal follower forces, <code>[n_tstep, n_nodes, 6]</code>. If set to <code>None</code>, no follower forces are applied.</li>
@@ -2738,7 +2738,7 @@ This routine returns a <code>Structure</code> object which contains the time his
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="n">solution</span><span class="p">:</span> <span class="n">StructureCase</span> <span class="o">=</span> <span class="n">struct</span><span class="o">.</span><span class="n">dynamic_solve</span><span class="p">(</span>
-    <span class="n">init_state</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">init_case</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">n_tstep</span><span class="o">=</span><span class="n">n_tstep</span><span class="p">,</span>
     <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
     <span class="n">f_ext_follower</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -2748,7 +2748,7 @@ This routine returns a <code>Structure</code> object which contains the time his
 <span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-4">solution: StructureCase = struct.dynamic_solve(
-    init_state=None,
+    init_case=None,
     n_tstep=n_tstep,
     dt=dt,
     f_ext_follower=None,

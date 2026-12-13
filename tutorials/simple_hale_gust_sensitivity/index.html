@@ -3368,7 +3368,6 @@ depends on the design variables through the trimmed shape, which this accounts f
     <span class="n">objective</span><span class="o">=</span><span class="n">objective</span><span class="p">,</span>
     <span class="n">p_varphi_p_x</span><span class="o">=</span><span class="n">p_varphi_p_x_full</span><span class="p">,</span>
     <span class="n">grads_to_compute</span><span class="o">=</span><span class="n">grads_to_compute</span><span class="p">,</span>
-    <span class="n">matrix_free</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-12">grad, *_ = hale.dynamic_adjoint(
@@ -3376,7 +3375,6 @@ depends on the design variables through the trimmed shape, which this accounts f
     objective=objective,
     p_varphi_p_x=p_varphi_p_x_full,
     grads_to_compute=grads_to_compute,
-    matrix_free=False,
 )</div>
 </div>
 </div>

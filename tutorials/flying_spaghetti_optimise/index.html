@@ -2818,7 +2818,7 @@ out_dir = Path("./flying_spaghetti_optimise/")</div>
     <span class="n">struct_</span><span class="o">.</span><span class="n">k_cs</span> <span class="o">/=</span> <span class="mf">3.0</span>
 
     <span class="n">primal_sol</span> <span class="o">=</span> <span class="n">struct_</span><span class="o">.</span><span class="n">dynamic_solve</span><span class="p">(</span>
-        <span class="n">init_state</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">init_case</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">n_tstep</span><span class="o">=</span><span class="n">n_tstep</span><span class="p">,</span>
         <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
         <span class="n">f_ext_follower</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -2907,7 +2907,7 @@ def make_sol(m_bar: np.ndarray) -&gt; tuple[float, Array]:
     struct_.k_cs /= 3.0
 
     primal_sol = struct_.dynamic_solve(
-        init_state=None,
+        init_case=None,
         n_tstep=n_tstep,
         dt=dt,
         f_ext_follower=None,

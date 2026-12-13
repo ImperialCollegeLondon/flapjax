@@ -2711,7 +2711,7 @@ n = 10  # number of nodes per pendulum segment</div>
 
 <span class="c1"># time march solution</span>
 <span class="n">solution</span><span class="p">:</span> <span class="n">StructureCase</span> <span class="o">=</span> <span class="n">beam</span><span class="o">.</span><span class="n">dynamic_solve</span><span class="p">(</span>
-    <span class="n">init_state</span><span class="o">=</span><span class="n">init</span><span class="p">,</span>
+    <span class="n">init_case</span><span class="o">=</span><span class="n">init</span><span class="p">,</span>
     <span class="n">n_tstep</span><span class="o">=</span><span class="n">n_tstep</span><span class="p">,</span>
     <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
 <span class="p">)</span>
@@ -2725,7 +2725,7 @@ init.v_dot = init.v_dot.at[:, :3].set(g[None, :])
 
 # time march solution
 solution: StructureCase = beam.dynamic_solve(
-    init_state=init,
+    init_case=init,
     n_tstep=n_tstep,
     dt=dt,
 )</div>

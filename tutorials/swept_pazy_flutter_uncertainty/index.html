@@ -2802,7 +2802,7 @@ function of the structural properties. This notebook runs the adjoint solve, and
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.data.properties_10_deg</span><span class="w"> </span><span class="kn">import</span> <span class="n">SWEEP_10_TE</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.swept_pazy_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_swept_pazy_wing</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">StructureGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span><span class="p">,</span> <span class="n">ModalFilter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"silent"</span><span class="p">)</span>
@@ -2833,7 +2833,7 @@ from flapjax.models.pazy.base import (
 from flapjax.models.pazy.swept.data.properties_10_deg import SWEEP_10_TE
 from flapjax.models.pazy.swept.swept_pazy_wing import generate_swept_pazy_wing
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.utils.data_structures import ConvergenceSettings
+from flapjax.utils.data_structures import ConvergenceSettings, ModalFilter
 from flapjax.utils.print_utils import set_verbosity
 
 set_verbosity("silent")
@@ -2951,7 +2951,7 @@ set_verbosity("silent")
         <span class="n">dt</span><span class="o">=</span><span class="n">dt_</span><span class="p">,</span>
         <span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span><span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">u_mag</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span> <span class="n">rho</span><span class="o">=</span><span class="n">RHO</span><span class="p">,</span> <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
         <span class="n">zeta_b0</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b0</span><span class="p">,</span>
-        <span class="n">remove_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-2">M = 8  # wing chordwise discretisation
@@ -3029,7 +3029,7 @@ def apply_dv(
         dt=dt_,
         flowfield=ConstantFlowField(u_inf=jnp.array([u_mag, 0.0, 0.0]), rho=RHO, relative_motion=True),
         zeta_b0=wing.aero.zeta_b0,
-        remove_checks=True,
+        skip_checks=True,
     )</div>
 </div>
 </div>
@@ -3114,14 +3114,18 @@ def apply_dv(
         <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
         <span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span><span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">u_mag</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span> <span class="n">rho</span><span class="o">=</span><span class="n">RHO</span><span class="p">,</span> <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
         <span class="n">zeta_b0</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b0</span><span class="p">,</span>
-        <span class="n">remove_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="c1"># a single load step diverges above ~34 m/s for this swept wing (large deflection from a</span>
     <span class="c1"># flat initial guess); load-step the aero/dead forces so the Newton solve converges across</span>
     <span class="c1"># the whole bisection bracket below.</span>
     <span class="n">static_sol</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span><span class="n">prescribed_dofs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">6</span><span class="p">)),</span> <span class="n">horseshoe</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">load_steps</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
     <span class="n">linear_sol</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">linearise</span><span class="p">(</span><span class="n">reference</span><span class="o">=</span><span class="n">static_sol</span><span class="p">,</span> <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_struct_modes</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-    <span class="n">evals</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">linear_sol</span><span class="o">.</span><span class="n">modal</span><span class="p">(</span><span class="n">n_modes</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">plot_eigvals</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">freq_range</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">),</span> <span class="n">damp_range</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="n">jnp</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">))</span>
+    <span class="n">evals</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">linear_sol</span><span class="o">.</span><span class="n">modal</span><span class="p">(</span>
+        <span class="n">mode_filter</span><span class="o">=</span><span class="n">ModalFilter</span><span class="p">(</span>
+            <span class="n">n_modes</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">freq_range</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">),</span> <span class="n">damp_range</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="n">jnp</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="n">evals</span>
 
 
@@ -3192,14 +3196,18 @@ def _static_solve_and_eigs(wing: CoupledAeroelastic, u_mag: Array, m_lumped: Arr
         dt=dt,
         flowfield=ConstantFlowField(u_inf=jnp.array([u_mag, 0.0, 0.0]), rho=RHO, relative_motion=True),
         zeta_b0=wing.aero.zeta_b0,
-        remove_checks=True,
+        skip_checks=True,
     )
     # a single load step diverges above ~34 m/s for this swept wing (large deflection from a
     # flat initial guess); load-step the aero/dead forces so the Newton solve converges across
     # the whole bisection bracket below.
     static_sol = wing.static_solve(prescribed_dofs=tuple(range(6)), horseshoe=False, load_steps=10)
     linear_sol = wing.linearise(reference=static_sol, skip_checks=True, batch_size=4, n_struct_modes=None)
-    evals, _ = linear_sol.modal(n_modes=5, plot_eigvals=False, freq_range=(0.0, 50.0), damp_range=(-jnp.inf, 0.3))
+    evals, _ = linear_sol.modal(
+        mode_filter=ModalFilter(
+            n_modes=5, freq_range=(0.0, 50.0), damp_range=(-jnp.inf, 0.3)
+        )
+    )
     return evals
 
 

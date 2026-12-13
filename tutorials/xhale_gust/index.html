@@ -2727,6 +2727,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">OneMinusCosineFlowField</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.xhale.xhale</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_xhale</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrimSolverSettings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"silent"</span><span class="p">)</span>
@@ -2736,6 +2737,7 @@ from jax import numpy as jnp
 
 from flapjax.aero.flowfields import OneMinusCosineFlowField
 from flapjax.models.xhale.xhale import generate_xhale
+from flapjax.utils.data_structures import TrimSolverSettings
 from flapjax.utils.print_utils import set_verbosity
 
 set_verbosity("silent")</div>
@@ -2923,7 +2925,7 @@ n_tstep = int(physical_time / float(hale.aero.dt)) + 1  # number of timesteps fo
     <span class="n">thrust_nodes</span><span class="o">=</span><span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">thrust_reference</span><span class="o">.</span><span class="n">keys</span><span class="p">())],</span>
     <span class="n">trim_orientation</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span>
     <span class="n">horseshoe</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">trim_relaxation</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+    <span class="n">solver_settings</span><span class="o">=</span><span class="n">TrimSolverSettings</span><span class="p">(</span><span class="n">relaxation</span><span class="o">=</span><span class="mf">0.5</span><span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-5">static_sol, trim_vars = hale.trim(
@@ -2933,7 +2935,7 @@ n_tstep = int(physical_time / float(hale.aero.dt)) + 1  # number of timesteps fo
     thrust_nodes=[list(hale.structure.thrust_reference.keys())],
     trim_orientation="y",
     horseshoe=True,
-    trim_relaxation=0.5,
+    solver_settings=TrimSolverSettings(relaxation=0.5),
 )</div>
 </div>
 </div>
