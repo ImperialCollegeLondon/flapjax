@@ -24,7 +24,7 @@ class TestStiffness:
         y_vect = jnp.array(((0.0, 1.0, 0.0),))
 
         struct = BaseBeamStructure(2, conn, y_vect)
-        struct.set_design_variables(x, k_cs[None, ...], None)
+        struct.set_design_variables(coords=x, k_cs=k_cs[None, ...], m_cs=None)
 
         du0 = jnp.zeros(6).at[0].set(length)
 

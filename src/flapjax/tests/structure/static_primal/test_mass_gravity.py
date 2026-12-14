@@ -31,7 +31,7 @@ def _beam(direction_index: int, y_vector: Array, g_vec: Array):
         y_vector=y_vector,
         gravity=g_vec,
     )
-    struct.set_design_variables(coords, K_CS, M_CS)
+    struct.set_design_variables(coords=coords, k_cs=K_CS, m_cs=M_CS)
     return struct, coords
 
 

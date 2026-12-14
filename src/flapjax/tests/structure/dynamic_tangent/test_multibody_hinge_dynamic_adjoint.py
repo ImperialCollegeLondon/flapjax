@@ -1,4 +1,3 @@
-import copy
 from typing import cast
 
 import jax
@@ -28,7 +27,6 @@ class TestMultibodyHingeDynamicAdjoint:
             n_nodes_per_segment=3,
             gravity=(0.0, 0.0, 0.0),
         )
-        coords = beam.x0_reference
         k_cs0 = beam.k_cs
         m_cs0 = beam.m_cs
 
@@ -75,9 +73,7 @@ class TestMultibodyHingeDynamicAdjoint:
         adj_grad_m = float(cast(Array, grads.m_cs)[0, 0, 0, 0])
 
         def perturbed_obj(dk: float = 0.0, dm: float = 0.0) -> float:
-            case = copy.deepcopy(beam)
-            case.set_design_variables(
-                coords=coords,
+            case = beam.with_design_variables(
                 k_cs=k_cs0.at[0, 4, 4].add(dk),
                 m_cs=m_cs0.at[0, 0, 0].add(dm),
             )

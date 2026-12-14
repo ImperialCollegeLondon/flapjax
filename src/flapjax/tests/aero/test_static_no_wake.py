@@ -29,17 +29,18 @@ class TestRotInvariance:
             grid_shapes=[disc],
             dof_mapping=jnp.arange(0, mn + 1),
             variable_wake_disc=False,
+            dt=1.0,
+            flowfield=ConstantFlowField(jnp.array((0.0, 10.0, 3.0)), 1.225, True),
+            zeta_b0=x_grid,
+            hg0=hg,
         )
 
         cases = []
-        for _i_u_inf, u_inf in enumerate(
-            [jnp.array((0.0, 10.0, 3.0)), jnp.array((10.0, 0.0, 3.0))]
-        ):
-            flowfield = ConstantFlowField(u_inf, 1.225, True)
-            uvlm.set_design_variables(
-                dt=1.0, flowfield=flowfield, zeta_b0=x_grid, hg0=hg
+        for u_inf in [jnp.array((0.0, 10.0, 3.0)), jnp.array((10.0, 0.0, 3.0))]:
+            case = uvlm.with_design_variables(
+                flowfield=ConstantFlowField(u_inf, 1.225, True)
             )
-            cases.append(uvlm.static_solve())
+            cases.append(case.static_solve())
 
         if not jnp.allclose(cases[0].gamma_b[0], cases[1].gamma_b[0]):
             raise ValueError(

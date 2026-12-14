@@ -37,7 +37,7 @@ class TestConstLinearVelocity:
             None,
             spectral_radius=1.0,
         )
-        struct.set_design_variables(coords, k_cs, m_cs)
+        struct.set_design_variables(coords=coords, k_cs=k_cs, m_cs=m_cs)
 
         v_init = jnp.zeros((2, 6)).at[:, v_direction_index].set(v_mag)
 

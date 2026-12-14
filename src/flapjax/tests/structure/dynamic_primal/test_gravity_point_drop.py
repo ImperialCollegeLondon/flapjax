@@ -36,7 +36,10 @@ class TestXGravityPointDrop:
             spectral_radius=1.0,
         )
         struct.set_design_variables(
-            coords, jnp.zeros((0, 6, 6)), None, m_lump[None, ...]
+            coords=coords,
+            k_cs=jnp.zeros((0, 6, 6)),
+            m_cs=None,
+            m_lumped=m_lump[None, ...],
         )
 
         init_cond = struct.reference_configuration(prescribed_dofs=()).to_dynamic()

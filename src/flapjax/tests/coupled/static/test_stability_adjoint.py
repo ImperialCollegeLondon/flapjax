@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from copy import deepcopy
-
 from jax import Array
 from jax import numpy as jnp
 
@@ -17,6 +15,7 @@ from flapjax.coupled import (
 from flapjax.models.pazy.straight.pazy_wing import generate_pazy_wing
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
 from flapjax.utils.data_structures import ConvergenceSettings
+from flapjax.utils.utils import KEEP, Keep
 
 M = 8
 M_STAR = 40
@@ -52,32 +51,28 @@ def _build_wing(u_inf_mag: float) -> CoupledAeroelastic:
     return wing
 
 
-def _apply_dv(
-    wing: CoupledAeroelastic,
-    u_inf_mag: float | Array,
-    k_cs: Array,
-    dt: float | Array | None = None,
-) -> None:
-    wing.set_design_variables(
-        coords=wing.structure.x0,
+def _with_dv(
+        wing: CoupledAeroelastic,
+        u_inf_mag: float | Array,
+        k_cs: Array,
+        dt: float | Array | Keep = KEEP,
+) -> CoupledAeroelastic:
+    return wing.with_design_variables(
         k_cs=k_cs,
-        m_cs=wing.structure.m_cs,
-        m_lumped=None,
-        dt=dt if dt is not None else wing.aero.dt,
+        dt=dt,
         flowfield=ConstantFlowField(
             u_inf=jnp.array((u_inf_mag, 0.0, 0.0)),
             rho=RHO,
             relative_motion=True,
         ),
-        zeta_b0=wing.aero.zeta_b0,
         skip_checks=True,
     )
 
 
 def _objective(
-    states: AeroelasticFullStates,
-    dv: AeroelasticDesignVariables,
-    lambda_c: Array,
+        states: AeroelasticFullStates,
+        dv: AeroelasticDesignVariables,
+        lambda_c: Array,
 ) -> Array:
     """KS aggregation of Re(lambda_c) over all continuous-time eigenvalues."""
     del states, dv  # unused
@@ -85,13 +80,12 @@ def _objective(
 
 
 def compute_objective(
-    base_wing: CoupledAeroelastic,
-    u_inf_mag: float,
-    k_cs: Array,
-    dt: float | Array | None = None,
+        base_wing: CoupledAeroelastic,
+        u_inf_mag: float,
+        k_cs: Array,
+        dt: float | Array | Keep = KEEP,
 ) -> float:
-    wing = deepcopy(base_wing)
-    _apply_dv(wing, u_inf_mag=u_inf_mag, k_cs=k_cs, dt=dt)
+    wing = _with_dv(base_wing, u_inf_mag=u_inf_mag, k_cs=k_cs, dt=dt)
     static_sol = wing.static_solve(prescribed_dofs=tuple(range(6)), horseshoe=False)
     linear_sol = wing.linearise(
         reference=static_sol,
@@ -114,7 +108,6 @@ class TestStabilityAdjoint:
     @classmethod
     def setup_class(cls):
         cls.wing = _build_wing(U_INF_REF)
-        _apply_dv(cls.wing, u_inf_mag=U_INF_REF, k_cs=cls.wing.structure.k_cs)
         cls.k_cs_base: Array = cls.wing.structure.k_cs
         cls.static_sol = cls.wing.static_solve(
             prescribed_dofs=tuple(range(6)), horseshoe=False

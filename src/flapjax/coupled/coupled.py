@@ -137,6 +137,7 @@ class BaseCoupledAeroelastic:
 
     def set_design_variables(
             self,
+            *,
             coords: Array | Keep = KEEP,
             k_cs: Array | Keep = KEEP,
             m_cs: Array | None | Keep = KEEP,
@@ -148,7 +149,6 @@ class BaseCoupledAeroelastic:
             thrust_reference: dict[str, Array] | None | Keep = KEEP,
             orientation_euler: Array | Keep = KEEP,
             cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
-            *,
             skip_checks: bool = False,
     ) -> None:
         r"""
@@ -194,6 +194,7 @@ class BaseCoupledAeroelastic:
 
     def with_design_variables(
             self,
+            *,
             coords: Array | Keep = KEEP,
             k_cs: Array | Keep = KEEP,
             m_cs: Array | None | Keep = KEEP,
@@ -205,7 +206,6 @@ class BaseCoupledAeroelastic:
             thrust_reference: dict[str, Array] | None | Keep = KEEP,
             orientation_euler: Array | Keep = KEEP,
             cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
-            *,
             skip_checks: bool = False,
     ) -> Self:
         r"""

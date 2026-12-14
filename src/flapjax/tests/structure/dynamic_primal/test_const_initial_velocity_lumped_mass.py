@@ -37,7 +37,10 @@ class TestConstVelocityLumpedMass:
             spectral_radius=1.0,
         )
         struct.set_design_variables(
-            coords, jnp.zeros((0, 6, 6)), None, m_lump[None, ...]
+            coords=coords,
+            k_cs=jnp.zeros((0, 6, 6)),
+            m_cs=None,
+            m_lumped=m_lump[None, ...],
         )
 
         v_init = jnp.zeros((1, 6)).at[0, v_direction_index].set(v)

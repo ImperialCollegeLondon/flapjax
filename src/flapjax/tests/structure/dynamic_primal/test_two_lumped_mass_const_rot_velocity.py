@@ -55,7 +55,10 @@ class TestTwoLumpedMassConstRotVelocity:
             relaxation_factor=1.0,
         )
         struct.set_design_variables(
-            coords, jnp.diag(k_coeffs), None, m_lumped=m_mat_lumped
+            coords=coords,
+            k_cs=jnp.diag(k_coeffs),
+            m_cs=None,
+            m_lumped=m_mat_lumped,
         )
 
         v_init = jnp.zeros((2, 6))

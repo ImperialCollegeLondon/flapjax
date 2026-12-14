@@ -44,7 +44,7 @@ class TestGravityBeamDrop:
             gravity=g_vec,
             spectral_radius=1.0,
         )
-        struct.set_design_variables(coords, k_cs, m_cs)
+        struct.set_design_variables(coords=coords, k_cs=k_cs, m_cs=m_cs)
 
         init_cond = struct.reference_configuration(prescribed_dofs=()).to_dynamic()
         init_cond.v_dot = init_cond.v_dot.at[:, :3].set(g_vec[None, :])

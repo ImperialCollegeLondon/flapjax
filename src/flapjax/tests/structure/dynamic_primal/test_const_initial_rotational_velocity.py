@@ -51,7 +51,7 @@ class TestConstRotationalVelocity:
             y_vector=y_vect,
             spectral_radius=1.0,
         )
-        struct.set_design_variables(coords, jnp.diag(k_coeffs), m_cs)
+        struct.set_design_variables(coords=coords, k_cs=jnp.diag(k_coeffs), m_cs=m_cs)
 
         v_init = jnp.zeros((3, 6))
         v_init = v_init.at[:, v_direction_index + 3].set(omega)

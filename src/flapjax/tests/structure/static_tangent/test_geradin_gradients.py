@@ -1,4 +1,3 @@
-from copy import deepcopy
 from typing import Literal
 
 from jax import Array
@@ -51,8 +50,7 @@ class TestGeradinBeamGradients:
         obj_base = cls._objective(result.get_full_states())
 
         k_cs_pert = cls.struct.k_cs.at[0, 4, 4].add(eps)
-        struct_pert = deepcopy(cls.struct)
-        struct_pert.set_design_variables(struct_pert.x0, k_cs_pert, None, None)
+        struct_pert = cls.struct.with_design_variables(k_cs=k_cs_pert)
         obj_pert = cls._objective(cls._solve(struct_pert, cls.f_ext).get_full_states())
 
         fd_grad = (obj_pert - obj_base) / eps
@@ -88,9 +86,7 @@ class TestGeradinBeamGradients:
         obj_base = cls._objective(result.get_full_states())
 
         f_pert = cls.f_ext.at[-1, 2].add(eps)
-        obj_pert = cls._objective(
-            cls._solve(deepcopy(cls.struct), f_pert).get_full_states()
-        )
+        obj_pert = cls._objective(cls._solve(cls.struct, f_pert).get_full_states())
 
         fd_grad = (obj_pert - obj_base) / eps
         if grads_adj.f_ext_dead is None:

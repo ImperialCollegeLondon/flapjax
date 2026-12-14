@@ -408,6 +408,7 @@ class UVLM:
 
     def set_design_variables(
             self,
+            *,
             dt: float | Array | Keep = KEEP,
             flowfield: FlowField | Keep = KEEP,
             zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
@@ -520,6 +521,7 @@ class UVLM:
 
     def with_design_variables(
             self,
+            *,
             dt: float | Array | Keep = KEEP,
             flowfield: FlowField | Keep = KEEP,
             zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,

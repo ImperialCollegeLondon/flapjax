@@ -64,7 +64,7 @@ class TestLinearAero:
             kernel=biot_savart_cutoff,
             gamma_dot_relaxation=1.0,
         )
-        uvlm.set_design_variables(cls.dt, flowfield, x_grid, hg)
+        uvlm.set_design_variables(dt=cls.dt, flowfield=flowfield, zeta_b0=x_grid, hg0=hg)
         case = uvlm.static_solve()
 
         return uvlm, case, hg

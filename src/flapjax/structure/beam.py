@@ -408,13 +408,13 @@ class BaseBeamStructure:
 
     def set_design_variables(
             self,
+            *,
             coords: Array | Keep = KEEP,
             k_cs: Array | Keep = KEEP,
             m_cs: Array | None | Keep = KEEP,
             m_lumped: Array | None | Keep = KEEP,
             orientation_euler: Array | Keep = KEEP,
             thrust_reference: Mapping[str, Array | float] | None | Keep = KEEP,
-            *,
             skip_checks: bool = False,
     ) -> None:
         r"""
@@ -590,13 +590,13 @@ class BaseBeamStructure:
 
     def with_design_variables(
             self,
+            *,
             coords: Array | Keep = KEEP,
             k_cs: Array | Keep = KEEP,
             m_cs: Array | None | Keep = KEEP,
             m_lumped: Array | None | Keep = KEEP,
             orientation_euler: Array | Keep = KEEP,
             thrust_reference: Mapping[str, Array | float] | None | Keep = KEEP,
-            *,
             skip_checks: bool = False,
     ) -> Self:
         r"""

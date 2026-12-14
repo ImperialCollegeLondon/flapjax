@@ -39,7 +39,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         d = jnp.zeros((N_ELEM, 6)).at[:, 0].set(length / N_ELEM)
         eps = struct.make_eps(d)
         assert jnp.allclose(eps, 0.0), (
@@ -57,7 +59,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 1e5).at[0].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         dx = 0.1
         d = jnp.zeros((N_ELEM, 6))
         d = d.at[:, 0].set((length + dx) / N_ELEM)
@@ -96,7 +100,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 1e5).at[3].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         dx = 0.1
         d = jnp.zeros((N_ELEM, 6))
         d = d.at[:, 0].set(length / N_ELEM)
@@ -137,7 +143,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 1e5).at[4].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         dx = 0.1
         d = jnp.zeros((N_ELEM, 6))
         d = d.at[:, 0].set(length / N_ELEM)
@@ -179,7 +187,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 1e5).at[5].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         dx = 0.1
         d = jnp.zeros((N_ELEM, 6))
         d = d.at[:, 0].set(length / N_ELEM)
@@ -219,7 +229,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         result = struct.static_solve(
             f_ext_follower=None,
             f_ext_dead=None,
@@ -249,7 +261,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 1e5).at[0].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 1.23
         f_ext = (
             jnp.zeros((N_NODES, 6))
@@ -300,7 +314,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 1e5).at[3].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 1.23
         f_ext = (
             jnp.zeros((N_NODES, 6))
@@ -355,7 +371,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 1e5).at[4].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 1.23
         f_ext = (
             jnp.zeros((N_NODES, 6))
@@ -424,7 +442,9 @@ class TestMultiElementStrainsForces:
         struct, coords = _beam(direction_index, y_vect_col, length)
 
         k_coeffs = jnp.full(6, 1e5).at[5].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 1.23
         f_ext = (
             jnp.zeros((N_NODES, 6))
@@ -495,7 +515,9 @@ class TestMultiElementStrainsForces:
 
         k_coeffs = jnp.full(6, 1e5).at[1].set(4.56)
         k_coeffs = k_coeffs.at[0].set(1e2)  # allow the beam to stretch
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 1.23
         f_ext = (
             jnp.zeros((N_NODES, 6))
@@ -562,7 +584,9 @@ class TestMultiElementStrainsForces:
 
         k_coeffs = jnp.full(6, 1e5).at[2].set(4.56)
         k_coeffs = k_coeffs.at[0].set(1e2)  # allow the beam to stretch
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 1.23
         f_ext = (
             jnp.zeros((N_NODES, 6))

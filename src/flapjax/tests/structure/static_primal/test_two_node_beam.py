@@ -34,7 +34,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.ones(6)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         d = jnp.zeros((1, 6)).at[0, 0].set(LENGTH)
         eps = struct.make_eps(d)
         assert jnp.allclose(eps, 0.0), (
@@ -54,7 +56,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 1e5).at[0].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         dx = 0.1
         d = jnp.zeros((1, 6))
         d = d.at[0, 0].set(LENGTH + dx)
@@ -82,7 +86,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 1e5).at[3].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         theta_x = 0.1
         d = jnp.zeros((1, 6))
         d = d.at[0, 0].set(LENGTH)
@@ -112,7 +118,9 @@ class TestTwoNodeBeamStrainsForces:
         eiy = 2.5
 
         k_coeffs = jnp.full(6, 1e5).at[4].set(eiy)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
 
         kappa_y = 1.0
 
@@ -147,7 +155,9 @@ class TestTwoNodeBeamStrainsForces:
         eiz = 2.5
 
         k_coeffs = jnp.full(6, 1e5).at[5].set(eiz)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
 
         kappa_z = 1.0
 
@@ -180,7 +190,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         result = struct.static_solve(
             f_ext_follower=None,
             f_ext_dead=None,
@@ -207,7 +219,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 1e5).at[0].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 0.123
         f_ext = (
             jnp.zeros((2, 6))
@@ -253,7 +267,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 1e5).at[3].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 0.123
         f_ext = (
             jnp.zeros((2, 6))
@@ -299,7 +315,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 1e-3).at[4].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 1e-1
         f_ext = (
             jnp.zeros((2, 6))
@@ -361,7 +379,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 1e-3).at[5].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 1e-1
         f_ext = (
             jnp.zeros((2, 6))
@@ -423,7 +443,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 1e5).at[1].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 7.89
         f_ext = (
             jnp.zeros((2, 6))
@@ -479,7 +501,9 @@ class TestTwoNodeBeamStrainsForces:
         struct, coords = _beam(direction_index, y_vector)
 
         k_coeffs = jnp.full(6, 1e5).at[2].set(4.56)
-        struct.set_design_variables(coords, jnp.diag(k_coeffs)[None, :], None)
+        struct.set_design_variables(
+            coords=coords, k_cs=jnp.diag(k_coeffs)[None, :], m_cs=None
+        )
         load = 7.89
         f_ext = (
             jnp.zeros((2, 6))
