@@ -9,6 +9,9 @@
 *.pickle
 *.png
 
+# committed reference data (not solver output)
+!src/flapjax/models/**/*.csv
+
 # Claude files
 *.claude
 CLAUDE.md

@@ -130,7 +130,7 @@ def compute_surf_nc(zeta: Array) -> Array:
     """
     diag1 = zeta[..., 1:, 1:, :] - zeta[..., :-1, :-1, :]
     diag2 = zeta[..., 1:, :-1, :] - zeta[..., :-1, 1:, :]
-    return jnp.cross(diag1, diag2)
+    return 0.5 * jnp.cross(diag1, diag2)
 
 
 def compute_c(zetas: ArrayList) -> ArrayList:

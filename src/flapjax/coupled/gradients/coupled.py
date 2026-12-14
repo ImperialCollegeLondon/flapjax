@@ -61,7 +61,7 @@ from flapjax.utils.print_utils import (
     verbosity,
     warn,
 )
-from flapjax.utils.utils import dv_or, make_pytree, pytree_clone
+from flapjax.utils.utils import dv_or_keep, make_pytree, pytree_clone
 
 if TYPE_CHECKING:
     from flapjax.coupled.coupled import AeroelasticCase
@@ -108,7 +108,6 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
         struct_dv = dv.structure
         aero_dv = dv.aero
-        struct = self.structure
         aero = self.aero
         flowfield = (
             aero.flowfield.from_design_variables(design_variables=aero_dv.flowfield)
@@ -116,21 +115,16 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             else aero.flowfield
         )
         inner_case.set_design_variables(
-            coords=dv_or(struct_dv.x0, struct.x0_reference),
-            k_cs=dv_or(struct_dv.k_cs, struct.k_cs),
-            m_cs=dv_or(struct_dv.m_cs, struct.m_cs),
-            m_lumped=dv_or(struct_dv.m_lumped, struct.m_lumped)
-            if struct.use_lumped_mass
-            else None,
-            thrust_reference=dv_or(struct_dv.thrust_t, struct.thrust_reference),
+            coords=dv_or_keep(struct_dv.x0),
+            k_cs=dv_or_keep(struct_dv.k_cs),
+            m_cs=dv_or_keep(struct_dv.m_cs),
+            m_lumped=dv_or_keep(struct_dv.m_lumped),
+            thrust_reference=dv_or_keep(struct_dv.thrust_t),
+            orientation_euler=dv_or_keep(struct_dv.orientation_euler),
             flowfield=flowfield,
-            delta_w=aero.delta_w,
-            dt=aero.dt,
-            zeta_b0=dv_or(aero_dv.zeta_b0, aero.zeta_b0),
-            orientation_euler=dv_or(
-                struct_dv.orientation_euler, struct.orientation_euler
-            ),
-            cs_angles_reference=dv_or(aero_dv.cs_ang_t, aero.cs_ang0),
+            dt=dv_or_keep(aero_dv.dt),
+            zeta_b0=dv_or_keep(aero_dv.zeta_b0),
+            cs_angles_reference=dv_or_keep(aero_dv.cs_ang_t),
             skip_checks=True,
         )
 
@@ -1609,16 +1603,6 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
         # set solutions into case object
         self.set_design_variables(
-            coords=self.structure.x0_reference,
-            k_cs=self.structure.k_cs,
-            m_cs=self.structure.m_cs,
-            m_lumped=self.structure.m_lumped
-            if self.structure.use_lumped_mass
-            else None,
-            dt=self.aero.dt,
-            flowfield=self.aero.flowfield,
-            delta_w=self.aero.delta_w,
-            zeta_b0=self.aero.zeta_b0,
             thrust_reference=self.structure.thrust_reference
                              | expand_groups(trim_variables.thrust, thrust_groups),
             orientation_euler=new_orientation,
@@ -2164,18 +2148,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             hinge_groups=hinge_groups,
         )
         inner_case.set_design_variables(
-            coords=inner_case.structure.x0_reference,
-            k_cs=inner_case.structure.k_cs,
-            m_cs=inner_case.structure.m_cs,
-            m_lumped=inner_case.structure.m_lumped
-            if inner_case.structure.use_lumped_mass
-            else None,
             thrust_reference=inner_case.structure.thrust_reference
                              | expand_groups(trim_variables.thrust, thrust_groups),
-            dt=inner_case.aero.dt,
-            flowfield=inner_case.aero.flowfield,
-            delta_w=inner_case.aero.delta_w,
-            zeta_b0=inner_case.aero.zeta_b0,
             orientation_euler=inner_case.trim_angles_to_euler(
                 trim_variables.trim_angles
             ),

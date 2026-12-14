@@ -48,6 +48,9 @@ write ``.vtu`` and ``.pvd`` files to disk, which can be visualised in ParaView.
         - [X-HALE free-flying gust response](xhale_gust.ipynb) — Half-model of the X-HALE aircraft, trimmed
           with the aeroelastic ``trim()`` routine, then released as a free-flying body through a one-minus-cosine
           gust using the ``dynamic_solve()`` routine.
+        - [Goland wing flutter validation](goland_wing_flutter.ipynb) — Classical bending–torsion flutter
+          benchmark. Checks the clamped natural frequencies, and then sweeps the coupled ``linearise()`` eigenvalues to
+          find the flutter onset speed and compares it against the published results.
             - Pazy wing (both straight and swept configurations)
                 - Static
                   deflection [straight](straight_pazy_static_deflection.ipynb), [swept](swept_pazy_static_deflection.ipynb) —

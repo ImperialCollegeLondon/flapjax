@@ -110,6 +110,34 @@ def keep_or[V](value: V | Keep, current: V) -> V:
     return current if isinstance(value, Keep) else value
 
 
+def keep_or_required[V](value: V | Keep, current: V | None, name: str) -> V:
+    r"""
+    Resolve a sentinel design variable which has no meaningful unset value.
+    :param value: Supplied value, or :data:`KEEP` to reuse ``current``.
+    :param current: Value currently held by the object, read from its private backing field so that an
+    unset design variable is reported here rather than raising on the read.
+    :param name: Design variable name, used in the error message.
+    :return: ``current`` if ``value`` is :data:`KEEP`, otherwise ``value``.
+    """
+    if not isinstance(value, Keep):
+        if value is None:
+            raise ValueError(
+                f"{name} has no meaningful `None` value; pass `KEEP` to leave it unchanged"
+            )
+        return value
+    if current is None:
+        raise ValueError(f"{name} has not been set, so it must be supplied here")
+    return current
+
+
+def dv_or_keep[V](dv_val: V | None) -> V | Keep:
+    r"""
+    Map a design variable entry which was not requested (``None``) onto :data:`KEEP`, so that the value
+    currently held by the object is reused rather than read eagerly.
+    """
+    return KEEP if dv_val is None else dv_val
+
+
 def pytree_clone[V](obj: V) -> V:
     r"""
     Cheap clone of a pytree-registered object

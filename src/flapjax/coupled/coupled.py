@@ -66,17 +66,17 @@ class BaseCoupledAeroelastic:
             aero: UVLM,
             fsi_convergence_settings: ConvergenceSettings = DEFAULT_FSI_CONVERGENCE_SETTINGS,
             *,
-            coords: Array | None = None,
-            k_cs: Array | None = None,
-            m_cs: Array | None = None,
-            m_lumped: Array | None = None,
-            dt: float | Array | None = None,
-            flowfield: FlowField | None = None,
-            zeta_b0: ArrayList | Sequence[Array] | Array | None = None,
-            delta_w: Sequence[Array | None] | Array | None = None,
-            thrust_reference: dict[str, Array] | None = None,
-            orientation_euler: Array | None = None,
-            cs_angles_reference: dict[str, Array] | None = None,
+            coords: Array | Keep = KEEP,
+            k_cs: Array | Keep = KEEP,
+            m_cs: Array | None | Keep = KEEP,
+            m_lumped: Array | None | Keep = KEEP,
+            dt: float | Array | Keep = KEEP,
+            flowfield: FlowField | Keep = KEEP,
+            zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
+            delta_w: Sequence[Array | None] | Array | None | Keep = KEEP,
+            thrust_reference: dict[str, Array] | None | Keep = KEEP,
+            orientation_euler: Array | Keep = KEEP,
+            cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
     ):
         r"""
         Compose a beam structure and a UVLM aerodynamic model into a coupled aeroelastic case.
@@ -91,40 +91,44 @@ class BaseCoupledAeroelastic:
         :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``. Required, along with
         ``k_cs``, ``dt``, ``flowfield`` and ``zeta_b0``, to set the design variables during construction.
         :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
-        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
-        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``, or ``None`` for zero mass.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``, or ``None`` for no lumped masses.
         :param dt: Time step length.
         :param flowfield: FlowField object defining the background flow in space and time.
         :param zeta_b0: Aerodynamic local grid coordinates, ``(n_surf, )(zeta_m, zeta_n, 3)``.
-        :param delta_w: Variable wake segment lengths per surface.
-        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``.
+        :param delta_w: Variable wake segment lengths per surface, or ``None`` for a uniform wake discretisation.
+        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``, or ``None`` for no thrust.
         :param orientation_euler: Euler angles in radians to rotate the reference configuration by, ``(3, )``.
-        :param cs_angles_reference: Dictionary of {name: angle} for each control surface at the reference.
+        :param cs_angles_reference: Dictionary of {name: angle} for each control surface at the reference, or
+        ``None`` for no control surfaces.
         """
         self.structure: BeamStructure = structure
         self.aero: UVLM = aero
         self.fsi_convergence_settings = fsi_convergence_settings
 
         # optionally set the design variables now, so that the case is complete after construction
-        _dv_required = {
-            "coords": coords,
-            "k_cs": k_cs,
-            "dt": dt,
-            "flowfield": flowfield,
-            "zeta_b0": zeta_b0,
+        _dv_required = ("coords", "k_cs", "dt", "flowfield", "zeta_b0")
+        _dv_given = {
+            k: v
+            for k, v in {
+                "coords": coords,
+                "k_cs": k_cs,
+                "dt": dt,
+                "flowfield": flowfield,
+                "zeta_b0": zeta_b0,
+                "m_cs": m_cs,
+                "m_lumped": m_lumped,
+                "delta_w": delta_w,
+                "thrust_reference": thrust_reference,
+                "orientation_euler": orientation_euler,
+                "cs_angles_reference": cs_angles_reference,
+            }.items()
+            if v is not KEEP
         }
-        _dv_optional = {
-            "m_cs": m_cs,
-            "m_lumped": m_lumped,
-            "delta_w": delta_w,
-            "thrust_reference": thrust_reference,
-            "orientation_euler": orientation_euler,
-            "cs_angles_reference": cs_angles_reference,
-        }
-        if all(v is not None for v in _dv_required.values()):
-            self.set_design_variables(**_dv_required, **_dv_optional)
-        elif any(v is not None for v in (*_dv_required.values(), *_dv_optional.values())):
-            missing = sorted(k for k, v in _dv_required.items() if v is None)
+        if all(k in _dv_given for k in _dv_required):
+            self.set_design_variables(**_dv_given)
+        elif _dv_given:
+            missing = sorted(k for k in _dv_required if k not in _dv_given)
             raise ValueError(
                 "Design variables passed to the constructor must include all of `coords`, `k_cs`, `dt`, "
                 f"`flowfield` and `zeta_b0`; missing {missing}. Pass none of them to set the design "
@@ -133,32 +137,34 @@ class BaseCoupledAeroelastic:
 
     def set_design_variables(
             self,
-            coords: Array,
-            k_cs: Array,
-            m_cs: Array | None,
-            m_lumped: Array | None,
-            dt: float | Array,
-            flowfield: FlowField,
-            zeta_b0: ArrayList | Sequence[Array] | Array,
-            delta_w: Sequence[Array | None] | Array | None = None,
-            thrust_reference: dict[str, Array] | None = None,
-            orientation_euler: Array | None = None,
-            cs_angles_reference: dict[str, Array] | None = None,
+            coords: Array | Keep = KEEP,
+            k_cs: Array | Keep = KEEP,
+            m_cs: Array | None | Keep = KEEP,
+            m_lumped: Array | None | Keep = KEEP,
+            dt: float | Array | Keep = KEEP,
+            flowfield: FlowField | Keep = KEEP,
+            zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
+            delta_w: Sequence[Array | None] | Array | None | Keep = KEEP,
+            thrust_reference: dict[str, Array] | None | Keep = KEEP,
+            orientation_euler: Array | Keep = KEEP,
+            cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
             *,
             skip_checks: bool = False,
     ) -> None:
         r"""
         Set the structural and aerodynamic design variables together.
 
-        Every design variable must be supplied. To change only some of them, use
-        :meth:`update_design_variables` (in place) or :meth:`with_design_variables` (returns a copy).
+        Any argument left as :data:`~flapjax.utils.utils.KEEP` reuses the value currently held by this
+        object, so a velocity sweep need only pass what actually varies. ``None`` is a value in its own
+        right and never means "leave unchanged": ``m_cs=None`` requests a zero mass matrix,
+        ``m_lumped=None`` removes any lumped masses and ``delta_w=None`` requests a uniform wake
+        discretisation. :meth:`with_design_variables` resolves the same arguments against a copy, leaving
+        ``self`` untouched.
 
         :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``.
         :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
-        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``. Passing ``None`` requests a
-        zero mass matrix; it does *not* leave the current value unchanged.
-        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``. Passing ``None`` leaves any existing
-        lumped masses unchanged.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``, or ``None`` for zero mass.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``, or ``None`` for no lumped masses.
         :param dt: Time step length.
         :param flowfield: FlowField object defining the background flow in space and time.
         :param zeta_b0: Aerodynamic local grid coordinates, ``(n_surf, )(zeta_m, zeta_n, 3)``.
@@ -186,52 +192,6 @@ class BaseCoupledAeroelastic:
             cs_angles_reference=cs_angles_reference,
         )
 
-    def update_design_variables(
-            self,
-            coords: Array | Keep = KEEP,
-            k_cs: Array | Keep = KEEP,
-            m_cs: Array | None | Keep = KEEP,
-            m_lumped: Array | None | Keep = KEEP,
-            dt: float | Array | Keep = KEEP,
-            flowfield: FlowField | Keep = KEEP,
-            zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
-            delta_w: Sequence[Array | None] | Array | None | Keep = KEEP,
-            thrust_reference: dict[str, Array] | None | Keep = KEEP,
-            orientation_euler: Array | None | Keep = KEEP,
-            cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
-            *,
-            skip_checks: bool = False,
-    ) -> None:
-        r"""
-        Update a subset of the design variables in place, leaving the rest at their current values.
-
-        This is the incremental counterpart to :meth:`set_design_variables`, which requires every design
-        variable to be supplied. Any argument left as :data:`~flapjax.utils.utils.KEEP` reuses the value
-        currently held by this object, so a velocity sweep need only pass what actually varies::
-
-        Note that ``None`` is not the same as :data:`KEEP` — passing ``m_cs=None`` explicitly requests a
-        zero mass matrix.
-
-        Arguments are as for :meth:`set_design_variables`.
-        """
-        self.structure.update_design_variables(
-            coords=coords,
-            k_cs=k_cs,
-            m_cs=m_cs,
-            m_lumped=m_lumped,
-            thrust_reference=thrust_reference,
-            orientation_euler=orientation_euler,
-            skip_checks=skip_checks,
-        )
-        self.aero.update_design_variables(
-            dt=dt,
-            flowfield=flowfield,
-            delta_w=delta_w,
-            zeta_b0=zeta_b0,
-            hg0=self.structure.hg0,
-            cs_angles_reference=cs_angles_reference,
-        )
-
     def with_design_variables(
             self,
             coords: Array | Keep = KEEP,
@@ -243,7 +203,7 @@ class BaseCoupledAeroelastic:
             zeta_b0: ArrayList | Sequence[Array] | Array | Keep = KEEP,
             delta_w: Sequence[Array | None] | Array | None | Keep = KEEP,
             thrust_reference: dict[str, Array] | None | Keep = KEEP,
-            orientation_euler: Array | None | Keep = KEEP,
+            orientation_euler: Array | Keep = KEEP,
             cs_angles_reference: dict[str, Array] | None | Keep = KEEP,
             *,
             skip_checks: bool = False,
@@ -251,14 +211,13 @@ class BaseCoupledAeroelastic:
         r"""
         Return a copy of this object with a subset of the design variables updated.
 
-        Functional counterpart to :meth:`update_design_variables`, which leaves ``self`` untouched. This
-        removes the need to ``deepcopy`` before each evaluation of a design sweep::
-
-        Arguments are as for :meth:`update_design_variables`.
+        Functional counterpart to :meth:`set_design_variables`, which leaves ``self`` untouched. This
+        removes the need to ``deepcopy`` before each evaluation of a design sweep. Arguments are as for
+        :meth:`set_design_variables`.
         :return: Updated copy of ``self``.
         """
         inner = pytree_clone(self)
-        inner.update_design_variables(
+        inner.set_design_variables(
             coords=coords,
             k_cs=k_cs,
             m_cs=m_cs,

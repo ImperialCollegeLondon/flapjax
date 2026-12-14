@@ -64,6 +64,7 @@ from flapjax.utils.utils import (
     RequiredAttr,
     check_type,
     keep_or,
+    keep_or_required,
     make_pytree,
     nested_list_to_tuple,
     pytree_clone,
@@ -167,12 +168,12 @@ class BaseBeamStructure:
             struct_convergence_settings: ConvergenceSettings = DEFAULT_STRUCT_CONVERGENCE_SETTINGS,
             constraints: (Mapping[str, SoftConstraint | HardConstraint] | None) = None,
             *,
-            coords: Array | None = None,
-            k_cs: Array | None = None,
-            m_cs: Array | None = None,
-            m_lumped: Array | None = None,
-            orientation_euler: Array | None = None,
-            thrust_reference: Mapping[str, Array | float] | None = None,
+            coords: Array | Keep = KEEP,
+            k_cs: Array | Keep = KEEP,
+            m_cs: Array | None | Keep = KEEP,
+            m_lumped: Array | None | Keep = KEEP,
+            orientation_euler: Array | Keep = KEEP,
+            thrust_reference: Mapping[str, Array | float] | None | Keep = KEEP,
     ) -> None:
         r"""
         Initialise BaseBeamStructure class with all non-design parameters.
@@ -202,14 +203,14 @@ class BaseBeamStructure:
         with ``k_cs``) sets the design variables during construction, so that the returned object is immediately
         usable; otherwise call :meth:`set_design_variables` before solving.
         :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``. See ``coords``.
-        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``. Only used when ``coords`` and
-        ``k_cs`` are given; ``None`` then requests a zero mass matrix.
-        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``. Only used when ``coords`` and ``k_cs``
-        are given.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``, or ``None`` for zero mass. Only
+        used when ``coords`` and ``k_cs`` are given.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``, or ``None`` for no lumped masses. Only
+        used when ``coords`` and ``k_cs`` are given.
         :param orientation_euler: Euler angles in radians to rotate the reference configuration by, ``(3, )``. Only
         used when ``coords`` and ``k_cs`` are given.
-        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``. Only used when ``coords`` and
-        ``k_cs`` are given.
+        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``, or ``None`` for no thrust. Only used
+        when ``coords`` and ``k_cs`` are given.
         """
 
         check_type(num_nodes, int)
@@ -383,60 +384,74 @@ class BaseBeamStructure:
         self.constraints: dict[str, SoftConstraint | HardConstraint] = named_constraints
 
         # optionally set the design variables now, so that the object is complete after construction
+        _dv_required = ("coords", "k_cs")
         _dv_given = {
-            "coords": coords,
-            "k_cs": k_cs,
-            "m_cs": m_cs,
-            "m_lumped": m_lumped,
-            "orientation_euler": orientation_euler,
-            "thrust_reference": thrust_reference,
+            k: v
+            for k, v in {
+                "coords": coords,
+                "k_cs": k_cs,
+                "m_cs": m_cs,
+                "m_lumped": m_lumped,
+                "orientation_euler": orientation_euler,
+                "thrust_reference": thrust_reference,
+            }.items()
+            if v is not KEEP
         }
-        if coords is not None and k_cs is not None:
+        if all(k in _dv_given for k in _dv_required):
             self.set_design_variables(**_dv_given)
-        elif any(v is not None for v in _dv_given.values()):
+        elif _dv_given:
             raise ValueError(
                 "Design variables passed to the constructor must include at least `coords` and `k_cs`; "
-                f"got {sorted(k for k, v in _dv_given.items() if v is not None)}. Pass none of them to set "
+                f"got {sorted(_dv_given)}. Pass none of them to set "
                 "the design variables later via set_design_variables()."
             )
 
     def set_design_variables(
             self,
-            coords: Array,
-            k_cs: Array,
-            m_cs: Array | None,
-            m_lumped: Array | None = None,
-            orientation_euler: Array | None = None,
-            thrust_reference: Mapping[str, Array | float] | None = None,
+            coords: Array | Keep = KEEP,
+            k_cs: Array | Keep = KEEP,
+            m_cs: Array | None | Keep = KEEP,
+            m_lumped: Array | None | Keep = KEEP,
+            orientation_euler: Array | Keep = KEEP,
+            thrust_reference: Mapping[str, Array | float] | None | Keep = KEEP,
             *,
             skip_checks: bool = False,
     ) -> None:
         r"""
         Set design variables and compute initial configuration dependent quantities.
 
-        Every design variable must be supplied. To change only some of them, use
-        :meth:`update_design_variables` (in place) or :meth:`with_design_variables` (returns a copy).
+        Any argument left as :data:`~flapjax.utils.utils.KEEP` reuses the value currently held by this
+        object, so a parameter sweep need only pass what actually varies. ``None`` is a value in its own
+        right and never means "leave unchanged": ``m_cs=None`` requests a zero mass matrix,
+        ``m_lumped=None`` removes any lumped masses and ``thrust_reference=None`` removes any thrust.
+        :meth:`with_design_variables` resolves the same arguments against a copy, leaving ``self`` untouched.
 
         :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``.
         :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
-        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``. Passing ``None`` requests a
-        zero mass matrix.
-        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``. Passing ``None`` leaves any existing
-        lumped masses unchanged.
+        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``, or ``None`` for zero mass.
+        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``, or ``None`` for no lumped masses.
         :param orientation_euler: Euler angles in radians which to rotate the reference configuration by, ``(3, )``. This rotation
         is performed about the origin, and will default to the identity is no Array is passed. These are rotated in
         z-y-x order.
-        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``.
+        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``, or ``None`` for no thrust.
         :param skip_checks: Flag to ignore input checks, used when function is JIT compiled.
         """
 
+        # resolve the sentinels against the values currently held, reading the private backing fields where
+        # the unset value is itself meaningful so that KEEP tolerates a design variable never having been set
+        coords = keep_or(coords, self.x0_reference)
+        k_cs = keep_or_required(k_cs, self._k_cs, "k_cs")
+        m_cs = keep_or(m_cs, self._m_cs)
+        m_lumped = keep_or(m_lumped, self._m_lumped)
+        orientation_euler = keep_or(orientation_euler, self.orientation_euler)
+        thrust_reference = keep_or(thrust_reference, self.thrust_reference)
+
         # orientation
-        if orientation_euler is not None:
-            check_arr_shape(orientation_euler, (3,), "orientation_euler")
-            self.orientation_euler = orientation_euler
-            self.orientation = Rotation.from_euler(
-                seq="zyx", angles=orientation_euler
-            ).as_matrix()
+        check_arr_shape(orientation_euler, (3,), "orientation_euler")
+        self.orientation_euler = orientation_euler
+        self.orientation = Rotation.from_euler(
+            seq="zyx", angles=orientation_euler
+        ).as_matrix()
 
         # rotate the y vectors
         self.y_vector = jnp.einsum(
@@ -498,27 +513,25 @@ class BaseBeamStructure:
         self.m_cs = m_cs_
 
         # thrust
-        if thrust_reference is not None:
-            self.thrust_reference = {
-                k: jnp.atleast_1d(v) for k, v in thrust_reference.items()
-            }
+        self.thrust_reference = {
+            k: jnp.atleast_1d(v) for k, v in (thrust_reference or {}).items()
+        }
 
-            for k, v in self.thrust_reference.items():
-                check_arr_shape(v, (1,), f"thrust_reference[{k}]")
+        for k, v in self.thrust_reference.items():
+            check_arr_shape(v, (1,), f"thrust_reference[{k}]")
 
-        if m_lumped is not None:
-            if not skip_checks:
-                check_arr_shape(m_lumped, (None, 6, 6), "m_lumped")
+        if m_lumped is not None and not skip_checks:
+            check_arr_shape(m_lumped, (None, 6, 6), "m_lumped")
 
-                if self.m_lumped_index is None:
-                    raise ValueError("m_lumped_index has not been set")
+            if self.m_lumped_index is None:
+                raise ValueError("m_lumped_index has not been set")
 
-                if m_lumped.shape[0] != len(self.m_lumped_index):
-                    raise ValueError(
-                        "Number of entries in m_lumped does not match number of indices in m_lumped_index."
-                    )
+            if m_lumped.shape[0] != len(self.m_lumped_index):
+                raise ValueError(
+                    "Number of entries in m_lumped does not match number of indices in m_lumped_index."
+                )
 
-            self._m_lumped = m_lumped
+        self._m_lumped = m_lumped
 
         # obtain initial orientation and length
         x_elem = jnp.take(
@@ -572,55 +585,13 @@ class BaseBeamStructure:
         for con in self.multibody_constraints:
             con.resolve_hg_ref(self.hg0)
 
-    def update_design_variables(
-            self,
-            coords: Array | Keep = KEEP,
-            k_cs: Array | Keep = KEEP,
-            m_cs: Array | None | Keep = KEEP,
-            m_lumped: Array | None | Keep = KEEP,
-            orientation_euler: Array | None | Keep = KEEP,
-            thrust_reference: Mapping[str, Array | float] | None | Keep = KEEP,
-            *,
-            skip_checks: bool = False,
-    ) -> None:
-        r"""
-        Update a subset of the design variables in place, leaving the rest at their current values. Any argument left
-        as :data:`~flapjax.utils.utils.KEEP` reuses the value currently held by this object, so a parameter sweep need
-        only pass what actually varies.
-
-        Note that ``None`` is not the same as :data:`KEEP` — passing ``m_cs=None`` explicitly requests a
-        zero mass matrix.
-
-        :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``.
-        :param k_cs: Cross-section stiffness matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``.
-        :param m_cs: Cross-section mass matrices, ``(n_entry, 6, 6)`` or ``(6, 6)``, or None for zero mass.
-        :param m_lumped: Lumped mass matrices at nodes, ``(n_entry, 6, 6)``.
-        :param orientation_euler: Euler angles in radians to rotate the reference configuration by, ``(3, )``.
-        :param thrust_reference: Reference thrust magnitude, ``{keys, (1, )}``.
-        :param skip_checks: Flag to ignore input checks, used when the function is JIT compiled.
-        """
-        # read the private backing fields: the public properties raise when a design variable has not yet
-        # been set, but KEEP must tolerate that and simply pass the unset value straight through
-        k_cs_ = keep_or(k_cs, self._k_cs)
-        if k_cs_ is None:
-            raise ValueError("k_cs has not been set, so it must be supplied here")
-        self.set_design_variables(
-            coords=keep_or(coords, self.x0_reference),
-            k_cs=k_cs_,
-            m_cs=keep_or(m_cs, self._m_cs),
-            m_lumped=keep_or(m_lumped, self._m_lumped),
-            orientation_euler=keep_or(orientation_euler, self.orientation_euler),
-            thrust_reference=keep_or(thrust_reference, self.thrust_reference),
-            skip_checks=skip_checks,
-        )
-
     def with_design_variables(
             self,
             coords: Array | Keep = KEEP,
             k_cs: Array | Keep = KEEP,
             m_cs: Array | None | Keep = KEEP,
             m_lumped: Array | None | Keep = KEEP,
-            orientation_euler: Array | None | Keep = KEEP,
+            orientation_euler: Array | Keep = KEEP,
             thrust_reference: Mapping[str, Array | float] | None | Keep = KEEP,
             *,
             skip_checks: bool = False,
@@ -628,13 +599,13 @@ class BaseBeamStructure:
         r"""
         Return a copy of this object with a subset of the design variables updated.
 
-        Functional counterpart to :meth:`update_design_variables`, which leaves ``self`` untouched. This
+        Functional counterpart to :meth:`set_design_variables`, which leaves ``self`` untouched. This
         removes the need to ``deepcopy`` before each evaluation of a design sweep. Arguments are as for
-        :meth:`update_design_variables`.
+        :meth:`set_design_variables`.
         :return: Updated copy of ``self``.
         """
         inner = pytree_clone(self)
-        inner.update_design_variables(
+        inner.set_design_variables(
             coords=coords,
             k_cs=k_cs,
             m_cs=m_cs,
