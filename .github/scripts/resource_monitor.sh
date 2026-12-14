@@ -5,8 +5,8 @@ set -u
 
 interval="${1:-15}"
 
-printf 'MON %-8s %12s %12s %11s %12s %11s\n' \
-    time mem_avail_kB pytest_rss_kB pytest_maps swap_free_kB root_avail_kB
+printf 'MON %-8s %12s %12s %12s %11s %12s %11s\n' \
+    time mem_avail_kB pytest_rss_kB pytest_peak_kB pytest_maps swap_free_kB root_avail_kB
 
 while true; do
     mem_avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
@@ -18,14 +18,17 @@ while true; do
 
     if [ -n "${pid:-}" ] && [ -r "/proc/${pid}/maps" ]; then
         maps=$(wc -l < "/proc/${pid}/maps")
+        # catches a spike that peaks between two samples
+        peak=$(awk '/^VmHWM:/ {print $2}' "/proc/${pid}/status")
     else
         rss="${rss:--1}"
         maps=-1
+        peak=-1
     fi
 
     root_avail=$(df -k --output=avail / | tail -n 1 | tr -d ' ')
 
-    printf 'MON %-8s %12s %12s %11s %12s %11s\n' \
-        "$(date -u +%H:%M:%S)" "$mem_avail" "${rss:--1}" "$maps" "$swap_free" "$root_avail"
+    printf 'MON %-8s %12s %12s %12s %11s %12s %11s\n' \
+        "$(date -u +%H:%M:%S)" "$mem_avail" "${rss:--1}" "${peak:--1}" "$maps" "$swap_free" "$root_avail"
     sleep "$interval"
 done

@@ -32,10 +32,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://ben-l-p.github.io/flapjax/"
-Documentation = "https://ben-l-p.github.io/flapjax/"
-Repository = "https://github.com/ben-l-p/flapjax"
-Issues = "https://github.com/ben-l-p/flapjax/issues"
+Homepage = "https://imperialcollegelondon.github.io/flapjax/"
+Documentation = "https://imperialcollegelondon.github.io/flapjax/"
+Repository = "https://github.com/ImperialCollegeLondon/flapjax"
+Issues = "https://github.com/ImperialCollegeLondon/flapjax/issues"
 
 [build-system]
 requires = ["hatchling"]

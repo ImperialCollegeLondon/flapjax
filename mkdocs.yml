@@ -1,6 +1,7 @@
 site_name: FLAPJAX
 site_description: JAX-based differentiable nonlinear aeroelastic solver
-repo_url: https://github.com/ben-l-p/flapjax
+site_url: https://imperialcollegelondon.github.io/flapjax/
+repo_url: https://github.com/ImperialCollegeLondon/flapjax
 edit_uri: edit/main/docs/
 
 theme:

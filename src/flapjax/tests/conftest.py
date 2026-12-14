@@ -1,3 +1,4 @@
+import gc
 import os
 
 os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
@@ -18,3 +19,4 @@ def silence_output():
 def clear_jax_cache():
     yield
     jax.clear_caches()
+    gc.collect()
