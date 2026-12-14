@@ -16875,6 +16875,7 @@ when <code>coords</code> and <code>k_cs</code> are given.</p>
 
 <a href="#flapjax.structure.BeamStructure.set_design_variables" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">set_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -16883,7 +16884,6 @@ when <code>coords</code> and <code>k_cs</code> are given.</p>
     <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
@@ -17241,13 +17241,13 @@ z-y-x order.</p>
 <span class="normal">588</span>
 <span class="normal">589</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">set_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -17435,6 +17435,7 @@ z-y-x order.</p>
 
 <a href="#flapjax.structure.BeamStructure.with_design_variables" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">with_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -17443,7 +17444,6 @@ z-y-x order.</p>
     <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span>
 </code></pre></div>
@@ -17512,13 +17512,13 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
 <span class="normal">619</span>
 <span class="normal">620</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -31342,6 +31342,7 @@ when <code>coords</code> and <code>k_cs</code> are given.</p>
 
 <a href="#flapjax.structure.beam.BaseBeamStructure.set_design_variables" class="headerlink" title="Permanent link">&para;</a></h5>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">set_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -31350,7 +31351,6 @@ when <code>coords</code> and <code>k_cs</code> are given.</p>
     <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
@@ -31708,13 +31708,13 @@ z-y-x order.</p>
 <span class="normal">588</span>
 <span class="normal">589</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">set_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -31902,6 +31902,7 @@ z-y-x order.</p>
 
 <a href="#flapjax.structure.beam.BaseBeamStructure.with_design_variables" class="headerlink" title="Permanent link">&para;</a></h5>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">with_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -31910,7 +31911,6 @@ z-y-x order.</p>
     <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span>
 </code></pre></div>
@@ -31979,13 +31979,13 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
 <span class="normal">619</span>
 <span class="normal">620</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -50537,6 +50537,7 @@ default), is auto-detected as the last time step at which <code>objective</code>
 
 <a href="#flapjax.structure.gradients.beam.BeamStructure.set_design_variables" class="headerlink" title="Permanent link">&para;</a></h6>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">set_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -50545,7 +50546,6 @@ default), is auto-detected as the last time step at which <code>objective</code>
     <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
@@ -50903,13 +50903,13 @@ z-y-x order.</p>
 <span class="normal">588</span>
 <span class="normal">589</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">set_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -51097,6 +51097,7 @@ z-y-x order.</p>
 
 <a href="#flapjax.structure.gradients.beam.BeamStructure.with_design_variables" class="headerlink" title="Permanent link">&para;</a></h6>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">with_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -51105,7 +51106,6 @@ z-y-x order.</p>
     <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span>
 </code></pre></div>
@@ -51174,13 +51174,13 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
 <span class="normal">619</span>
 <span class="normal">620</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>

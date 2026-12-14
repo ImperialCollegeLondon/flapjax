@@ -2745,7 +2745,6 @@ os.environ["XLA_FLAGS"] = (
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
@@ -2761,7 +2760,6 @@ os.environ["XLA_FLAGS"] = (
 <span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-2">import time
-from copy import deepcopy
 
 import jax
 import matplotlib.pyplot as plt
@@ -2983,9 +2981,9 @@ static_sol, trim_vars = base_hale.trim(
             <span class="n">gust_amplitude</span><span class="o">=</span><span class="n">gust_amplitude</span> <span class="o">*</span> <span class="n">u_inf_mag</span><span class="p">,</span>
             <span class="n">gust_x0</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="o">-</span><span class="mf">1.0</span> <span class="o">*</span> <span class="n">gust_length</span> <span class="o">-</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)),</span>
         <span class="p">)</span>
-        <span class="n">new_case</span> <span class="o">=</span> <span class="n">deepcopy</span><span class="p">(</span><span class="n">base_hale</span><span class="p">)</span>
-        <span class="n">new_case</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">flowfield</span> <span class="o">=</span> <span class="n">gust_flowfield</span>
-        <span class="n">cases</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_case</span><span class="p">)</span>
+        <span class="c1"># assigning `aero.flowfield` directly would leave the reference wake geometry</span>
+        <span class="c1"># derived from the old freestream, so go through the design-variable API</span>
+        <span class="n">cases</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">base_hale</span><span class="o">.</span><span class="n">with_design_variables</span><span class="p">(</span><span class="n">flowfield</span><span class="o">=</span><span class="n">gust_flowfield</span><span class="p">))</span>
 
 <span class="n">stacked_case</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">tree_util</span><span class="o">.</span><span class="n">tree_map</span><span class="p">(</span><span class="k">lambda</span> <span class="o">*</span><span class="n">xs</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">xs</span><span class="p">),</span> <span class="o">*</span><span class="n">cases</span><span class="p">)</span>
 </pre></div>
@@ -3000,9 +2998,9 @@ for gust_length in gust_lengths:
             gust_amplitude=gust_amplitude * u_inf_mag,
             gust_x0=jnp.array((-1.0 * gust_length - 10.0, 0.0, 0.0)),
         )
-        new_case = deepcopy(base_hale)
-        new_case.aero.flowfield = gust_flowfield
-        cases.append(new_case)
+        # assigning `aero.flowfield` directly would leave the reference wake geometry
+        # derived from the old freestream, so go through the design-variable API
+        cases.append(base_hale.with_design_variables(flowfield=gust_flowfield))
 
 stacked_case = jax.tree_util.tree_map(lambda *xs: jnp.stack(xs), *cases)</div>
 </div>

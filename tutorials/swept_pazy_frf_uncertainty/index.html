@@ -2959,13 +2959,10 @@ leading-edge frequency-corrected tip mass, 16 lumped-mass keypoints, <code>node_
 <span class="w">    </span><span class="sd">"""Set the design variables for a given lumped-mass matrix array and per-element stiffness</span>
 <span class="sd">    matrix array."""</span>
     <span class="n">wing</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
-        <span class="n">coords</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">x0_reference</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="o">=</span><span class="n">k_cs</span><span class="p">,</span>
-        <span class="n">m_cs</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="o">=</span><span class="n">m_lumped</span><span class="p">,</span>
         <span class="n">dt</span><span class="o">=</span><span class="mf">0.1</span> <span class="o">/</span> <span class="p">(</span><span class="n">M</span> <span class="o">*</span> <span class="n">U_INF</span><span class="p">),</span>
         <span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span><span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">U_INF</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span> <span class="n">rho</span><span class="o">=</span><span class="n">RHO</span><span class="p">,</span> <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-        <span class="n">zeta_b0</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b0</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
 
@@ -3043,13 +3040,10 @@ def apply_dv(wing: CoupledAeroelastic, m_lumped: Array, k_cs: Array) -&gt; None:
     """Set the design variables for a given lumped-mass matrix array and per-element stiffness
     matrix array."""
     wing.set_design_variables(
-        coords=wing.structure.x0_reference,
         k_cs=k_cs,
-        m_cs=wing.structure.m_cs,
         m_lumped=m_lumped,
         dt=0.1 / (M * U_INF),
         flowfield=ConstantFlowField(u_inf=jnp.array([U_INF, 0.0, 0.0]), rho=RHO, relative_motion=True),
-        zeta_b0=wing.aero.zeta_b0,
         skip_checks=True,
     )
 

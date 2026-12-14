@@ -3021,10 +3021,6 @@ dir_.mkdir(parents=True, exist_ok=True)</div>
 <span class="n">delta_w</span> <span class="o">=</span> <span class="n">delta</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">logspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.2</span><span class="p">,</span> <span class="n">m_star</span><span class="p">)</span>
 
 <span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
-    <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
-    <span class="n">flowfield</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">flowfield</span><span class="p">,</span>
-    <span class="n">zeta_b0</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b0</span><span class="p">,</span>
-    <span class="n">hg0</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">hg_ref</span><span class="p">,</span>
     <span class="n">delta_w</span><span class="o">=</span><span class="n">delta_w</span><span class="p">,</span>
     <span class="n">cs_angles_reference</span><span class="o">=</span><span class="p">{</span>
         <span class="s2">"left_aileron"</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
@@ -3054,10 +3050,6 @@ delta = dt * wing.aero.flowfield.u_inf_mag
 delta_w = delta * jnp.logspace(0.0, 1.2, m_star)
 
 wing.aero.set_design_variables(
-    dt=dt,
-    flowfield=wing.aero.flowfield,
-    zeta_b0=wing.aero.zeta_b0,
-    hg0=wing.aero.hg_ref,
     delta_w=delta_w,
     cs_angles_reference={
         "left_aileron": jnp.zeros(1),

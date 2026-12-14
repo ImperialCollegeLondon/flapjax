@@ -6555,6 +6555,7 @@ completed later via :meth:<code>set_design_variables</code>.</p>
 
 <a href="#flapjax.coupled.BaseCoupledAeroelastic.set_design_variables" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">set_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -6574,7 +6575,6 @@ completed later via :meth:<code>set_design_variables</code>.</p>
     <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
@@ -6911,6 +6911,7 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
 <span class="normal">192</span>
 <span class="normal">193</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">set_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -6922,7 +6923,6 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -6980,6 +6980,7 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
 
 <a href="#flapjax.coupled.BaseCoupledAeroelastic.with_design_variables" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">with_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -6999,7 +7000,6 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
     <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span>
 </code></pre></div>
@@ -7078,6 +7078,7 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
 <span class="normal">233</span>
 <span class="normal">234</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -7089,7 +7090,6 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -8901,6 +8901,7 @@ completed later via :meth:<code>set_design_variables</code>.</p>
 
 <a href="#flapjax.coupled.CoupledAeroelastic.set_design_variables" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">set_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -8920,7 +8921,6 @@ completed later via :meth:<code>set_design_variables</code>.</p>
     <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
@@ -9257,6 +9257,7 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
 <span class="normal">192</span>
 <span class="normal">193</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">set_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -9268,7 +9269,6 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -9326,6 +9326,7 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
 
 <a href="#flapjax.coupled.CoupledAeroelastic.with_design_variables" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">with_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -9345,7 +9346,6 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
     <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span>
 </code></pre></div>
@@ -9424,6 +9424,7 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
 <span class="normal">233</span>
 <span class="normal">234</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -9435,7 +9436,6 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -21672,6 +21672,7 @@ completed later via :meth:<code>set_design_variables</code>.</p>
 
 <a href="#flapjax.coupled.coupled.BaseCoupledAeroelastic.set_design_variables" class="headerlink" title="Permanent link">&para;</a></h5>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">set_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -21691,7 +21692,6 @@ completed later via :meth:<code>set_design_variables</code>.</p>
     <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
@@ -22028,6 +22028,7 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
 <span class="normal">192</span>
 <span class="normal">193</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">set_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -22039,7 +22040,6 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -22097,6 +22097,7 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
 
 <a href="#flapjax.coupled.coupled.BaseCoupledAeroelastic.with_design_variables" class="headerlink" title="Permanent link">&para;</a></h5>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">with_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -22116,7 +22117,6 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
     <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span>
 </code></pre></div>
@@ -22195,6 +22195,7 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
 <span class="normal">233</span>
 <span class="normal">234</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -22206,7 +22207,6 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -28179,6 +28179,7 @@ zero during trim. Must match the value passed to :meth:<code>trim</code>.</p>
 
 <a href="#flapjax.coupled.gradients.coupled.CoupledAeroelastic.set_design_variables" class="headerlink" title="Permanent link">&para;</a></h6>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">set_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -28198,7 +28199,6 @@ zero during trim. Must match the value passed to :meth:<code>trim</code>.</p>
     <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
@@ -28535,6 +28535,7 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
 <span class="normal">192</span>
 <span class="normal">193</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">set_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -28546,7 +28547,6 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
@@ -28604,6 +28604,7 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
 
 <a href="#flapjax.coupled.gradients.coupled.CoupledAeroelastic.with_design_variables" class="headerlink" title="Permanent link">&para;</a></h6>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">with_design_variables</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -28623,7 +28624,6 @@ discretisation. :meth:<code>with_design_variables</code> resolves the same argum
     <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span>
     <span class="o">|</span> <span class="kc">None</span>
     <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span>
 </code></pre></div>
@@ -28702,6 +28702,7 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
 <span class="normal">233</span>
 <span class="normal">234</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_design_variables</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
@@ -28713,7 +28714,6 @@ removes the need to <code>deepcopy</code> before each evaluation of a design swe
         <span class="n">thrust_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">orientation_euler</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
         <span class="n">cs_angles_reference</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Keep</span> <span class="o">=</span> <span class="n">KEEP</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>

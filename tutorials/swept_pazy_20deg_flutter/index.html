@@ -2476,8 +2476,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
@@ -2493,8 +2492,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModalFilter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-1">from copy import deepcopy
-from functools import partial
+<div class="clipboard-copy-txt" id="cell-1">from functools import partial
 from typing import Literal
 
 import jax
@@ -2718,22 +2716,14 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">eigs_at_velocity</span><span class="p">(</span><span class="n">u_mag</span><span class="p">:</span> <span class="n">Array</span><span class="p">,</span> <span class="n">wing</span><span class="p">:</span> <span class="n">CoupledAeroelastic</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
     <span class="c1"># this function is mapped across the input velocities, allowing multiple design points to be evaluated in</span>
     <span class="c1"># parallel</span>
-    <span class="n">inner_wing</span> <span class="o">=</span> <span class="n">deepcopy</span><span class="p">(</span><span class="n">wing</span><span class="p">)</span>
-
-    <span class="c1"># set the required design variables for this case</span>
-    <span class="n">dt</span> <span class="o">=</span> <span class="mf">0.1</span> <span class="o">/</span> <span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">u_mag</span><span class="p">)</span>
-    <span class="n">inner_wing</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
-        <span class="n">coords</span><span class="o">=</span><span class="n">inner_wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">x0_reference</span><span class="p">,</span>
-        <span class="n">k_cs</span><span class="o">=</span><span class="n">inner_wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">k_cs</span><span class="p">,</span>
-        <span class="n">m_cs</span><span class="o">=</span><span class="n">inner_wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs</span><span class="p">,</span>
-        <span class="n">m_lumped</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-        <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
+    <span class="c1"># only dt and the freestream vary with u_mag; everything else is left as-is</span>
+    <span class="n">inner_wing</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">with_design_variables</span><span class="p">(</span>
+        <span class="n">dt</span><span class="o">=</span><span class="mf">0.1</span> <span class="o">/</span> <span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">u_mag</span><span class="p">),</span>
         <span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span>
             <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">u_mag</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>
             <span class="n">rho</span><span class="o">=</span><span class="mf">1.225</span><span class="p">,</span>
             <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">),</span>
-        <span class="n">zeta_b0</span><span class="o">=</span><span class="n">inner_wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b0</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
 
@@ -2758,22 +2748,14 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
 <div class="clipboard-copy-txt" id="cell-4">def eigs_at_velocity(u_mag: Array, wing: CoupledAeroelastic) -&gt; Array:
     # this function is mapped across the input velocities, allowing multiple design points to be evaluated in
     # parallel
-    inner_wing = deepcopy(wing)
-
-    # set the required design variables for this case
-    dt = 0.1 / (m * u_mag)
-    inner_wing.set_design_variables(
-        coords=inner_wing.structure.x0_reference,
-        k_cs=inner_wing.structure.k_cs,
-        m_cs=inner_wing.structure.m_cs,
-        m_lumped=None,
-        dt=dt,
+    # only dt and the freestream vary with u_mag; everything else is left as-is
+    inner_wing = wing.with_design_variables(
+        dt=0.1 / (m * u_mag),
         flowfield=ConstantFlowField(
             u_inf=jnp.array([u_mag, 0.0, 0.0]),
             rho=1.225,
             relative_motion=True,
         ),
-        zeta_b0=inner_wing.aero.zeta_b0,
         skip_checks=True,
     )
 

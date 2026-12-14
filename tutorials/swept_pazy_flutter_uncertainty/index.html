@@ -3002,15 +3002,11 @@ set_verbosity("silent")
 <span class="sd">    `dt` can be pinned to a fixed value (rather than recomputed from `u_mag`) so that</span>
 <span class="sd">    a velocity-only finite-difference comparison does not also perturb the time step.</span>
 <span class="sd">    """</span>
-    <span class="n">dt_</span> <span class="o">=</span> <span class="n">dt</span> <span class="k">if</span> <span class="n">dt</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.1</span> <span class="o">/</span> <span class="p">(</span><span class="n">M</span> <span class="o">*</span> <span class="n">u_mag</span><span class="p">)</span>
     <span class="n">wing</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
-        <span class="n">coords</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">x0_reference</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="o">=</span><span class="n">k_cs</span><span class="p">,</span>
-        <span class="n">m_cs</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="o">=</span><span class="n">m_lumped</span><span class="p">,</span>
-        <span class="n">dt</span><span class="o">=</span><span class="n">dt_</span><span class="p">,</span>
+        <span class="n">dt</span><span class="o">=</span><span class="n">dt</span> <span class="k">if</span> <span class="n">dt</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.1</span> <span class="o">/</span> <span class="p">(</span><span class="n">M</span> <span class="o">*</span> <span class="n">u_mag</span><span class="p">),</span>
         <span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span><span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">u_mag</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span> <span class="n">rho</span><span class="o">=</span><span class="n">RHO</span><span class="p">,</span> <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-        <span class="n">zeta_b0</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b0</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
 </pre></div>
@@ -3080,15 +3076,11 @@ def apply_dv(
     `dt` can be pinned to a fixed value (rather than recomputed from `u_mag`) so that
     a velocity-only finite-difference comparison does not also perturb the time step.
     """
-    dt_ = dt if dt is not None else 0.1 / (M * u_mag)
     wing.set_design_variables(
-        coords=wing.structure.x0_reference,
         k_cs=k_cs,
-        m_cs=wing.structure.m_cs,
         m_lumped=m_lumped,
-        dt=dt_,
+        dt=dt if dt is not None else 0.1 / (M * u_mag),
         flowfield=ConstantFlowField(u_inf=jnp.array([u_mag, 0.0, 0.0]), rho=RHO, relative_motion=True),
-        zeta_b0=wing.aero.zeta_b0,
         skip_checks=True,
     )</div>
 </div>
@@ -3165,15 +3157,11 @@ def apply_dv(
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_static_solve_and_eigs</span><span class="p">(</span><span class="n">wing</span><span class="p">:</span> <span class="n">CoupledAeroelastic</span><span class="p">,</span> <span class="n">u_mag</span><span class="p">:</span> <span class="n">Array</span><span class="p">,</span> <span class="n">m_lumped</span><span class="p">:</span> <span class="n">Array</span><span class="p">,</span> <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
-    <span class="n">dt</span> <span class="o">=</span> <span class="mf">0.1</span> <span class="o">/</span> <span class="p">(</span><span class="n">M</span> <span class="o">*</span> <span class="n">u_mag</span><span class="p">)</span>
     <span class="n">wing</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
-        <span class="n">coords</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">x0_reference</span><span class="p">,</span>
         <span class="n">k_cs</span><span class="o">=</span><span class="n">k_cs</span><span class="p">,</span>
-        <span class="n">m_cs</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="o">=</span><span class="n">m_lumped</span><span class="p">,</span>
-        <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
+        <span class="n">dt</span><span class="o">=</span><span class="mf">0.1</span> <span class="o">/</span> <span class="p">(</span><span class="n">M</span> <span class="o">*</span> <span class="n">u_mag</span><span class="p">),</span>
         <span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span><span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">u_mag</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span> <span class="n">rho</span><span class="o">=</span><span class="n">RHO</span><span class="p">,</span> <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-        <span class="n">zeta_b0</span><span class="o">=</span><span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b0</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="c1"># a single load step diverges above ~34 m/s for this swept wing (large deflection from a</span>
@@ -3247,15 +3235,11 @@ def apply_dv(
 
 
 def _static_solve_and_eigs(wing: CoupledAeroelastic, u_mag: Array, m_lumped: Array, k_cs: Array) -&gt; Array:
-    dt = 0.1 / (M * u_mag)
     wing.set_design_variables(
-        coords=wing.structure.x0_reference,
         k_cs=k_cs,
-        m_cs=wing.structure.m_cs,
         m_lumped=m_lumped,
-        dt=dt,
+        dt=0.1 / (M * u_mag),
         flowfield=ConstantFlowField(u_inf=jnp.array([u_mag, 0.0, 0.0]), rho=RHO, relative_motion=True),
-        zeta_b0=wing.aero.zeta_b0,
         skip_checks=True,
     )
     # a single load step diverges above ~34 m/s for this swept wing (large deflection from a
