@@ -37,20 +37,21 @@ write ``.vtu`` and ``.pvd`` files to disk, which can be visualised in ParaView.
         - [Cantilever wing adjoint](cantilever_wing_adjoint.ipynb) — Cantilever wing subject to a one-minus-cosine
           gust, using the coupled ``static_adjoint()`` and ``dynamic_adjoint()`` routines to compute the gradient of
           the peak wing root bending moment with respect to structural and aerodynamic design variables.
-        - [Patil wing open-loop control](patil_wing_control.ipynb) — Open-loop control of ailerons for a pair of very
-          flexible wings mounted on a central hinge, performing a roll manoeuvre. Makes use of the aeroelastic
-          ``trim()``
-          and
-          ``dynamic_solve()`` routines to find the time-domain response.
-        - [Patil wing optimal roll manoeuvre](patil_wing_optimal_roll.ipynb) — Follow-on to the open-loop control
-          tutorial that instead optimises the control-surface velocity profiles with an SLSQP outer loop, using
-          gradients of a target roll angle objective from the coupled dynamic adjoint.
         - [X-HALE free-flying gust response](xhale_gust.ipynb) — Half-model of the X-HALE aircraft, trimmed
           with the aeroelastic ``trim()`` routine, then released as a free-flying body through a one-minus-cosine
           gust using the ``dynamic_solve()`` routine.
         - [Goland wing flutter validation](goland_wing_flutter.ipynb) — Classical bending–torsion flutter
           benchmark. Checks the clamped natural frequencies, and then sweeps the coupled ``linearise()`` eigenvalues to
           find the flutter onset speed and compares it against the published results.
+        - [Patil wing verification](patil_wing_verification.ipynb) — Very flexible high-aspect-ratio wing
+          benchmark. Checks the clamped natural frequencies, the geometrically nonlinear tip deflection and spanwise
+          shortening under dead and follower tip loads, and the flutter onset speed, against the published results.
+        - [Patil wing open-loop control](patil_wing_control.ipynb) — Open-loop control of ailerons for the
+          full-span Patil wing, mounted on a central hinge and performing a roll manoeuvre. Makes use of the
+          aeroelastic ``trim()`` and ``dynamic_solve()`` routines to find the time-domain response.
+        - [Patil wing optimal roll manoeuvre](patil_wing_optimal_roll.ipynb) — Follow-on to the open-loop control
+          tutorial that instead optimises the control-surface velocity profiles with an SLSQP outer loop, using
+          gradients of a target roll angle objective from the coupled dynamic adjoint.
             - Pazy wing (both straight and swept configurations)
                 - Static
                   deflection [straight](straight_pazy_static_deflection.ipynb), [swept](swept_pazy_static_deflection.ipynb) —

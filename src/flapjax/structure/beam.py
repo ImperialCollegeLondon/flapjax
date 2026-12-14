@@ -439,18 +439,20 @@ class BaseBeamStructure:
 
         # resolve the sentinels against the values currently held, reading the private backing fields where
         # the unset value is itself meaningful so that KEEP tolerates a design variable never having been set
-        coords = keep_or(coords, self.x0_reference)
-        k_cs = keep_or_required(k_cs, self._k_cs, "k_cs")
-        m_cs = keep_or(m_cs, self._m_cs)
-        m_lumped = keep_or(m_lumped, self._m_lumped)
-        orientation_euler = keep_or(orientation_euler, self.orientation_euler)
-        thrust_reference = keep_or(thrust_reference, self.thrust_reference)
+        coords_: Array = keep_or(coords, self.x0_reference)
+        k_cs_: Array = keep_or_required(k_cs, self._k_cs, "k_cs")
+        m_cs_: Array | None = keep_or(m_cs, self._m_cs)
+        m_lumped_: Array | None = keep_or(m_lumped, self._m_lumped)
+        orientation_euler_: Array = keep_or(orientation_euler, self.orientation_euler)
+        thrust_reference_: Mapping[str, Array | float] | None = keep_or(
+            thrust_reference, self.thrust_reference
+        )
 
         # orientation
-        check_arr_shape(orientation_euler, (3,), "orientation_euler")
-        self.orientation_euler = orientation_euler
+        check_arr_shape(orientation_euler_, (3,), "orientation_euler")
+        self.orientation_euler = orientation_euler_
         self.orientation = Rotation.from_euler(
-            seq="zyx", angles=orientation_euler
+            seq="zyx", angles=orientation_euler_
         ).as_matrix()
 
         # rotate the y vectors
@@ -461,77 +463,78 @@ class BaseBeamStructure:
         )
 
         # coordinates — auto-extend for nodes created by multibody constraints
-        if self._auto_node_sources and coords.shape[0] == self.n_nodes - len(
+        if self._auto_node_sources and coords_.shape[0] == self.n_nodes - len(
                 self._auto_node_sources
         ):
-            coords = jnp.concatenate(
-                [coords, coords[jnp.array(self._auto_node_sources)]],
+            coords_ = jnp.concatenate(
+                [coords_, coords_[jnp.array(self._auto_node_sources)]],
                 axis=0,
             )
-        check_arr_shape(coords, (self.n_nodes, 3), "coords")
-        self.x0_reference = coords
-        self.x0 = jnp.einsum("jk,ik->ij", self.orientation, coords)
+        check_arr_shape(coords_, (self.n_nodes, 3), "coords")
+        self.x0_reference = coords_
+        self.x0 = jnp.einsum("jk,ik->ij", self.orientation, coords_)
 
         # populate arrays
-        if k_cs.ndim == 2:
-            k_cs = k_cs[None, ...]
-        check_arr_shape(k_cs, (None, 6, 6), "k_cs")
+        if k_cs_.ndim == 2:
+            k_cs_ = k_cs_[None, ...]
+        check_arr_shape(k_cs_, (None, 6, 6), "k_cs")
 
         if (
                 not skip_checks
-                and k_cs.shape[0] != jnp.unique_values(jnp.array(self.k_cs_index)).size
+                and k_cs_.shape[0] != jnp.unique_values(jnp.array(self.k_cs_index)).size
         ):
             warn(
                 "Redundant values in k_cs which are not used for solution due to no corresponding entry in k_cs_index."
             )
 
-        self.k_cs = k_cs
-        if m_cs is None:
-            if not skip_checks and self.use_gravity and m_lumped is None:
+        self.k_cs = k_cs_
+        if m_cs_ is None:
+            if not skip_checks and self.use_gravity and m_lumped_ is None:
                 warn(
                     "No mass matrices provided, but gravity is enabled. Assuming zero mass.",
                 )
-            m_cs_ = jnp.zeros((6, 6))
+            m_cs_arr = jnp.zeros((6, 6))
         else:
-            m_cs_ = m_cs
+            m_cs_arr = m_cs_
 
-        if m_cs_.ndim == 2:
-            m_cs_ = m_cs_[None, ...]
+        if m_cs_arr.ndim == 2:
+            m_cs_arr = m_cs_arr[None, ...]
 
-        check_arr_shape(m_cs_, (None, 6, 6), "m_cs")
+        check_arr_shape(m_cs_arr, (None, 6, 6), "m_cs")
 
         if (
                 not skip_checks
-                and m_cs_.shape[0] != jnp.unique_values(jnp.array(self.m_cs_index)).size
-                and m_cs is not None
+                and m_cs_arr.shape[0]
+                != jnp.unique_values(jnp.array(self.m_cs_index)).size
+                and m_cs_ is not None
         ):
             warn(
                 "Redundant values in m_cs which are not used for solution due to no corresponding entry in "
                 "m_cs_index."
             )
 
-        self.m_cs = m_cs_
+        self.m_cs = m_cs_arr
 
         # thrust
         self.thrust_reference = {
-            k: jnp.atleast_1d(v) for k, v in (thrust_reference or {}).items()
+            k: jnp.atleast_1d(v) for k, v in (thrust_reference_ or {}).items()
         }
 
         for k, v in self.thrust_reference.items():
             check_arr_shape(v, (1,), f"thrust_reference[{k}]")
 
-        if m_lumped is not None and not skip_checks:
-            check_arr_shape(m_lumped, (None, 6, 6), "m_lumped")
+        if m_lumped_ is not None and not skip_checks:
+            check_arr_shape(m_lumped_, (None, 6, 6), "m_lumped")
 
             if self.m_lumped_index is None:
                 raise ValueError("m_lumped_index has not been set")
 
-            if m_lumped.shape[0] != len(self.m_lumped_index):
+            if m_lumped_.shape[0] != len(self.m_lumped_index):
                 raise ValueError(
                     "Number of entries in m_lumped does not match number of indices in m_lumped_index."
                 )
 
-        self._m_lumped = m_lumped
+        self._m_lumped = m_lumped_
 
         # obtain initial orientation and length
         x_elem = jnp.take(

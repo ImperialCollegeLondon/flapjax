@@ -437,34 +437,42 @@ class UVLM:
 
         # resolve the sentinels against the values currently held, reading the private backing fields so that
         # KEEP tolerates a design variable never having been set
-        dt = keep_or_required(dt, self._dt, "dt")
-        flowfield = keep_or_required(flowfield, self._flowfield, "flowfield")
-        zeta_b0 = keep_or_required(zeta_b0, self._zeta_b0, "zeta_b0")
-        hg0 = keep_or_required(hg0, self._hg_ref, "hg0")
-        delta_w = keep_or(delta_w, self._delta_w)
-        cs_angles_reference = keep_or(cs_angles_reference, self.cs_ang0) or {}
+        dt_: float | Array = keep_or_required(dt, self._dt, "dt")
+        flowfield_: FlowField = keep_or_required(
+            flowfield, self._flowfield, "flowfield"
+        )
+        zeta_b0_: ArrayList | Sequence[Array] | Array = keep_or_required(
+            zeta_b0, self._zeta_b0, "zeta_b0"
+        )
+        hg0_: Array = keep_or_required(hg0, self._hg_ref, "hg0")
+        delta_w_: Sequence[Array | None] | Array | None = keep_or(
+            delta_w, self._delta_w
+        )
+        cs_angles_reference_: dict[str, Array] = (
+                keep_or(cs_angles_reference, self.cs_ang0) or {}
+        )
 
-        if isinstance(delta_w, Array):
+        if isinstance(delta_w_, Array):
             delta_w_seq: Sequence[Array | None] = [
-                delta_w if gd.m_star > 0 else None for gd in self.grid_disc
+                delta_w_ if gd.m_star > 0 else None for gd in self.grid_disc
             ]
-        elif delta_w is None:
+        elif delta_w_ is None:
             delta_w_seq = self.n_surf * [None]
-        elif isinstance(delta_w, Sequence):
-            if len(delta_w) != self.n_surf:
+        elif isinstance(delta_w_, Sequence):
+            if len(delta_w_) != self.n_surf:
                 raise ValueError(
                     "Number of delta_w entries must match number of surfaces if passed as a Sequence"
                 )
-            delta_w_seq = delta_w
+            delta_w_seq = delta_w_
         else:
             raise TypeError("Invalid delta_w type")
 
-        zeta_b0_arraylist = ArrayList.coerce(zeta_b0, "zeta_b0")
+        zeta_b0_arraylist = ArrayList.coerce(zeta_b0_, "zeta_b0")
 
         # set aerodynamic local coordinates
         if len(zeta_b0_arraylist) != self.n_surf:
             raise ValueError(
-                f"Expected {self.n_surf} aerodynamic grid coordinate arrays, got {len(zeta_b0)}"
+                f"Expected {self.n_surf} aerodynamic grid coordinate arrays, got {len(zeta_b0_arraylist)}"
             )
 
         for i_surf in range(self.n_surf):
@@ -475,13 +483,13 @@ class UVLM:
             )
         self.zeta_b0 = zeta_b0_arraylist
 
-        self.cs_ang0 = cs_angles_reference
-        self.cs_vel0 = {k: jnp.zeros_like(v) for k, v in cs_angles_reference.items()}
+        self.cs_ang0 = cs_angles_reference_
+        self.cs_vel0 = {k: jnp.zeros_like(v) for k, v in cs_angles_reference_.items()}
 
         # set global grid coordinates for bound and wake
-        check_arr_shape(hg0, (None, 4, 4), "hg0")
-        self.hg_ref = hg0
-        self.zeta_b_ref = self.hg_to_zeta_b(hg_n=hg0, cs_ang_n=self.cs_ang0)
+        check_arr_shape(hg0_, (None, 4, 4), "hg0")
+        self.hg_ref = hg0_
+        self.zeta_b_ref = self.hg_to_zeta_b(hg_n=hg0_, cs_ang_n=self.cs_ang0)
 
         # surface spanwise edges that sit on the mirror plane, derived from reference configuration
         self.mirror_edge_low, self.mirror_edge_high = compute_mirror_edges(
@@ -489,14 +497,14 @@ class UVLM:
         )
 
         # set flowfield
-        self.flowfield = flowfield
+        self.flowfield = flowfield_
 
         # set timestep
-        if isinstance(dt, float):
-            self._dt = jnp.array(dt)
-        elif isinstance(dt, Array):
-            check_arr_shape(dt, (), "dt")
-            self._dt = dt
+        if isinstance(dt_, float):
+            self._dt = jnp.array(dt_)
+        elif isinstance(dt_, Array):
+            check_arr_shape(dt_, (), "dt")
+            self._dt = dt_
         else:
             raise TypeError("dt must be either a float or an Array scalar")
 
