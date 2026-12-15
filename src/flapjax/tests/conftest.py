@@ -1,6 +1,8 @@
+import ctypes
 import gc
 import os
 import resource
+import sys
 from contextlib import nullcontext
 
 os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
@@ -10,6 +12,15 @@ import jax
 import pytest
 
 from flapjax.utils.print_utils import set_verbosity
+
+
+def _malloc_trim() -> None:
+    if sys.platform != "linux":
+        return
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 def _rss_gib() -> float:
@@ -31,12 +42,14 @@ def clear_jax_cache(request):
     yield
     jax.clear_caches()
     gc.collect()
+    rss_untrimmed = _rss_gib()
+    _malloc_trim()
 
     live = jax.live_arrays()
     msg = (
         f"LIVE {request.node.name}: {len(live)} arrays, "
         f"{sum(a.nbytes for a in live) / 2 ** 30:.3f} GiB live, "
-        f"{_rss_gib():.3f} GiB rss"
+        f"{rss_untrimmed:.3f} -> {_rss_gib():.3f} GiB rss"
     )
     reporter = request.config.pluginmanager.get_plugin("terminalreporter")
     cap = request.config.pluginmanager.get_plugin("capturemanager")

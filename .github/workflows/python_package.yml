@@ -40,6 +40,8 @@ jobs:
       - name: Run tests and coverage
         env:
           PYTHONUNBUFFERED: "1"
+          MALLOC_MMAP_THRESHOLD_: "131072"
+          MALLOC_TRIM_THRESHOLD_: "131072"
         run: |
           bash .github/scripts/resource_monitor.sh 10 &
           monitor=$!
