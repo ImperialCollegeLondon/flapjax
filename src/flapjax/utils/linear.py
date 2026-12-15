@@ -16,6 +16,8 @@ from flapjax.algebra.array_utils import (
     ArrayListShape,
     check_arr_shape,
 )
+from flapjax.utils.constants import NAN_COMPLEX
+from flapjax.utils.data_structures import ModalFilter
 from flapjax.utils.print_utils import jax_print, warn
 from flapjax.utils.utils import make_pytree, shallow_as_dict
 
@@ -874,3 +876,105 @@ def conjugate_partner_mask(
     )
     # scatter back to original ordering
     return jnp.zeros_like(partner_sorted).at[idx].set(partner_sorted)
+
+
+def filter_mode_order(
+        freq_natural_hz: Array,
+        damping: Array,
+        mode_filter: ModalFilter,
+        tiebreaker: Array,
+        struct_content: Array | None = None,
+) -> tuple[Array, Array]:
+    r"""
+    Order a spectrum according to ``mode_filter``, truncating it to ``n_modes`` where that is set.
+
+    Modes failing the filter are pushed past the truncation point rather than discarded, so a spectrum
+    holding fewer candidates than ``n_modes`` leaves trailing slots with no legitimate occupant. The
+    returned count says how many leading slots hold a mode that does satisfy the filter, which
+    :func:`pad_unfilled_modes` turns into padding.
+
+    :param freq_natural_hz: Natural frequency of each mode, ``(n_modes,)``.
+    :param damping: Damping ratio of each mode, ``(n_modes,)``.
+    :param mode_filter: Which modes to keep and how to order them.
+    :param tiebreaker: Secondary sort key that keeps conjugate partners adjacent, typically the real part
+        of the eigenvalue.
+    :param struct_content: Fraction of each eigenvector's energy held in the beam states, or None to skip
+        the ``min_struct_content`` test.
+    :return: Indices into the spectrum after ordering and truncation, ``(n_out,)``, and the number of
+        leading slots holding a mode that satisfies the filter.
+    """
+    match mode_filter.sort:
+        case "frequency":
+            idx = freq_natural_hz.argsort()
+        case "damping":
+            idx = damping.argsort()
+
+    # push conjugate partners past the truncation point (indexed by original position, then re-sorted so it
+    # aligns with `idx`). Stable-argsort preserves the primary sort within each group.
+    if mode_filter.remove_complex_conjugate:
+        partner = conjugate_partner_mask(
+            freq_hz=freq_natural_hz, damping=damping, tiebreaker=tiebreaker
+        )
+        idx = idx[jnp.argsort(partner[idx], stable=True)]
+    else:
+        partner = jnp.zeros(freq_natural_hz.shape, dtype=bool)
+
+    # push modes outside the requested natural-frequency / damping window to the back so truncation to
+    # n_modes keeps only the in-range ones.
+    in_range = (
+            (freq_natural_hz[idx] >= mode_filter.freq_range[0])
+            & (freq_natural_hz[idx] <= mode_filter.freq_range[1])
+            & (damping[idx] >= mode_filter.damp_range[0])
+            & (damping[idx] <= mode_filter.damp_range[1])
+    )
+    if struct_content is not None:
+        in_range = in_range & (struct_content[idx] >= mode_filter.min_struct_content)
+
+    n_keep = jnp.count_nonzero(in_range & ~partner[idx])
+    idx = idx[jnp.argsort(~in_range, stable=True)]
+
+    if mode_filter.n_modes is not None:
+        idx = idx[:mode_filter.n_modes]
+    return idx, n_keep
+
+
+def filter_mode_order_from_eigenvalues(
+        evals: Array,
+        mode_filter: ModalFilter,
+        struct_content: Array | None = None,
+) -> tuple[Array, Array]:
+    r"""
+    :func:`filter_mode_order` for a spectrum held as continuous-time eigenvalues.
+
+    :param evals: Continuous-time eigenvalues, ``(n_modes,)``.
+    :param mode_filter: Which modes to keep and how to order them.
+    :param struct_content: Fraction of each eigenvector's energy held in the beam states, or None to skip
+        the ``min_struct_content`` test.
+    :return: As :func:`filter_mode_order`.
+    """
+    damping = -evals.real / jnp.abs(evals)
+    omega_natural = jnp.abs(evals.imag) / jnp.sqrt(1.0 - damping ** 2)
+    return filter_mode_order(
+        freq_natural_hz=omega_natural / (2.0 * jnp.pi),
+        damping=damping,
+        mode_filter=mode_filter,
+        tiebreaker=evals.real,
+        struct_content=struct_content,
+    )
+
+
+def pad_unfilled_modes(values: Array, n_keep: int | Array) -> Array:
+    r"""
+    Replace the leading-axis slots that hold no filter-passing mode with NaN.
+
+    :param values: Modal quantity whose leading axis indexes modes, ``(n_out, ...)``.
+    :param n_keep: Number of leading slots that hold a mode satisfying the filter, as returned by
+        :func:`filter_mode_order`.
+    :return: ``values`` with the unfilled slots set to NaN.
+    """
+    valid = jnp.arange(values.shape[0]) < n_keep
+    return jnp.where(
+        valid.reshape(valid.shape + (1,) * (values.ndim - 1)),
+        values,
+        NAN_COMPLEX if jnp.iscomplexobj(values) else jnp.nan,
+    )

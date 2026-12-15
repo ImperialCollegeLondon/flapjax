@@ -458,7 +458,7 @@ def resolve_adjoint_i_ts_range(
                 f"i_ts_adjoint_range end ({i_ts_end_adj}) must be >= start "
                 f"({i_ts_start_adj_})"
             )
-        return i_ts_start_adj_, i_ts_end_adj
+        return i_ts_start_adj_, int(i_ts_end_adj)
 
     def _step_has_nonzero_grad(i_ts: Array) -> Array:
         full_states_i = get_full_states(i_ts)

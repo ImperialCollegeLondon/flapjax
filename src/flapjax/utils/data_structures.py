@@ -65,7 +65,8 @@ class ModalFilter:
     Shared by :meth:`LinearCoupled.modal` and :meth:`LinearCoupled.modal_rescaled`. Frozen so that instances are
     hashable and can be passed as a static argument to ``jax.jit``.
 
-    :param n_modes: Number of modes to keep. If None, all eigenvalues are returned.
+    :param n_modes: Number of modes to keep. If None, all eigenvalues are returned. Slots left over
+        once every mode satisfying the filter has been placed are padded with NaN.
     :param freq_range: (min, max) natural frequency window in Hz. Modes outside are pushed past the
         truncation and dropped when ``n_modes`` is set.
     :param damp_range: (min, max) damping-ratio window, treated the same way as ``freq_range``.

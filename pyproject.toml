@@ -46,6 +46,7 @@ dev = [
     "pandas==3.1.0rc0",
     "pandas-stubs==3.0.5.260914",
     "nbstripout>=0.9.1",
+    "filelock>=3.13", # required by jax to bound the persistent compilation cache
 ]
 docs = [
     "mkdocs>=1.6",
@@ -98,6 +99,5 @@ include = [
     "README.md",
     "LICENSE",
     "pyproject.toml",
-    "uv.lock",
 ]
 

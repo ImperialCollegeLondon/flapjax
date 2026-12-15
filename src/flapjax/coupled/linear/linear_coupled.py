@@ -45,7 +45,8 @@ from flapjax.utils.linear import (
     LinearModel,
     LinearSystem,
     SliceEntry,
-    conjugate_partner_mask,
+    filter_mode_order_from_eigenvalues,
+    pad_unfilled_modes,
 )
 from flapjax.utils.print_utils import (
     jax_print,
@@ -996,7 +997,8 @@ class LinearCoupled(
         :param output: Plotting and VTK-export options. See
         :class:`~flapjax.utils.data_structures.ModalOutputSettings`.
         :return: Tuple of (continuous-time eigenvalues, eigenvectors) of the system A matrix: eigenvalues
-            ``(n_out,)`` and eigenvectors ``(n_out, n_states)``.
+            ``(n_out,)`` and eigenvectors ``(n_out, n_states)``. Slots beyond the last mode satisfying
+            ``mode_filter`` are NaN.
         """
 
         # local import to defer vtk
@@ -1005,27 +1007,6 @@ class LinearCoupled(
 
         evals_d, evecs = jnp.linalg.eig(self.sys.a)
         evals = jnp.log(evals_d) / self.dt  # convert to continuous time
-
-        # order from most to least damped and truncate
-        omega_damped = jnp.abs(evals.imag)
-        damping = -evals.real / jnp.abs(evals)
-        omega_natural = omega_damped / jnp.sqrt(1.0 - damping ** 2)
-
-        freq_natural_hz = omega_natural / (2.0 * jnp.pi)
-
-        match mode_filter.sort:
-            case "frequency":
-                idx = omega_natural.argsort()
-            case "damping":
-                idx = damping.argsort()
-
-        # push conjugate partners past the truncation point (indexed by original position, then re-sorted so it
-        # aligns with `idx`). Stable-argsort preserves the primary sort within each group.
-        if mode_filter.remove_complex_conjugate:
-            partner = conjugate_partner_mask(
-                freq_hz=freq_natural_hz, damping=damping, tiebreaker=evals.real
-            )
-            idx = idx[jnp.argsort(partner[idx], stable=True)]
 
         # fraction of eigenvector energy in the structural states — used to reject
         # aero-only modes (e.g. wake convection)
@@ -1036,23 +1017,23 @@ class LinearCoupled(
                                  evec_sq[q_slice].sum(axis=0) + evec_sq[q_dot_slice].sum(axis=0)
                          ) / evec_sq.sum(axis=0)
 
-        # push modes outside the requested natural-frequency / damping window to the back so truncation to
-        # n_modes keeps only the in-range ones.
-        in_range = (
-                (freq_natural_hz[idx] >= mode_filter.freq_range[0])
-                & (freq_natural_hz[idx] <= mode_filter.freq_range[1])
-                & (damping[idx] >= mode_filter.damp_range[0])
-                & (damping[idx] <= mode_filter.damp_range[1])
-                & (struct_content[idx] >= mode_filter.min_struct_content)
+        idx, n_keep = filter_mode_order_from_eigenvalues(
+            evals=evals, mode_filter=mode_filter, struct_content=struct_content
         )
-        idx = idx[jnp.argsort(~in_range, stable=True)]
+        # nothing is truncated without n_modes, so the whole spectrum is returned as found
+        n_filled = idx.size if mode_filter.n_modes is None else n_keep
 
-        if mode_filter.n_modes is not None:
-            idx = idx[:mode_filter.n_modes]
+        omega_damped = jnp.abs(evals.imag)
+        damping = -evals.real / jnp.abs(evals)
+        omega_natural = omega_damped / jnp.sqrt(1.0 - damping ** 2)
 
-        freq_damped_ordered = omega_damped[idx] / (2.0 * jnp.pi)
-        freq_natural_ordered = omega_natural[idx] / (2.0 * jnp.pi)
-        damping_ordered = damping[idx]
+        freq_damped_ordered = pad_unfilled_modes(
+            omega_damped[idx] / (2.0 * jnp.pi), n_filled
+        )
+        freq_natural_ordered = pad_unfilled_modes(
+            omega_natural[idx] / (2.0 * jnp.pi), n_filled
+        )
+        damping_ordered = pad_unfilled_modes(damping[idx], n_filled)
 
         # write to console
         if mode_filter.n_modes is not None:
@@ -1138,7 +1119,10 @@ class LinearCoupled(
                 max_gamma=output.max_gamma,
             )
 
-        return evals[idx], evecs[:, idx].T
+        return (
+            pad_unfilled_modes(evals[idx], n_filled),
+            pad_unfilled_modes(evecs[:, idx].T, n_filled),
+        )
 
     def modal_rescaled(
             self,
@@ -1161,6 +1145,7 @@ class LinearCoupled(
         :return: Tuple of (continuous-time eigenvalues, eigenvectors) of the rescaled system(s).
             Eigenvalues are ``(n_out,)`` and eigenvectors ``(n_out, n_states)`` for scalar inputs, or
             ``(*n_points, n_out)`` and ``(*n_points, n_out, n_states)`` respectively for batched inputs.
+            Slots beyond the last mode satisfying ``mode_filter`` are NaN.
         """
         # reference conditions
         u_ref = self._case.aero.flowfield.u_inf_mag
@@ -1241,43 +1226,21 @@ class LinearCoupled(
             evals_d, evecs = jnp.linalg.eig(a_new)
             evals = jnp.log(evals_d) / dt_new
 
-            omega_damped = jnp.abs(evals.imag)
-            damping = -evals.real / jnp.abs(evals)
-            omega_natural = omega_damped / jnp.sqrt(1.0 - damping ** 2)
-            freq_natural_hz = omega_natural / (2.0 * jnp.pi)
-
-            match mode_filter.sort:
-                case "frequency":
-                    idx = omega_natural.argsort()
-                case "damping":
-                    idx = damping.argsort()
-
-            if mode_filter.remove_complex_conjugate:
-                partner = conjugate_partner_mask(
-                    freq_hz=freq_natural_hz, damping=damping, tiebreaker=evals.real
-                )
-                idx = idx[jnp.argsort(partner[idx], stable=True)]
-
-            q_slice = self.state_slices["q"].slices
-            q_dot_slice = self.state_slices["q_dot"].slices
             evec_sq = jnp.abs(evecs) ** 2
             struct_content = (
                                      evec_sq[q_slice].sum(axis=0) + evec_sq[q_dot_slice].sum(axis=0)
                              ) / evec_sq.sum(axis=0)
 
-            in_range = (
-                    (freq_natural_hz[idx] >= mode_filter.freq_range[0])
-                    & (freq_natural_hz[idx] <= mode_filter.freq_range[1])
-                    & (damping[idx] >= mode_filter.damp_range[0])
-                    & (damping[idx] <= mode_filter.damp_range[1])
-                    & (struct_content[idx] >= mode_filter.min_struct_content)
+            idx, n_keep = filter_mode_order_from_eigenvalues(
+                evals=evals, mode_filter=mode_filter, struct_content=struct_content
             )
-            idx = idx[jnp.argsort(~in_range, stable=True)]
+            # nothing is truncated without n_modes, so the whole spectrum is returned as found
+            n_filled = idx.size if mode_filter.n_modes is None else n_keep
 
-            if mode_filter.n_modes is not None:
-                idx = idx[:mode_filter.n_modes]
-
-            return evals[idx], evecs[:, idx].T
+            return (
+                pad_unfilled_modes(evals[idx], n_filled),
+                pad_unfilled_modes(evecs[:, idx].T, n_filled),
+            )
 
         if batch_shape == ():
             return _single(velocity, density, chord)

@@ -420,8 +420,9 @@ class BaseCoupledAeroelastic:
             )
 
             # apply relaxation to the forcing, using the full forcing for the first iteration
+            # prescribed dofs always take the fresh forcing
             f_aero_n = jnp.where(
-                converge_status_.i_iter == 0,
+                (converge_status_.i_iter == 0) | ~free_mask,
                 f_aero_new,
                 f_applied_global + omega * r_curr,
             )

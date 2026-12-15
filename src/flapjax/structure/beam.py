@@ -48,8 +48,12 @@ from flapjax.structure.utils import (
     transform_nodal_vect,
 )
 from flapjax.utils.constants import BASE_LEGENDRE_ORDER, BASE_LOBATTO_ORDER
-from flapjax.utils.data_structures import ConvergenceSettings, ConvergenceStatus
-from flapjax.utils.linear import conjugate_partner_mask
+from flapjax.utils.data_structures import (
+    ConvergenceSettings,
+    ConvergenceStatus,
+    ModalFilter,
+)
+from flapjax.utils.linear import filter_mode_order, pad_unfilled_modes
 from flapjax.utils.print_utils import (
     VerbosityLevel,
     get_verbosity,
@@ -1184,7 +1188,8 @@ class BaseBeamStructure:
         :param max_disp: Maximum displacement of structure for plotted modes, used for scaling.
         :param max_ang: Maximum angle of structure for plotted modes in radians, used for scaling.
         :return: Tuple of natural frequencies (n_free_dof), damping ratios (n_free_dof), and mode shapes with no
-         normalisation ``(n_modes, n_free_dof)``.
+         normalisation ``(n_modes, n_free_dof)``. Slots beyond the last mode passing the frequency and
+         damping ranges are NaN.
         """
 
         # local import to defer vtk
@@ -1233,7 +1238,7 @@ class BaseBeamStructure:
             damp_range: tuple[float | Array, float | Array],
             alpha_m: float | Array = 0.0,
             beta_k: float | Array = 0.0,
-    ) -> tuple[Array, Array, Array, Array]:
+    ) -> tuple[Array, Array, Array, Array, Array]:
         # Cholesky-transformed symmetric eigenproblem: K phi = omega^2 M phi
         # ensure symmetry
         m_sym = 0.5 * (m_nodal + m_nodal.T)
@@ -1264,17 +1269,20 @@ class BaseBeamStructure:
             0.0,
         )
 
-        # eigh returns ascending eigenvalues, so frequency ordering is implicit
-        in_range = (
-                (freq_hz >= freq_range[0])
-                & (freq_hz <= freq_range[1])
-                & (damping >= damp_range[0])
-                & (damping <= damp_range[1])
+        # eigh returns ascending eigenvalues, so the frequency sort is already in place
+        idx, n_keep = filter_mode_order(
+            freq_natural_hz=freq_hz,
+            damping=damping,
+            mode_filter=ModalFilter(
+                freq_range=freq_range,
+                damp_range=damp_range,
+                remove_complex_conjugate=False,
+            ),
+            tiebreaker=freq_hz,
         )
-        idx = jnp.argsort(~in_range, stable=True)
         modes_ordered = modes[:, idx]
         # symmetric system, so left and right eigenvectors are identical
-        return freq_hz[idx], damping[idx], modes_ordered, modes_ordered
+        return freq_hz[idx], damping[idx], modes_ordered, modes_ordered, n_keep
 
     @staticmethod
     def _base_modal_nonsymmetric(
@@ -1283,7 +1291,7 @@ class BaseBeamStructure:
             freq_range: tuple[float | Array, float | Array],
             damp_range: tuple[float | Array, float | Array],
             remove_complex_conjugate: bool,
-    ) -> tuple[Array, Array, Array, Array]:
+    ) -> tuple[Array, Array, Array, Array, Array]:
         # non-symmetric fallback for follower-load-deformed references
         m_inv_k = jnp.linalg.solve(m_nodal, k_nodal)
         omega_sq, modes_r = jax.lax.linalg.eig(
@@ -1306,32 +1314,26 @@ class BaseBeamStructure:
         damping = -jnp.real(s) / s_mag
 
         # sort by frequency, remove conjugates and remove out-of-range
-        idx = jnp.argsort(freq_hz)
-        if remove_complex_conjugate:
-            partner = conjugate_partner_mask(
-                freq_hz=freq_hz, damping=damping, tiebreaker=jnp.real(s)
-            )
-            idx = idx[jnp.argsort(partner[idx], stable=True)]
+        idx, n_keep = filter_mode_order(
+            freq_natural_hz=freq_hz,
+            damping=damping,
+            mode_filter=ModalFilter(
+                freq_range=freq_range,
+                damp_range=damp_range,
+                remove_complex_conjugate=remove_complex_conjugate,
+            ),
+            tiebreaker=jnp.real(s),
+        )
 
         ordered_freq = freq_hz[idx]
         out_damping = damping[idx]
-        in_range = (
-                (ordered_freq >= freq_range[0])
-                & (ordered_freq <= freq_range[1])
-                & (out_damping >= damp_range[0])
-                & (out_damping <= damp_range[1])
-        )
-        range_idx = jnp.argsort(~in_range, stable=True)
-        idx = idx[range_idx]
-        ordered_freq = ordered_freq[range_idx]
-        out_damping = out_damping[range_idx]
         out_modes_r = modes_r[:, idx].real
         out_modes_l = modes_l_matched[:, idx].real
 
         # bi-orthogonal mass normalisation: psi_i^T M phi_i = 1 for each retained pair
         c = jnp.einsum("im,ij,jm->m", out_modes_l, m_nodal, out_modes_r)
         out_modes_l /= c[None, :]
-        return ordered_freq, out_damping, out_modes_r, out_modes_l
+        return ordered_freq, out_damping, out_modes_r, out_modes_l, n_keep
 
     def base_modal(
             self,
@@ -1352,7 +1354,7 @@ class BaseBeamStructure:
         )
         m_sym = 0.5 * (m_nodal + m_nodal.T)
         m_pd = jnp.linalg.eigvalsh(m_sym)[0] > 0.0
-        ordered_freq, out_damping, out_modes_r, out_modes_l = jax.lax.cond(
+        ordered_freq, out_damping, out_modes_r, out_modes_l, n_keep = jax.lax.cond(
             (k_asymmetry < 1e-10) & m_pd,
             lambda: self._base_modal_symmetric(
                 m_nodal=m_nodal,
@@ -1371,6 +1373,12 @@ class BaseBeamStructure:
             ),
         )
 
+        # slots past the last mode satisfying the filter have no legitimate occupant
+        freqs_out = pad_unfilled_modes(ordered_freq[:n_modes], n_keep)
+        damping_out = pad_unfilled_modes(out_damping[:n_modes], n_keep)
+        modes_r_out = pad_unfilled_modes(out_modes_r[:, :n_modes].T, n_keep)
+        modes_l_out = pad_unfilled_modes(out_modes_l[:, :n_modes].T, n_keep)
+
         # write to console
         print_table_line(inner_width=39)
         jax_print(
@@ -1382,16 +1390,16 @@ class BaseBeamStructure:
             jax_print(
                 "| {mode:>4d} | {freq:>14.3f} | {damp:>13.6f} |",
                 mode=i_mode + 1,
-                freq=ordered_freq[i_mode],
-                damp=out_damping[i_mode],
+                freq=freqs_out[i_mode],
+                damp=damping_out[i_mode],
                 verbose_level="normal",
             )
         print_table_line(inner_width=39)
         return (
-            ordered_freq[:n_modes],
-            out_damping[:n_modes],
-            out_modes_r[:, :n_modes].T,
-            out_modes_l[:, :n_modes].T,
+            freqs_out,
+            damping_out,
+            modes_r_out,
+            modes_l_out,
             m_nodal,
             k_nodal,
         )

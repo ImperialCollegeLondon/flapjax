@@ -160,6 +160,19 @@ An extensive suite of over 300 tests is included to verify the correctness of th
 takes over 40 minutes to run on an M2 MacBook Air. Tests can be run with pytest, either against a `flapjax-full`
 install (`pytest --pyargs flapjax`) or from a repository clone (`uv run pytest`).
 
+Much of that time is XLA compilation rather than solving. Pointing JAX at a persistent compilation cache carries
+compiled code across runs, which saves roughly 30% of the wall time on the coupled aeroelastic modules once the cache
+is warm. The cheaper modules compile nothing slow enough to be cached, so they are unaffected:
+
+```bash
+export JAX_COMPILATION_CACHE_DIR="$HOME/.cache/flapjax/jax"
+export JAX_COMPILATION_CACHE_MAX_SIZE=4294967296  # 4 GB
+```
+
+The size limit needs `filelock` (included in the `dev` dependency group). `python_package.yml` sets both and persists
+the directory between CI
+runs: every branch restores the cache, but only the default branch writes it back.
+
 ## Releasing
 
 Releases are driven entirely from GitHub; nothing is published from a local machine.

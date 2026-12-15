@@ -32,30 +32,41 @@ jobs:
       - name: Lint
         run: uv run ruff check src
 
-      - name: Build both wheels
+      - name: Build both distributions
         run: |
-          uv build --wheel
-          uv build --wheel packaging/full
+          uv build
+          uv build --wheel packaging/full --out-dir dist
+
+      - name: Check wheel contents
+        run: uv run python .github/scripts/check_wheel_contents.py dist
+
+      # Much of the suite's wall time is XLA compilation. Reusing it across runs saves ~30% on the coupled
+      # aeroelastic modules; a cold run costs ~3% to populate the cache.
+      - name: Restore JAX compilation cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/jax-cache
+          key: jax-cache-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            jax-cache-${{ runner.os }}-
 
       - name: Run tests and coverage
         env:
           PYTHONUNBUFFERED: "1"
           MALLOC_MMAP_THRESHOLD_: "131072"
           MALLOC_TRIM_THRESHOLD_: "131072"
-        run: |
-          bash .github/scripts/resource_monitor.sh 10 &
-          monitor=$!
-          trap 'kill "${monitor}" 2>/dev/null || true' EXIT
-          uv run pytest -vv --durations=25 --cov --cov-report json
+          JAX_COMPILATION_CACHE_DIR: ${{ runner.temp }}/jax-cache
+          JAX_COMPILATION_CACHE_MAX_SIZE: "4294967296"
+        run: uv run pytest -vv --durations=25 --cov --cov-report json
 
-      - name: Resource report
-        if: always()
-        run: |
-          echo "vm.max_map_count = $(cat /proc/sys/vm/max_map_count)"
-          echo "::group::Kernel out-of-memory messages"
-          oom=$(sudo dmesg 2>/dev/null | grep -iE 'oom|killed process|out of memory' | tail -n 20)
-          echo "${oom:-none}"
-          echo "::endgroup::"
+      # Only the default branch writes a cache; every branch restores from it. Saving on every push to every
+      # branch would churn through the 10 GB per-repository budget and make each push pay the upload.
+      - name: Save JAX compilation cache
+        if: ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/jax-cache
+          key: jax-cache-${{ runner.os }}-${{ github.run_id }}
 
       - name: Update coverage badge
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)

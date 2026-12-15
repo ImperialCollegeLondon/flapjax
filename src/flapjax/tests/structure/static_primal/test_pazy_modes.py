@@ -18,7 +18,7 @@ def _swept_modes(
 ) -> Array:
     wing = generate_swept_pazy_wing(
         flowfield=ConstantFlowField(
-            u_inf=jnp.array([0.0, 0.0, 0.0]),
+            u_inf=jnp.array([40.0, 0.0, 0.0]),
             rho=1.225,
             relative_motion=True,
         ),
@@ -100,7 +100,7 @@ class TestPazyModal:
 
         wing = generate_pazy_wing(
             flowfield=ConstantFlowField(
-                u_inf=jnp.array([0.0, 0.0, 0.0]),
+                u_inf=jnp.array([40.0, 0.0, 0.0]),
                 rho=1.225,
                 relative_motion=True,
             ),

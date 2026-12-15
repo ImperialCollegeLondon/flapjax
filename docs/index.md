@@ -47,6 +47,22 @@ users of the expected input and output types for each function.
 Installation is simple, supporting pip installation. It is recommended to install in a virtual environment, with ``uv``
 being the recommended package manager.
 
+### From PyPI
+
+Two distributions are published, both providing the same ``flapjax`` import path. Install one, not both.
+
+| Package        | Contents                                  |
+|----------------|-------------------------------------------|
+| `flapjax`      | Library only                              |
+| `flapjax-full` | Library + test suite + tutorial notebooks |
+
+```bash
+pip install flapjax        # minimal
+pip install flapjax-full   # includes tests and tutorial notebooks
+```
+
+### From source
+
 Recommended installation with ``uv``:
 
 ```bash
@@ -135,6 +151,23 @@ This code is designed to be computationally efficient, and can be run on CPU or 
 that whilst the time to solve a problem is almost always faster than equivalent codes (e.g., SHARPy), for small
 problems, the time to compile the code may be longer than the time to solve the problem. This relative cost can be
 reduced by reusing functions, for example, using the same JIT compilation to run multiple gusts.
+
+Compiled code can also be reused between processes by pointing JAX at a persistent compilation cache, which helps when
+a script or notebook kernel is restarted repeatedly against an unchanged model.
+
+```python
+from pathlib import Path
+
+import jax
+
+jax.config.update("jax_compilation_cache_dir", str(Path.home() / ".cache" / "flapjax" / "jax"))
+jax.config.update("jax_compilation_cache_max_size", 4 * 1024 ** 3)  # 4 GB, least-recently-used eviction
+```
+
+Set these before running any solver. Entries are keyed by the compiled program, so editing a model or flapjax itself
+produces a new entry rather than a stale hit. Only the backend compilation step is cached; tracing and lowering happen
+again in every process, so the saving is a fraction of the total compile time. The size limit requires the `filelock`
+package, and the cache directory is not expanded from `~`, so pass an absolute path.
 
 Whilst the code has been tested to run on GPU, it does not always outperform CPU hardware. The relative performance is
 dependent on both the problem size and the solver being used.

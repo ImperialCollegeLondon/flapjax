@@ -210,6 +210,10 @@ def generate_generic_pazy_wing(
         y_vector = y_vector.at[:, 0].set(-1.0)
 
     if custom_dt is None:
+        if float(flowfield.u_inf_mag) == 0.0:
+            raise ValueError(
+                "A zero freestream magnitude is invalid"
+            )
         dt = c_ref / (flowfield.u_inf_mag * m)  # time step based on CFL condition
     else:
         dt = custom_dt

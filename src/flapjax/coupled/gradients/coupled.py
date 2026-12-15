@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Sequence
-from copy import deepcopy
+from collections.abc import Callable, Collection, Sequence
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final
@@ -98,9 +98,14 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             i_ts: int,
             t: Array,
             use_horseshoe: bool,
+            force_relative_motion: bool = False,
     ) -> tuple[AeroelasticFullStates, Array]:
         r"""
         Obtain useful states and forcing residual from design variables and a minimal configuration vector.
+        :param force_relative_motion: Evaluate the flowfield with ``relative_motion=True``, as a clamped
+        static case requires. Set this when ``self.aero.flowfield`` may already have been mutated to
+        ``relative_motion=False`` by ``initialise_dynamic``, which would otherwise leave the static solve
+        with no freestream at all.
         """
 
         # make a copy of the structure object to prevent modifying the original states
@@ -114,6 +119,9 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             if aero_dv.flowfield is not None
             else aero.flowfield
         )
+        if force_relative_motion and not flowfield.relative_motion:
+            flowfield = copy(flowfield)
+            flowfield.relative_motion = True
         inner_case.set_design_variables(
             coords=dv_or_keep(struct_dv.x0),
             k_cs=dv_or_keep(struct_dv.k_cs),
@@ -293,31 +301,17 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             ),
         ).ravel_jacobian(f_size=n_f, x_size=n_x)
 
-        def _residual(varphi_vec: Array, dv_: AeroelasticDesignVariables) -> Array:
-            r"""
-            Helper function to give the static aeroelastic residual for a given deformation and design variables.
-            """
-            return self.aeroelastic_states_res_from_dv_varphi(
-                dv=dv_,
-                varphi=varphi_vec.reshape(self.structure.n_nodes, 6),
-                thrust=case.structure.thrust,
-                t=case.aero.t,
-                i_ts=0,
-                use_horseshoe=static_horseshoe,
-            )[1]
-
         if ad_mode == "forward":
-            # single joint VJP shared between p_res_p_varphi and p_res_p_x
-            _, vjp_res_both = jax.vjp(_residual, varphi.ravel(), dv)
-            p_res_p_varphi, p_res_p_x = jax.lax.map(
-                vjp_res_both,
-                jnp.eye(n_u_full),
+            p_res_p_varphi, p_res_p_x_flat = self._static_residual_jacobians(
+                case=case,
+                grads_to_compute=grads_to_compute,
+                optional_jacobians=optional_jacobians,
                 batch_size=batch_size,
             )
             # solve for adjoint
             adj = jnp.linalg.solve(
                 p_res_p_varphi[jnp.ix_(solve_dofs, solve_dofs)],
-                p_res_p_x.ravel_jacobian(f_size=n_u_full, x_size=n_x)[solve_dofs, :],
+                p_res_p_x_flat[solve_dofs, :],
             )
 
             d_f_d_x_dict = dv.from_adjoint(
@@ -326,7 +320,9 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             )
         else:
             adj, adj_p_res_p_x_flat = self._static_residual_adjoint_vjp(
-                residual_fn=_residual,
+                residual_fn=self._static_residual_fn(
+                    case=case, horseshoe=static_horseshoe
+                ),
                 dv=dv,
                 varphi=varphi,
                 seed=p_j_p_varphi_flat,
@@ -406,6 +402,74 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         ).ravel_jacobian(f_size=n_seed, x_size=n_x)
 
         return adj, adj_contracted
+
+    def _static_residual_fn(
+            self,
+            case: AeroelasticCase,
+            horseshoe: bool | None = None,
+    ) -> Callable[[Array, AeroelasticDesignVariables], Array]:
+        r"""
+        Build the static aeroelastic residual as a function of ``(varphi, dv)``, linearised about ``case``.
+        :param case: AeroelasticCase holding the state the residual is evaluated at.
+        :param horseshoe: Wake type to evaluate the residual with. Defaults to ``case``'s own static wake type.
+        :return: Residual function taking the ravelled deformation and design variables.
+        """
+        use_horseshoe = (
+            case.aero.static_horseshoe if horseshoe is None else horseshoe
+        )
+        if use_horseshoe is None:
+            raise ValueError("static_horseshoe not defined")
+
+        def _residual(varphi_vec: Array, dv_: AeroelasticDesignVariables) -> Array:
+            return self.aeroelastic_states_res_from_dv_varphi(
+                dv=dv_,
+                varphi=varphi_vec.reshape(self.structure.n_nodes, 6),
+                thrust=case.structure.thrust,
+                t=case.aero.t,
+                i_ts=0,
+                use_horseshoe=use_horseshoe,
+                force_relative_motion=True,
+            )[1]
+
+        return _residual
+
+    @jax.jit(static_argnums=(0, 1, 2, 3, 4))
+    def _static_residual_jacobians(
+            self,
+            case: AeroelasticCase,
+            grads_to_compute: AeroelasticGradsToCompute = DEFAULT_GRADS_TO_COMPUTE,
+            optional_jacobians: OptionalJacobians | None = DEFAULT_OPTIONAL_JACOBIANS,
+            batch_size: int | None = 32,
+    ) -> tuple[Array, Array]:
+        r"""
+        Assemble both Jacobians of the static aeroelastic residual at ``case`` from a single joint VJP,
+        so that several sensitivities linearised about the same equilibrium share one assembly.
+        :param case: Converged static ``AeroelasticCase``.
+        :param grads_to_compute: Design variables to assemble ``p_res_p_x`` for.
+        :param optional_jacobians: OptionalJacobians object specifying which Jacobians to compute. Pass None
+        to leave the structure's current setting untouched.
+        :param batch_size: Batch size for the row-wise VJP, to reduce peak memory usage.
+        :return: ``(p_res_p_varphi, p_res_p_x)``, shapes ``(n_dof, n_dof)`` and ``(n_dof, n_x)``.
+        """
+        if optional_jacobians is not None:
+            self.structure.optional_jacobians = optional_jacobians
+
+        dv = self.get_design_variables(case=case, grads_to_compute=grads_to_compute)
+        n_x = dv.structure.n_x + dv.aero.n_x
+        n_u_full = self.structure.n_dof
+
+        # single joint VJP shared between p_res_p_varphi and p_res_p_x
+        _, vjp_res_both = jax.vjp(
+            self._static_residual_fn(case=case), case.structure.varphi.ravel(), dv
+        )
+        p_res_p_varphi, p_res_p_x = jax.lax.map(
+            vjp_res_both,
+            jnp.eye(n_u_full),
+            batch_size=batch_size,
+        )
+        return p_res_p_varphi, p_res_p_x.ravel_jacobian(
+            f_size=n_u_full, x_size=n_x
+        )
 
     def compute_p_j0_p_x(
             self,
@@ -624,18 +688,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             n_u_full = self.structure.n_dof
             n_x = dv.structure.n_x + dv.aero.n_x
 
-            def _residual(varphi_vec: Array, dv_: AeroelasticDesignVariables) -> Array:
-                return self.aeroelastic_states_res_from_dv_varphi(
-                    dv=dv_,
-                    varphi=varphi_vec.reshape(self.structure.n_nodes, 6),
-                    thrust=case.structure.thrust,
-                    t=case.aero.t,
-                    i_ts=0,
-                    use_horseshoe=horseshoe,
-                )[1]
-
             _, adj_contracted = self._static_residual_adjoint_vjp(
-                residual_fn=_residual,
+                residual_fn=self._static_residual_fn(case=case, horseshoe=horseshoe),
                 dv=dv,
                 varphi=varphi,
                 seed=adj_varphi.reshape(n_j, -1),
@@ -850,7 +904,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             dv=dv_detect,
         )
 
-        return self._dynamic_adjoint_jit(
+        args = (
             case,
             objective,
             grads_to_compute,
@@ -861,23 +915,60 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             release_velocity,
             solver_settings,
         )
+        if not isinstance(i_ts_end_adj, int):
+            # auto-detected end is traced, so it cannot be held static; the enclosing trace already covers this call
+            return pytree_clone(self)._dynamic_adjoint_impl(*args)
+
+        return self._dynamic_adjoint_jit(*args)
 
     @jax.jit(static_argnums=(0, 1, 2, 3, 5, 6, 7, 8, 9))
     def _dynamic_adjoint_jit(
             self,
             case: AeroelasticCase,
             objective: AeroelasticObjectiveFunction,
-            grads_to_compute: AeroelasticGradsToCompute | None = DEFAULT_GRADS_TO_COMPUTE,
-            p_varphi_p_x: Array | None = None,
-            save_adjoint: bool = False,
-            approx_grads: bool = True,
-            i_ts_adjoint_range: tuple[int | None, int | Array | None] = (None, None),
-            release_velocity: bool | None = None,
-            solver_settings: AdjointSolverSettings = DEFAULT_ADJOINT_SOLVER_SETTINGS,
+            grads_to_compute: AeroelasticGradsToCompute | None,
+            p_varphi_p_x: Array | None,
+            save_adjoint: bool,
+            approx_grads: bool,
+            i_ts_adjoint_range: tuple[int, int],
+            release_velocity: bool | None,
+            solver_settings: AdjointSolverSettings,
     ) -> tuple[AeroelasticDesignVariables, Array, Array | None]:
         r"""
-        Jitted core of ``dynamic_adjoint``. ``i_ts_adjoint_range`` must already have a concrete (non-``None``) end,
-        as resolved by ``dynamic_adjoint`` prior to entering this trace.
+        Jitted entry to :meth:`_dynamic_adjoint_impl`, used when ``i_ts_adjoint_range`` is concrete so that it can be
+        held static.
+
+        The receiver is cloned because ``self`` is a static argument, i.e. the caller's own object: the integrator
+        that :meth:`_dynamic_adjoint_impl` installs derives its terms inside this trace, and those tracers would
+        otherwise strand on it and poison the next trace that touches it.
+        """
+        return pytree_clone(self)._dynamic_adjoint_impl(
+            case=case,
+            objective=objective,
+            grads_to_compute=grads_to_compute,
+            p_varphi_p_x=p_varphi_p_x,
+            save_adjoint=save_adjoint,
+            approx_grads=approx_grads,
+            i_ts_adjoint_range=i_ts_adjoint_range,
+            release_velocity=release_velocity,
+            solver_settings=solver_settings,
+        )
+
+    def _dynamic_adjoint_impl(
+            self,
+            case: AeroelasticCase,
+            objective: AeroelasticObjectiveFunction,
+            grads_to_compute: AeroelasticGradsToCompute | None,
+            p_varphi_p_x: Array | None,
+            save_adjoint: bool,
+            approx_grads: bool,
+            i_ts_adjoint_range: tuple[int, int | Array],
+            release_velocity: bool | None,
+            solver_settings: AdjointSolverSettings,
+    ) -> tuple[AeroelasticDesignVariables, Array, Array | None]:
+        r"""
+        Core of ``dynamic_adjoint``. ``i_ts_adjoint_range`` must already be resolved by ``dynamic_adjoint``; its end
+        may be traced, in which case the adjoint sweep runs with a dynamic trip count.
         """
 
         self.structure.time_integrator = TimeIntegrator(
@@ -928,13 +1019,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
         jac_options = self.structure.JAC_OPTIONS
 
-        i_ts_start_adj_raw, i_ts_end_adj_raw = i_ts_adjoint_range
-        assert i_ts_start_adj_raw is not None and i_ts_end_adj_raw is not None, (
-            "i_ts_adjoint_range must be resolved before entering the jitted adjoint"
-        )
-        # bind as plain ints so the narrowing is visible inside the closures below
-        i_ts_start_adj_: int = i_ts_start_adj_raw
-        i_ts_end_adj_: int | Array = i_ts_end_adj_raw
+        i_ts_start_adj_, i_ts_end_adj_ = i_ts_adjoint_range
         n_adj_iters = i_ts_end_adj_ - i_ts_start_adj_ + 1
 
         @jax.jit
@@ -1441,18 +1526,22 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         if not self.structure.use_gravity:
             warn("Gravity is not enabled. Trim may result in unexpected behaviour.")
 
+        def strong(v: Array) -> Array:
+            # strip weak typing so that the initial variables share a jit cache entry with the updated ones
+            return jax.lax.convert_element_type(v, jnp.asarray(v).dtype)
+
         # initial set of variables. Tied members share a single value, initialised from the first member.
         trim_variables_init: TrimVariables = TrimVariables(
-            cs_ang={group_key(g): self.aero.cs_ang0[g[0]] for g in cs_groups},
+            cs_ang={group_key(g): strong(self.aero.cs_ang0[g[0]]) for g in cs_groups},
             thrust={
-                group_key(g): self.structure.thrust_reference[g[0]]
+                group_key(g): strong(self.structure.thrust_reference[g[0]])
                 for g in thrust_groups
             },
             trim_angles={
-                k: self.structure.orientation_euler[ORIENTATION_DICT[k]]
+                k: strong(self.structure.orientation_euler[ORIENTATION_DICT[k]])
                 for k in trim_orientation_
             },
-            hinge_angle={group_key(g): jnp.array(0.0) for g in hinge_groups},
+            hinge_angle={group_key(g): strong(jnp.array(0.0)) for g in hinge_groups},
         )
 
         ae_sol_init = self.reference_configuration(
@@ -1630,6 +1719,132 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             orientation_euler = orientation_euler.at[ORIENTATION_DICT[k]].set(v)
         return orientation_euler
 
+    @staticmethod
+    def _trim_ift_grads(
+            grads_to_compute: AeroelasticGradsToCompute,
+    ) -> AeroelasticGradsToCompute:
+        r"""
+        ``grads_to_compute`` with the trim unknowns' own gradients forced on, as the implicit-function-theorem
+        solve for the trim sensitivity requires.
+        """
+        return AeroelasticGradsToCompute(
+            structure=StructureGradsToCompute(
+                x0=grads_to_compute.structure.x0,
+                orientation_euler=True,
+                k_cs=grads_to_compute.structure.k_cs,
+                m_cs=grads_to_compute.structure.m_cs,
+                m_lumped=grads_to_compute.structure.m_lumped,
+                f_ext_follower=grads_to_compute.structure.f_ext_follower,
+                f_ext_dead=grads_to_compute.structure.f_ext_dead,
+                thrust_t=True,
+            ),
+            aero=AeroGradsToCompute(
+                zeta_b0=grads_to_compute.aero.zeta_b0,
+                flowfield=grads_to_compute.aero.flowfield,
+                cs_ang_t=True,
+                cs_vel_t=grads_to_compute.aero.cs_vel_t,
+                dt=grads_to_compute.aero.dt,
+            ),
+        )
+
+    @staticmethod
+    def _dv_column_indices(
+            dv: AeroelasticDesignVariables, names: Collection[str]
+    ) -> Array:
+        r"""
+        Columns of ``dv``'s raveled Jacobian belonging to ``names``, ordered as
+        :meth:`DesignVariables.ravel_jacobian` lays them out.
+        """
+        columns: list[Array] = []
+        for name in dv.shapes:
+            if name not in names or (entry := dv.mapping[name]) is None:
+                continue
+            if isinstance(entry, dict):
+                columns.extend(jnp.ravel(jnp.asarray(v)) for v in entry.values())
+            elif isinstance(entry, ArrayList):
+                columns.extend(jnp.ravel(jnp.asarray(v)) for v in entry)
+            else:
+                columns.append(jnp.ravel(jnp.asarray(entry)))
+        return jnp.concatenate(columns) if columns else jnp.zeros(0, dtype=int)
+
+    @staticmethod
+    def _trim_unknown_columns(
+            dv: AeroelasticDesignVariables,
+            cs_groups: Sequence[Sequence[str]],
+            thrust_groups: Sequence[Sequence[str]],
+            trim_orientation: Sequence[str],
+    ) -> list[Array]:
+        r"""
+        Columns of ``dv``'s raveled Jacobian for each trim unknown, where every member of a trim group shares
+        that group's single unknown.
+        """
+        cs_mapping = dv.mapping["cs_ang_t"]
+        thrust_mapping = dv.mapping["thrust_t"]
+        orientation_mapping = dv.mapping["orientation_euler"]
+        assert (
+                cs_mapping is not None
+                and thrust_mapping is not None
+                and orientation_mapping is not None
+        )
+        return (
+                [
+                    jnp.concatenate(
+                        [jnp.ravel(jnp.asarray(cs_mapping[k])) for k in group]
+                    )
+                    for group in cs_groups
+                ]
+                + [
+                    jnp.concatenate(
+                        [jnp.ravel(jnp.asarray(thrust_mapping[k])) for k in group]
+                    )
+                    for group in thrust_groups
+                ]
+                + [
+                    jnp.ravel(jnp.asarray(orientation_mapping))[
+                        jnp.array([ORIENTATION_DICT[k]])
+                    ]
+                    for k in trim_orientation
+                ]
+        )
+
+    def _trim_ift_jacobians(
+            self,
+            case: AeroelasticCase,
+            zero_force_dofs: tuple[int, ...],
+            grads_to_compute: AeroelasticGradsToCompute,
+    ) -> tuple[Array, Array, AeroelasticDesignVariables]:
+        r"""
+        Assemble the two sensitivities the trim implicit-function-theorem solve is built from, sharing a single
+        Jacobian assembly of the static residual.
+        :param case: Converged trimmed ``AeroelasticCase``.
+        :param zero_force_dofs: Clamp degrees of freedom driven to zero force during trim.
+        :param grads_to_compute: Design variables to assemble the Jacobians for.
+        :return: ``(a, d_f_clamp_d_x, dv)``, where ``d(varphi)/d(x) = -a`` on the solve dofs, ``d_f_clamp_d_x``
+        is the total derivative of the clamp force residual, shape ``(n_zero_force, n_x)``, and ``dv`` carries
+        the column layout shared by both.
+        """
+        dv = self.get_design_variables(case=case, grads_to_compute=grads_to_compute)
+        p_res_p_varphi, p_res_p_x = self._static_residual_jacobians(
+            case=case, grads_to_compute=grads_to_compute
+        )
+
+        solve_dofs = jnp.array(
+            get_solve_dofs(
+                n_dof=self.structure.n_dof,
+                prescribed_dofs=case.structure.prescribed_dofs,
+            )
+        )
+        clamp_dofs = jnp.array(zero_force_dofs, dtype=int)
+
+        a = jnp.linalg.solve(
+            p_res_p_varphi[jnp.ix_(solve_dofs, solve_dofs)], p_res_p_x[solve_dofs, :]
+        )
+        d_f_clamp_d_x = (
+                p_res_p_x[clamp_dofs, :]
+                - p_res_p_varphi[jnp.ix_(clamp_dofs, solve_dofs)] @ a
+        )
+        return a, d_f_clamp_d_x, dv
+
     def trim_sensitivity(
             self,
             case: AeroelasticCase,
@@ -1682,36 +1897,17 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             zero_force_dofs
         )
         n_zero_force = len(zero_force_dofs_)
+        f_shape = (n_zero_force,)
 
-        def objective(states: AeroelasticFullStates, *_: Any) -> Array:
-            return states.structure.f_res.ravel()[
-                jnp.array(zero_force_dofs_, dtype=int)
-            ]
+        jax_print("Computing trim sensitivity", verbose_level="normal")
 
-        # force the trim-unknown gradients on
-        ift_grads_to_compute = AeroelasticGradsToCompute(
-            structure=StructureGradsToCompute(
-                x0=grads_to_compute.structure.x0,
-                orientation_euler=True,
-                k_cs=grads_to_compute.structure.k_cs,
-                m_cs=grads_to_compute.structure.m_cs,
-                m_lumped=grads_to_compute.structure.m_lumped,
-                f_ext_follower=grads_to_compute.structure.f_ext_follower,
-                f_ext_dead=grads_to_compute.structure.f_ext_dead,
-                thrust_t=True,
-            ),
-            aero=AeroGradsToCompute(
-                zeta_b0=grads_to_compute.aero.zeta_b0,
-                flowfield=grads_to_compute.aero.flowfield,
-                cs_ang_t=True,
-                cs_vel_t=grads_to_compute.aero.cs_vel_t,
-                dt=grads_to_compute.aero.dt,
-            ),
+        _, d_f_clamp_d_x_flat, dv = self._trim_ift_jacobians(
+            case=case,
+            zero_force_dofs=zero_force_dofs_,
+            grads_to_compute=self._trim_ift_grads(grads_to_compute),
         )
-
-        d_f_clamp_d_x: AeroelasticDesignVariables
-        d_f_clamp_d_x, _ = self.static_adjoint(
-            case=case, objective=objective, grads_to_compute=ift_grads_to_compute
+        d_f_clamp_d_x: AeroelasticDesignVariables = dv.split_adjoint(
+            d_f_d_x=dv.from_adjoint(f_shape, d_f_clamp_d_x_flat), f_shape=f_shape
         )
 
         assert (
@@ -1861,95 +2057,52 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             else []
         )
 
-        def varphi_objective(states: AeroelasticFullStates, *_: Any) -> Array:
-            return states.structure.varphi.ravel()
-
-        # d(varphi)/d(x)
-        _, a_x = self.static_adjoint(
-            case=case,
-            objective=varphi_objective,
-            grads_to_compute=grads_to_compute,
-            ad_mode="forward",
+        n_trim = len(cs_groups) + len(thrust_groups) + len(trim_orientation_)
+        zero_force_dofs_: tuple[int, ...] = self.structure.make_prescribed_dofs_tuple(
+            zero_force_dofs
         )
 
-        n_trim = len(cs_groups) + len(thrust_groups) + len(trim_orientation_)
+        jax_print("Computing initial state sensitivity", verbose_level="normal")
+
+        # d(varphi)/d(x), d(varphi)/d(y) and d(f_clamp)/d(x, y) all linearise the same residual about the
+        # same equilibrium, so they share one Jacobian assembly
+        ift_grads_to_compute = (
+            self._trim_ift_grads(grads_to_compute) if n_trim else grads_to_compute
+        )
+        a, d_f_clamp_d_x, dv = self._trim_ift_jacobians(
+            case=case,
+            zero_force_dofs=zero_force_dofs_,
+            grads_to_compute=ift_grads_to_compute,
+        )
+
+        dv_x = self.get_design_variables(case=case, grads_to_compute=grads_to_compute)
+        x_columns = self._dv_column_indices(
+            dv, {k for k, v in dv_x.to_dict().items() if v is not None}
+        )
+        a_x = a[:, x_columns]  # (n_solve_dofs, n_x)
+
         if n_trim == 0:
             return -a_x
 
-        # d(varphi)/d(y)
-        y_grads_to_compute = AeroelasticGradsToCompute(
-            structure=StructureGradsToCompute(
-                x0=False,
-                orientation_euler=True,
-                k_cs=False,
-                m_cs=False,
-                m_lumped=False,
-                f_ext_follower=False,
-                f_ext_dead=False,
-                thrust_t=True,
-            ),
-            aero=AeroGradsToCompute(
-                zeta_b0=False, flowfield=False, cs_ang_t=True, cs_vel_t=False, dt=False
-            ),
-        )
-        y_dv = self.get_design_variables(case=case, grads_to_compute=y_grads_to_compute)
-        _, a_y_raw = self.static_adjoint(
-            case=case,
-            objective=varphi_objective,
-            grads_to_compute=y_grads_to_compute,
-            ad_mode="forward",
+        # trim unknowns' columns, with each trim group contracted onto its single unknown
+        y_columns = self._trim_unknown_columns(
+            dv=dv,
+            cs_groups=cs_groups,
+            thrust_groups=thrust_groups,
+            trim_orientation=trim_orientation_,
         )
 
-        cs_ang_mapping = y_dv.aero.mapping["cs_ang_t"]
-        thrust_mapping = y_dv.structure.mapping["thrust_t"]
-        assert (
-                cs_ang_mapping is not None
-                and thrust_mapping is not None
-                and y_dv.structure.mapping["orientation_euler"] is not None
-        )
-        y_columns: list[Array] = []
-        for group in cs_groups:
-            idx = (
-                    jnp.concatenate(
-                        [jnp.ravel(jnp.asarray(cs_ang_mapping[k])) for k in group]
-                    )
-                    + y_dv.structure.n_x
+        def _contract_y(jac: Array) -> Array:
+            return jnp.stack(
+                [jnp.sum(jac[:, columns], axis=1) for columns in y_columns], axis=1
             )
-            y_columns.append(jnp.sum(a_y_raw[:, idx], axis=1))
-        for group in thrust_groups:
-            idx = jnp.concatenate(
-                [jnp.ravel(jnp.asarray(thrust_mapping[k])) for k in group]
-            )
-            y_columns.append(jnp.sum(a_y_raw[:, idx], axis=1))
-        for k in trim_orientation_:
-            idx = jnp.ravel(jnp.asarray(y_dv.structure.mapping["orientation_euler"]))[
-                jnp.array([ORIENTATION_DICT[k]])
-            ]
-            y_columns.append(jnp.sum(a_y_raw[:, idx], axis=1))
-        a_y = jnp.stack(y_columns, axis=1)  # (n_solve_dofs, n_y)
 
-        # d(y)/d(x)
-        sensitivity = self.trim_sensitivity(
-            case=case,
-            trim_variables=trim_variables,
-            zero_force_dofs=zero_force_dofs,
-            trim_cs=trim_cs,
-            thrust_nodes=thrust_nodes,
-            trim_orientation=trim_orientation,
-            grads_to_compute=grads_to_compute,
-        )
-        n_x = a_x.shape[1]
-        dy_dx = jnp.concatenate(
-            [
-                d.ravel_jacobian(f_size=1, x_size=n_x)
-                for d in (
-                *sensitivity.cs_ang.values(),
-                *sensitivity.thrust.values(),
-                *sensitivity.trim_angles.values(),
-            )
-            ],
-            axis=0,
-        )  # (n_y, n_x)
+        a_y = _contract_y(a)  # (n_solve_dofs, n_y)
+
+        # d(y)/d(x) by the implicit function theorem on the clamp force residual
+        dy_dx = -jnp.linalg.pinv(_contract_y(d_f_clamp_d_x)) @ d_f_clamp_d_x[
+            :, x_columns
+        ]  # (n_y, n_x)
 
         return -(a_x + a_y @ dy_dx)
 
@@ -2428,9 +2581,16 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             )
             return (f_p - f_clamp_0) / fd_step
 
-        columns = jax.lax.map(
-            eval_perturbed, jnp.arange(n_trim)
-        )  # (n_trim, n_residual)
+        if isinstance(f_clamp_0, jax.core.Tracer):
+            columns = jax.lax.map(
+                eval_perturbed, jnp.arange(n_trim)
+            )  # (n_trim, n_residual)
+        else:
+            # outside a trace a Python loop reuses the compiled solve, rather than lowering a second copy of it
+            # into a scan
+            columns = jnp.stack(
+                [eval_perturbed(jnp.array(i)) for i in range(n_trim)]
+            )  # (n_trim, n_residual)
         b_approx = columns.T
 
         return b_approx, f_clamp_0, ae_sol_0

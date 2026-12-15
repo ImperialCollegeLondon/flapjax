@@ -18,6 +18,9 @@ EPSILON = 1e-7
 # cutoff radius for Biot-Savart kernel, in meters
 R_CUTOFF = 1e-4
 
+# padding for modal slots with no mode satisfying the filter
+NAN_COMPLEX = complex(float("nan"), float("nan"))
+
 # default order of integration for Lobatto and Legendre quadrature rules
 BASE_LOBATTO_ORDER: Literal[3, 4, 5] = 3
 BASE_LEGENDRE_ORDER: Literal[1, 2, 3] = 3
