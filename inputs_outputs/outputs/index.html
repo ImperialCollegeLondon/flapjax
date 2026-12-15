@@ -1907,6 +1907,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2088,6 +2092,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2545,19 +2605,20 @@ problems return an <code>AeroelasticCase</code> that wraps both through <code>.s
   <code>(n_tstep, m, n)</code>.
   We can extract a single snapshot from a batched trajectory using <code>case[i_ts]</code>, which returns a dynamic snapshot.</li>
 </ul>
-<p>Use <code>.is_dynamic</code> and <code>.is_batched</code> to tell which type of solution you have at runtime.</p>
+<p>Use the <code>.is_dynamic</code> and <code>.is_batched</code> properties to tell which type of solution you have at runtime.</p>
 <div class="highlight"><pre><span></span><code><span class="n">static_result</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span><span class="n">prescribed_dofs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">6</span><span class="p">)))</span>
-<span class="n">static_result</span><span class="o">.</span><span class="n">is_dynamic</span><span class="p">()</span>  <span class="c1"># False</span>
-<span class="n">static_result</span><span class="o">.</span><span class="n">is_batched</span><span class="p">()</span>  <span class="c1"># False</span>
+<span class="n">static_result</span><span class="o">.</span><span class="n">is_dynamic</span>  <span class="c1"># False</span>
+<span class="n">static_result</span><span class="o">.</span><span class="n">is_batched</span>  <span class="c1"># False</span>
 
 <span class="n">dynamic_result</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">dynamic_solve</span><span class="p">(</span><span class="n">init_case</span><span class="o">=</span><span class="n">static_result</span><span class="p">,</span> <span class="n">n_tstep</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
-<span class="n">dynamic_result</span><span class="o">.</span><span class="n">is_batched</span><span class="p">()</span>  <span class="c1"># True</span>
-<span class="n">dynamic_result</span><span class="o">.</span><span class="n">is_dynamic</span><span class="p">()</span>  <span class="c1"># True</span>
+<span class="n">dynamic_result</span><span class="o">.</span><span class="n">is_batched</span>  <span class="c1"># True</span>
+<span class="n">dynamic_result</span><span class="o">.</span><span class="n">is_dynamic</span>  <span class="c1"># True</span>
 
 <span class="n">snapshot</span> <span class="o">=</span> <span class="n">dynamic_result</span><span class="p">[</span><span class="mi">50</span><span class="p">]</span>  <span class="c1"># extract the timestep index 50 snapshot from the batched trajectory</span>
-<span class="n">snapshot</span><span class="o">.</span><span class="n">is_batched</span><span class="p">()</span>  <span class="c1"># False</span>
-<span class="n">snapshot</span><span class="o">.</span><span class="n">is_dynamic</span><span class="p">()</span>  <span class="c1"># True</span>
+<span class="n">snapshot</span><span class="o">.</span><span class="n">is_batched</span>  <span class="c1"># False</span>
+<span class="n">snapshot</span><span class="o">.</span><span class="n">is_dynamic</span>  <span class="c1"># True</span>
 </code></pre></div>
+<p><code>AeroCase</code> carries only <code>.is_batched</code>, as the aerodynamic solution has no separate static/dynamic distinction.</p>
 <hr />
 <h2 id="3-structural-outputs-structurecase">3. Structural outputs — <code>StructureCase</code><a class="headerlink" href="#3-structural-outputs-structurecase" title="Permanent link">&para;</a></h2>
 <p>Note that the below shapes are for a single snapshot (static or dynamic). Batched solutions have a leading <code>n_tstep</code>
@@ -2751,13 +2812,14 @@ in each node's local frame of reference:</p>
 <li><code>a</code></li>
 </ul>
 <p>This is because the solver naturally expresses these values in their local frame. Call <code>.to_global()</code> on the solution
-object to rotate these properties into the global/inertial frame, or <code>.to_local()</code> to reverse it. Nodal position and
+object to rotate these properties into the global/inertial frame, or <code>.to_local()</code> to reverse it. Both act in place on
+the case and warn if it is already in the requested frame. Nodal position and
 orientation are always in the
 global frame.</p>
 <hr />
 <h2 id="5-aerodynamic-outputs-aerocase">5. Aerodynamic outputs — <code>AeroCase</code><a class="headerlink" href="#5-aerodynamic-outputs-aerocase" title="Permanent link">&para;</a></h2>
 <p>Every field below is per-surface — an <code>ArrayList</code> of length <code>n_surf</code>, ordered the same as <code>surf_b_names</code>. For example,
-to access the bound circulation of the first aerodynamic surface we use <code>AeroCase.gamma_b[0]</code>, The following property
+to access the bound circulation of the first aerodynamic surface we use <code>AeroCase.gamma_b[0]</code>. The following property
 shapes are given per surface:</p>
 <table>
 <thead>
@@ -2771,11 +2833,11 @@ shapes are given per surface:</p>
 <tr>
 <td><code>zeta_b</code></td>
 <td><code>(m+1, n+1, 3)</code></td>
-<td>Bound-grid coordinates in the global frame..</td>
+<td>Bound grid vertex coordinates in the global frame.</td>
 </tr>
 <tr>
 <td><code>zeta_b_dot</code></td>
-<td><code>(m+1, n+1_n, 3)</code></td>
+<td><code>(m+1, n+1, 3)</code></td>
 <td>Bound grid vertex velocities.</td>
 </tr>
 <tr>
@@ -2901,20 +2963,18 @@ solution, and the trim variables that were solved for. These trim variables are 
 ParaView. These files can be written by calling the <code>.plot(...)</code> methods on solution objects:</p>
 <ul>
 <li><code>StructureCase.plot(...)</code> — Plot the deformed beam. Writes a single <code>.vtu</code> for a static case, or a <code>.pvd</code> +
-  per-timestep <code>.vtu</code> series for a
-  batched case..</li>
+  per-timestep <code>.vtu</code> series for a batched case.</li>
 <li><code>AeroCase.plot(...)</code> — Plots the aerodynamic grid. Writes per-surface <code>.vts</code> grids for a single timestep, or a
-  <code>.pvd</code> + per-timestep <code>.vts</code> for a batched case.
-  series.</li>
+  <code>.pvd</code> + per-timestep <code>.vts</code> series for a batched case.</li>
 <li><code>AeroelasticCase.plot(...)</code> — calls both of the above.</li>
 </ul>
 <p>All VTK output (<code>.vtu</code>, <code>.vts</code>, <code>.pvd</code>) is intended for ParaView. Batched results are stitched into a single <code>.pvd</code>
 collection so the whole time series opens and animates in one step.</p>
 <p>It can often be handy to visualise the reference configuration when creating a model, to ensure that for example the
-connectivity is correct. This can easily be done by using the <code>.get_reference()</code> method to get a solution object
-representing the reference configuration, and then calling <code>.plot(...)</code> on that.</p>
+connectivity is correct. This can easily be done by using the <code>.reference_configuration()</code> method to get a solution
+object representing the reference configuration, and then calling <code>.plot(...)</code> on that.</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># plot the reference configuration to paraview</span>
-<span class="n">wing</span><span class="o">.</span><span class="n">get_reference</span><span class="p">()</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="s2">"plot_dir/"</span><span class="p">)</span>  
+<span class="n">wing</span><span class="o">.</span><span class="n">reference_configuration</span><span class="p">()</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="s2">"plot_dir/"</span><span class="p">)</span>
 </code></pre></div>
 
 

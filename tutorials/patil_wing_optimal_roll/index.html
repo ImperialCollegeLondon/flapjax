@@ -1914,6 +1914,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2095,6 +2099,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2801,17 +2861,18 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.optimize</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinearConstraint</span><span class="p">,</span> <span class="n">minimize</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">cs_vel_to_cs_ang</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AeroelasticDesignVariables</span><span class="p">,</span>
     <span class="n">AeroelasticFullStates</span><span class="p">,</span>
+    <span class="n">AeroelasticGradsToCompute</span><span class="p">,</span>
+    <span class="n">AeroGradsToCompute</span><span class="p">,</span>
+    <span class="n">ConstantFlowField</span><span class="p">,</span>
+    <span class="n">ConvergenceSettings</span><span class="p">,</span>
+    <span class="n">StructureGradsToCompute</span><span class="p">,</span>
+    <span class="n">TrimSolverSettings</span><span class="p">,</span>
+    <span class="n">cs_vel_to_cs_ang</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroelasticGradsToCompute</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.patil_wing.patil_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">RHO</span><span class="p">,</span> <span class="n">generate_patil_wing</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">StructureGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span><span class="p">,</span> <span class="n">TrimSolverSettings</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-1">from pathlib import Path
 
@@ -2821,18 +2882,18 @@ from jax import numpy as jnp
 from matplotlib import pyplot as plt
 from scipy.optimize import LinearConstraint, minimize
 
-from flapjax.aero.flowfields import ConstantFlowField
-from flapjax.aero.gradients.data_structures import AeroGradsToCompute
-from flapjax.aero.utils import cs_vel_to_cs_ang
-from flapjax.coupled.data_structures import (
+from flapjax import (
     AeroelasticDesignVariables,
     AeroelasticFullStates,
+    AeroelasticGradsToCompute,
+    AeroGradsToCompute,
+    ConstantFlowField,
+    ConvergenceSettings,
+    StructureGradsToCompute,
+    TrimSolverSettings,
+    cs_vel_to_cs_ang,
 )
-from flapjax.coupled.gradients.data_structures import AeroelasticGradsToCompute
-from flapjax.models.patil_wing.patil_wing import RHO, generate_patil_wing
-from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.utils.data_structures import ConvergenceSettings, TrimSolverSettings
-</div>
+from flapjax.models.patil_wing.patil_wing import RHO, generate_patil_wing</div>
 </div>
 </div>
 </div>
@@ -3057,8 +3118,7 @@ wing.aero.set_design_variables(
         "left_aileron": jnp.zeros(1),
         "right_aileron": jnp.zeros(1),
     },
-)
-</div>
+)</div>
 </div>
 </div>
 </div>
@@ -3123,8 +3183,7 @@ wing.fsi_convergence_settings = ConvergenceSettings(
     abs_disp_tol=1e-7,
     rel_force_tol=1e-5,
     abs_force_tol=1e-7,
-)
-</div>
+)</div>
 </div>
 </div>
 </div>
@@ -3187,8 +3246,7 @@ trimmed_sol, _trim_vars = wing.trim(
     trim_orientation="y",
     horseshoe=False,
     solver_settings=TrimSolverSettings(relaxation=0.5, f_abs_tolerance=1e-5),
-)
-</div>
+)</div>
 </div>
 </div>
 </div>
@@ -3306,8 +3364,7 @@ def extend_control(cs_vel_ctrl: Array) -&gt; Array:
     if n_tstep &gt; n_ctrl_tstep:
         return jnp.concatenate((cs_vel_ctrl, jnp.zeros(n_tstep - n_ctrl_tstep)))
     else:
-        return cs_vel_ctrl
-</div>
+        return cs_vel_ctrl</div>
 </div>
 </div>
 </div>
@@ -3376,8 +3433,7 @@ def extend_control(cs_vel_ctrl: Array) -&gt; Array:
 
     angle_squared_weight_ = jax.lax.select(i_ts &lt; n_ctrl_tstep, 1.0, 10.0)
 
-    return ang_squared_obj * angle_squared_weight_ / n_tstep
-</div>
+    return ang_squared_obj * angle_squared_weight_ / n_tstep</div>
 </div>
 </div>
 </div>
@@ -3430,8 +3486,7 @@ def extend_control(cs_vel_ctrl: Array) -&gt; Array:
 
     # compute angles from velocities
     cs_ang_full_ = cs_vel_to_cs_ang(cs_vel_t={"_": cs_vel_full_}, dt=dt)["_"]
-    return cs_ang_full_[1:], cs_vel_full_[1:]
-</div>
+    return cs_ang_full_[1:], cs_vel_full_[1:]</div>
 </div>
 </div>
 </div>
@@ -3606,8 +3661,7 @@ def compute(cs_vel_t_vec_norm: Array):
         p_obj_p_cs_ang_t,
         p_obj_p_cs_vel_t,
         d_obj_d_cs_vel,
-    )
-</div>
+    )</div>
 </div>
 </div>
 </div>
@@ -3868,8 +3922,7 @@ def get_cs_grad(cs_vel_t_vec_norm: Array) -&gt; tuple[Array, Array]:
 
     print(f"iteration {i_iter}: objective = {float(total_obj):.6e}")
 
-    return total_obj, grad
-</div>
+    return total_obj, grad</div>
 </div>
 </div>
 </div>
@@ -3944,8 +3997,7 @@ result = minimize(  # type: ignore
     constraints=(angle_constraint,),
     method="SLSQP",
     options={"maxiter": n_iter, "ftol": 1e-15},
-)
-</div>
+)</div>
 </div>
 </div>
 </div>

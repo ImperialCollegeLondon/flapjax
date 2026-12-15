@@ -1903,6 +1903,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2084,6 +2088,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2785,24 +2845,28 @@ the course of developing this tutorial.</p>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">OneMinusCosineFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroelasticGradsToCompute</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AeroelasticGradsToCompute</span><span class="p">,</span>
+    <span class="n">AeroGradsToCompute</span><span class="p">,</span>
+    <span class="n">ConvergenceSettings</span><span class="p">,</span>
+    <span class="n">OneMinusCosineFlowField</span><span class="p">,</span>
+    <span class="n">StructureGradsToCompute</span><span class="p">,</span>
+    <span class="n">get_solve_dofs</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.simple_hale.simple_hale</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_simple_hale</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">StructureGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_solve_dofs</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-1">import matplotlib.pyplot as plt
 from jax import numpy as jnp
 
-from flapjax.aero.flowfields import OneMinusCosineFlowField
-from flapjax.aero.gradients.data_structures import AeroGradsToCompute
-from flapjax.coupled.gradients.data_structures import AeroelasticGradsToCompute
-from flapjax.models.simple_hale.simple_hale import generate_simple_hale
-from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.structure.utils import get_solve_dofs
-from flapjax.utils.data_structures import ConvergenceSettings</div>
+from flapjax import (
+    AeroelasticGradsToCompute,
+    AeroGradsToCompute,
+    ConvergenceSettings,
+    OneMinusCosineFlowField,
+    StructureGradsToCompute,
+    get_solve_dofs,
+)
+from flapjax.models.simple_hale.simple_hale import generate_simple_hale</div>
 </div>
 </div>
 </div>

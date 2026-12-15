@@ -1722,6 +1722,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1903,6 +1907,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2201,11 +2261,9 @@ write <code>.vtu</code> and <code>.pvd</code> files to disk, which can be visual
   <code>static_solve()</code> routine to solve for the deformation when subject to follower and dead external forces.</li>
 <li><a href="geradin_beam_adjoint/">Geradin beam adjoint gradients</a> - Follow-on to the static deformation tutorial that
   uses the beam <code>static_adjoint()</code> routine to compute the gradient of the tip vertical displacement with respect
-  to the tip load and the beam bending stiffness, then verifies each against finite differences.<ul>
+  to the tip load and the beam bending stiffness, then verifies each against finite differences.</li>
 <li><a href="flying_spaghetti/">Flying spaghetti free dynamics</a> - Free-flying beam subject to time-dependent external
-  forces, making use of the beam <code>dynamic_solve()</code> routine to find the time-doman response.</li>
-</ul>
-</li>
+  forces, making use of the beam <code>dynamic_solve()</code> routine to find the time-domain response.</li>
 <li><a href="flying_spaghetti_optimise/">Flying spaghetti mass optimisation</a> - Follow-on to the free dynamics tutorial
   that uses the beam <code>dynamic_adjoint()</code> routine to drive an SLSQP outer loop, redistributing per-element mass to
   minimise the final-time strain energy of the beam subject to a total-mass constraint.</li>
@@ -2228,10 +2286,13 @@ write <code>.vtu</code> and <code>.pvd</code> files to disk, which can be visual
 <li><a href="simple_hale_hinged_gust/">Simple HALE hinged wingtip gust response</a> - Variant of the above with
   free-hinging wingtips, using <code>MultibodyHinge</code> constraints. Demonstrates trimming a multibody aircraft, where
   the trim solver also finds the equilibrium hinge angles, before flying it through the gust as a free-flying
-  body.<ul>
+  body.</li>
 <li><a href="cantilever_wing_adjoint/">Cantilever wing adjoint</a> — Cantilever wing subject to a one-minus-cosine
   gust, using the coupled <code>static_adjoint()</code> and <code>dynamic_adjoint()</code> routines to compute the gradient of
   the peak wing root bending moment with respect to structural and aerodynamic design variables.</li>
+<li><a href="cantilever_wing_polar_correction/">Cantilever wing polar corrections</a> — Rectangular cantilever wing with
+  tabulated airfoil polars correcting the UVLM sectional forcing, comparing a coupled static angle-of-attack
+  sweep with and without the correction.</li>
 <li><a href="xhale_gust/">X-HALE free-flying gust response</a> — Half-model of the X-HALE aircraft, trimmed
   with the aeroelastic <code>trim()</code> routine, then released as a free-flying body through a one-minus-cosine
   gust using the <code>dynamic_solve()</code> routine.</li>
@@ -2246,7 +2307,7 @@ write <code>.vtu</code> and <code>.pvd</code> files to disk, which can be visual
   aeroelastic <code>trim()</code> and <code>dynamic_solve()</code> routines to find the time-domain response.</li>
 <li><a href="patil_wing_optimal_roll/">Patil wing optimal roll manoeuvre</a> — Follow-on to the open-loop control
   tutorial that instead optimises the control-surface velocity profiles with an SLSQP outer loop, using
-  gradients of a target roll angle objective from the coupled dynamic adjoint.<ul>
+  gradients of a target roll angle objective from the coupled dynamic adjoint.</li>
 <li>Pazy wing (both straight and swept configurations)<ul>
 <li>Static
   deflection <a href="straight_pazy_static_deflection/">straight</a>, <a href="swept_pazy_static_deflection/">swept</a> —
@@ -2286,10 +2347,6 @@ write <code>.vtu</code> and <code>.pvd</code> files to disk, which can be visual
   <a href="swept_pazy_20deg_flutter/">flutter</a> — Repeats the static deflection, deformed-mode-frequency,
   and flutter studies above for a 20° swept variant, comparing the swept structural model against a
   straight Pazy wing rotated kinematically by the same angle.</li>
-</ul>
-</li>
-</ul>
-</li>
 </ul>
 </li>
 </ul>

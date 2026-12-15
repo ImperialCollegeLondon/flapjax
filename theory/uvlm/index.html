@@ -1720,6 +1720,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1901,6 +1905,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2270,8 +2330,8 @@
 <h1 id="unsteady-vortex-lattice-method-uvlm">Unsteady Vortex Lattice Method (UVLM)<a class="headerlink" href="#unsteady-vortex-lattice-method-uvlm" title="Permanent link">&para;</a></h1>
 <p>We model the aerodynamics using the unsteady vortex lattice method (UVLM), which allows for time domain aerodynamic
 predictions under the assumption of low speed attached flows and enables arbitrary deformations. The UVLM allows for
-lifting aerodynamic bodies to be represented as panels with no thickness. A summany of the numerics is presented here,
-however, are given in more detail by <a href="https://doi.org/10.1017/CBO9780511810329">Katz and Plotkin</a>.</p>
+lifting aerodynamic bodies to be represented as panels with no thickness. A summary of the numerics is presented here;
+they are given in more detail by <a href="https://doi.org/10.1017/CBO9780511810329">Katz and Plotkin</a>.</p>
 <p>We here use subscript <span class="arithmatex">\(\bullet_b\)</span> to denote a bound grid quantity, and <span class="arithmatex">\(\bullet_w\)</span> to denote a wake property. For a
 given strip on the aerodynamic grid, we can obtain the inertial coordinates and velocities of its <span class="arithmatex">\(i\)</span>-th node as a
 function of the structural coordinates and time derivatives</p>
@@ -2285,7 +2345,9 @@ function of the structural coordinates and time derivatives</p>
 coordinates in the local frame of reference, with a representation of an aerodynamic bound and wake grid shown below.
 This grid is set when setting the design variables of a <code>UVLM</code> instance with the <code>zeta_b0</code> input.</p>
 <p><img alt="Representative aerodynamic geometry for the UVLM mapped onto a deformed beam." src="../../figures/uvlm_grid.png" />
-<em>Representative aerodynamic geometry for the UVLM mapped onto a deformed beam. The local grid coordinates $$</em></p>
+<em>Representative aerodynamic geometry for the UVLM mapped onto a deformed beam. The bound grid <span class="arithmatex">\(\pmb{\zeta}_b\)</span>
+is carried by the beam nodal frames <span class="arithmatex">\(\mathbf{H}\)</span>, with the wake grid <span class="arithmatex">\(\pmb{\zeta}_w\)</span> shed from its trailing
+edge.</em></p>
 <p>For the steady vortex lattice method (VLM) problem, the aerodynamic system can be solved by enforcing flow tangential to
 the body at collocation points <span class="arithmatex">\(\pmb{\zeta}_c\)</span>, which are chosen to be at the centre of the aerodynamic panels</p>
 <div class="arithmatex">\[
@@ -2295,7 +2357,7 @@ the body at collocation points <span class="arithmatex">\(\pmb{\zeta}_c\)</span>
 each collocation point; <span class="arithmatex">\(\mathbf{\Gamma}_b\)</span> is a vector of bound panel circulation strengths, and <span class="arithmatex">\(\pmb{\nu}_{\infty}\)</span>
 is the velocity induced by the freestream at the collocation points. This solution is projected onto the surface
 normals <span class="arithmatex">\(\mathbf{n}\)</span>, which are obtained as a function of the bound grid coordinates <span class="arithmatex">\(\pmb{\zeta}_b\)</span>. As circulation is
-propagated from the training edge of the bound body into the wake to satisfy the Kutta condition, this infers a constant
+propagated from the trailing edge of the bound body into the wake to satisfy the Kutta condition, this infers a constant
 circulation strength along wake streamlines for a steady case. As such, the wake influence can be summed into the
 trailing edge influence in matrix <span class="arithmatex">\(\pmb{\mathcal{A}}\)</span>. This system can be readily solved for <span class="arithmatex">\(\mathbf{\Gamma}_b\)</span>.</p>
 <p>From this solution, steady aerodynamic forcing can be obtained for each filament vector <span class="arithmatex">\(\mathbf{k}_0^{\text{filament}}\)</span>
@@ -2357,7 +2419,7 @@ of panels to construct a long wake, which can prove expensive. Alternatively, a 
 This allows for wake streamlines to have an arbitrary discretisation, where both the coordinates and circulation
 strengths are shifted downstream before being projected back onto a given discretisation. This allows for larger panels
 far downstream in the wake, which has shown a reduction in computational costs with minimal loss in accuracy. These can
-be toggled by settting <code>variable_wake_disc</code> when creating a <code>UVLM</code> instance. When using a variable discretisation,
+be toggled by setting <code>variable_wake_disc</code> when creating a <code>UVLM</code> instance. When using a variable discretisation,
 we must set <code>delta_w</code> when setting the design variables; this is a vector which encodes the length of each wake
 segment, from upstream to downstream.</p>
 <p>For both wakes types, there are two methods for convecting the wake coordinates <span class="arithmatex">\(\pmb{\zeta}_w\)</span>. By default we use a

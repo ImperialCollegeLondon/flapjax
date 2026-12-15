@@ -1804,6 +1804,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1985,6 +1989,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2581,15 +2641,13 @@ at the root.</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">ModalFilter</span><span class="p">,</span> <span class="n">set_verbosity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.patil_wing.patil_wing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CHORD</span><span class="p">,</span>
     <span class="n">RHO</span><span class="p">,</span>
     <span class="n">SEMI_SPAN</span><span class="p">,</span>
     <span class="n">generate_patil_wing</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModalFilter</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"silent"</span><span class="p">)</span>  <span class="c1"># suppress console prints across the sweeps</span>
 </pre></div>
@@ -2597,15 +2655,13 @@ at the root.</p>
 from jax import numpy as jnp
 from matplotlib import pyplot as plt
 
-from flapjax.aero.flowfields import ConstantFlowField
+from flapjax import ConstantFlowField, ModalFilter, set_verbosity
 from flapjax.models.patil_wing.patil_wing import (
     CHORD,
     RHO,
     SEMI_SPAN,
     generate_patil_wing,
 )
-from flapjax.utils.data_structures import ModalFilter
-from flapjax.utils.print_utils import set_verbosity
 
 set_verbosity("silent")  # suppress console prints across the sweeps</div>
 </div>

@@ -1920,6 +1920,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2101,6 +2105,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2808,16 +2868,14 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">OneMinusCosineFlowField</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">OneMinusCosineFlowField</span><span class="p">,</span> <span class="n">TrimSolverSettings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.simple_hale.simple_hale</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_simple_hale</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrimSolverSettings</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-1">import matplotlib.pyplot as plt
 from jax import numpy as jnp
 
-from flapjax.aero.flowfields import OneMinusCosineFlowField
-from flapjax.models.simple_hale.simple_hale import generate_simple_hale
-from flapjax.utils.data_structures import TrimSolverSettings</div>
+from flapjax import OneMinusCosineFlowField, TrimSolverSettings
+from flapjax.models.simple_hale.simple_hale import generate_simple_hale</div>
 </div>
 </div>
 </div>

@@ -1826,6 +1826,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2007,6 +2011,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2583,7 +2643,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h1 id="cantilever-wing-with-polar-corrections">Cantilever Wing with Polar Corrections<a class="anchor-link" href="#cantilever-wing-with-polar-corrections">¶</a></h1><p>The UVLM's own sectional aerodynamics are those of an inviscid flat plate: <span class="arithmatex">\(c_l = 2\pi\alpha\)</span>, <span class="arithmatex">\(c_d = c_m = 0\)</span> about the quarter chord. However, we can let each surface's sectional forcing be corrected to match tabulated 2D airfoil polar data at the locally-computed strip angle of attack.</p>
-<p>This notebook builds a rectangular cantilever wing, attaches asymmetric-airfoil polar , and compares a coupled static aeroelastic angle-of-attack sweep with and without the correction.</p>
+<p>This notebook builds a rectangular cantilever wing, attaches a tabulated airfoil polar to it, and compares a coupled static aeroelastic angle-of-attack sweep with and without the correction.</p>
 </div>
 </div>
 </div>
@@ -2625,14 +2685,17 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridDiscretisation</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_rectangular_grid</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.uvlm</span><span class="w"> </span><span class="kn">import</span> <span class="n">UVLM</span><span class="p">,</span> <span class="n">PolarFunction</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoupledAeroelastic</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.cantilever_wing.cantilever_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">K_CS_DEFAULT</span><span class="p">,</span> <span class="n">M_CS_DEFAULT</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure</span><span class="w"> </span><span class="kn">import</span> <span class="n">BeamStructure</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">UVLM</span><span class="p">,</span>
+    <span class="n">BeamStructure</span><span class="p">,</span>
+    <span class="n">ConstantFlowField</span><span class="p">,</span>
+    <span class="n">CoupledAeroelastic</span><span class="p">,</span>
+    <span class="n">GridDiscretisation</span><span class="p">,</span>
+    <span class="n">PolarFunction</span><span class="p">,</span>
+    <span class="n">make_rectangular_grid</span><span class="p">,</span>
+    <span class="n">set_verbosity</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.cantilever_wing.cantilever_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">M_CS_DEFAULT</span>
 
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">)</span>  <span class="c1"># suppress the per-iteration solver tables printed for each sweep point</span>
 </pre></div>
@@ -2643,14 +2706,17 @@ from jax import Array, vmap
 from jax import numpy as jnp
 from matplotlib import pyplot as plt
 
-from flapjax.aero.data_structures import GridDiscretisation
-from flapjax.aero.flowfields import ConstantFlowField
-from flapjax.aero.utils import make_rectangular_grid
-from flapjax.aero.uvlm import UVLM, PolarFunction
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.models.cantilever_wing.cantilever_wing import K_CS_DEFAULT, M_CS_DEFAULT
-from flapjax.structure import BeamStructure
-from flapjax.utils.print_utils import set_verbosity
+from flapjax import (
+    UVLM,
+    BeamStructure,
+    ConstantFlowField,
+    CoupledAeroelastic,
+    GridDiscretisation,
+    PolarFunction,
+    make_rectangular_grid,
+    set_verbosity,
+)
+from flapjax.models.cantilever_wing.cantilever_wing import M_CS_DEFAULT
 
 set_verbosity("warning")  # suppress the per-iteration solver tables printed for each sweep point</div>
 </div>
@@ -2893,6 +2959,10 @@ plt.show()</div>
 <span class="c1"># freestream speed, m/s</span>
 <span class="n">u_mag</span> <span class="o">=</span> <span class="mf">7.0</span>
 
+<span class="c1"># cross-sectional stiffness; bending and torsion are stiffer than the default</span>
+<span class="c1"># cantilever section, which is too soft to stay converged across the sweep</span>
+<span class="n">k_cs</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="mf">1e6</span><span class="p">,</span> <span class="mf">1e6</span><span class="p">,</span> <span class="mf">1e6</span><span class="p">,</span> <span class="mf">2e3</span><span class="p">,</span> <span class="mf">2e3</span><span class="p">,</span> <span class="mf">2e3</span><span class="p">)))</span>
+
 <span class="n">n_nodes</span> <span class="o">=</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span>
 <span class="n">beam_coords</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_nodes</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">b_ref</span><span class="p">,</span> <span class="n">n_nodes</span><span class="p">))</span>
 <span class="n">grid</span> <span class="o">=</span> <span class="n">make_rectangular_grid</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">c_ref</span><span class="p">,</span> <span class="n">ea</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
@@ -2935,7 +3005,7 @@ plt.show()</div>
 
     <span class="n">wing</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
         <span class="n">coords</span><span class="o">=</span><span class="n">beam_coords</span><span class="p">,</span>
-        <span class="n">k_cs</span><span class="o">=</span><span class="n">K_CS_DEFAULT</span><span class="p">,</span>
+        <span class="n">k_cs</span><span class="o">=</span><span class="n">k_cs</span><span class="p">,</span>
         <span class="n">m_cs</span><span class="o">=</span><span class="n">M_CS_DEFAULT</span><span class="p">,</span>
         <span class="n">m_lumped</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">dt</span><span class="o">=</span><span class="n">c_ref</span> <span class="o">/</span> <span class="p">(</span><span class="n">u_mag</span> <span class="o">*</span> <span class="n">m</span><span class="p">),</span>
@@ -2967,6 +3037,10 @@ c_ref = 1.0  # aerodynamic chord
 
 # freestream speed, m/s
 u_mag = 7.0
+
+# cross-sectional stiffness; bending and torsion are stiffer than the default
+# cantilever section, which is too soft to stay converged across the sweep
+k_cs = jnp.diag(jnp.array((1e6, 1e6, 1e6, 2e3, 2e3, 2e3)))
 
 n_nodes = n + 1
 beam_coords = jnp.zeros((n_nodes, 3)).at[:, 1].set(jnp.linspace(0.0, b_ref, n_nodes))
@@ -3010,7 +3084,7 @@ def set_wing_alpha(
 
     wing.set_design_variables(
         coords=beam_coords,
-        k_cs=K_CS_DEFAULT,
+        k_cs=k_cs,
         m_cs=M_CS_DEFAULT,
         m_lumped=None,
         dt=c_ref / (u_mag * m),
@@ -3045,7 +3119,7 @@ def build_wing(
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h2 id="angle-of-attack-sweep">Angle-of-attack sweep<a class="anchor-link" href="#angle-of-attack-sweep">¶</a></h2><p>Solve the coupled static aeroelastic problem at a range of angles of attack, with and without the polar correction, and compare the resulting wing-average lift and drag coefficients. Since the planform is rectangular with uniform-width strips, the mean of the per-strip <code>cl</code> / <code>cd</code> over the span is the wing's overall coefficient.</p>
-<p>We here use the <code>vmap</code> operator to vectorise the sweep over angles of attack, and <code>jit</code> to compile the solver for speed. This allows up to evalute all angles of attack in a matter of seconds, as we only need one compilation for each of the two cases (with and without polar correction).</p>
+<p>We here use the <code>vmap</code> operator to vectorise the sweep over angles of attack, and <code>jit</code> to compile the solver for speed. This allows us to evaluate all angles of attack in a matter of seconds, as we only need one compilation for each of the two cases (with and without polar correction).</p>
 </div>
 </div>
 </div>
@@ -3126,7 +3200,7 @@ cl_corrected, cd_corrected = sweep_corrected(alphas_deg)</div>
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>The polar-corrected wing follows the tabulated data; the uncorrected UVLM lift grows linearly and has no drag at all. Note that due to finite wing effects, the wing-average lift coefficient is lower than the 2D tabulated value.</p>
+<p>The polar-corrected wing follows the tabulated data; the uncorrected UVLM lift grows linearly and has no drag at all. Note that due to finite wing effects, the wing-average lift coefficient sits below the 2D tabulated value over most of the sweep.</p>
 </div>
 </div>
 </div>
@@ -3236,8 +3310,13 @@ plt.show()</div>
 <span class="n">sol_corrected</span> <span class="o">=</span> <span class="n">wing_corrected</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span><span class="n">prescribed_dofs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">6</span><span class="p">),</span> <span class="n">horseshoe</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 <span class="c1"># mid-chord tip point, z-component</span>
-<span class="n">tip_z_baseline</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">sol_baseline</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
-<span class="n">tip_z_corrected</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">sol_corrected</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
+<span class="n">tip_z_baseline</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+    <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">sol_baseline</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="n">sol_baseline</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
+<span class="p">)</span>
+<span class="n">tip_z_corrected</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+    <span class="mf">0.5</span>
+    <span class="o">*</span> <span class="p">(</span><span class="n">sol_corrected</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="n">sol_corrected</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">zeta_b</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
+<span class="p">)</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Tip deflection at alpha=</span><span class="si">{</span><span class="n">alpha_showcase</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> deg:"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Uncorrected:     </span><span class="si">{</span><span class="n">tip_z_baseline</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> m"</span><span class="p">)</span>
@@ -3254,8 +3333,13 @@ wing_corrected = build_wing(
 sol_corrected = wing_corrected.static_solve(prescribed_dofs=jnp.arange(6), horseshoe=True)
 
 # mid-chord tip point, z-component
-tip_z_baseline = float(sol_baseline.aero.zeta_b[0][0, -1, 2])
-tip_z_corrected = float(sol_corrected.aero.zeta_b[0][0, -1, 2])
+tip_z_baseline = float(
+    0.5 * (sol_baseline.aero.zeta_b[0][0, -1, 2] + sol_baseline.aero.zeta_b[0][-1, -1, 2])
+)
+tip_z_corrected = float(
+    0.5
+    * (sol_corrected.aero.zeta_b[0][0, -1, 2] + sol_corrected.aero.zeta_b[0][-1, -1, 2])
+)
 
 print(f"Tip deflection at alpha={alpha_showcase:.0f} deg:")
 print(f"Uncorrected:     {tip_z_baseline:.3f} m")
@@ -3272,7 +3356,7 @@ print(f"Polar-corrected: {tip_z_corrected:.3f} m")</div>
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>The per-strip <code>cl</code> differs from the 2D tabulated value shown as a dashed line, since it also reflects the finite wing's spanwise-varying induced downwash and any twist. Note that the case without polar corrections has a notable drop in sectional lift coefficient at the root.</p>
+<p>The per-strip <code>cl</code> differs from the 2D tabulated value (dotted line), since it also reflects the finite wing's spanwise-varying induced downwash and any twist. With the correction active the inboard strips sit past the tabulated stall break, so their sectional lift drops below the mid-span peak.</p>
 </div>
 </div>
 </div>
@@ -3301,6 +3385,7 @@ print(f"Polar-corrected: {tip_z_corrected:.3f} m")</div>
 <span class="n">cl_2d</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">interp</span><span class="p">(</span><span class="n">alpha_showcase</span><span class="p">,</span> <span class="n">naca0012_polar</span><span class="o">.</span><span class="n">alpha_deg</span><span class="p">,</span> <span class="n">naca0012_polar</span><span class="o">.</span><span class="n">cl</span><span class="p">)</span>
 
 <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">))</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">cl_2d</span><span class="p">),</span> <span class="n">ls</span><span class="o">=</span><span class="s2">":"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"0.4"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"2D tabulated"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">y_strip</span><span class="p">,</span> <span class="n">sol_baseline</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">cl</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"uncorrected"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">y_strip</span><span class="p">,</span> <span class="n">sol_corrected</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">cl</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"-"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"polar-corrected"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Span station [m]"</span><span class="p">)</span>
@@ -3315,6 +3400,7 @@ y_strip = 0.5 * (y_nodes[:-1] + y_nodes[1:])  # strip midpoints
 cl_2d = jnp.interp(alpha_showcase, naca0012_polar.alpha_deg, naca0012_polar.cl)
 
 fig, ax = plt.subplots(figsize=(6.0, 4.0))
+ax.axhline(float(cl_2d), ls=":", color="0.4", label="2D tabulated")
 ax.plot(y_strip, sol_baseline.aero.cl[0], "--", label="uncorrected")
 ax.plot(y_strip, sol_corrected.aero.cl[0], "-", label="polar-corrected")
 ax.set_xlabel("Span station [m]")

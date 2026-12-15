@@ -1048,10 +1048,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#wrbm-time-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WRBM time history
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#static-and-dynamic-adjoint-solves" class="md-nav__link">
     <span class="md-ellipsis">
       
         Static and dynamic adjoint solves
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spanwise-sensitivity-of-the-peak-wrbm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spanwise sensitivity of the peak WRBM
       
     </span>
   </a>
@@ -1881,6 +1903,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2062,6 +2088,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2421,10 +2503,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#wrbm-time-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WRBM time history
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#static-and-dynamic-adjoint-solves" class="md-nav__link">
     <span class="md-ellipsis">
       
         Static and dynamic adjoint solves
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spanwise-sensitivity-of-the-peak-wrbm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spanwise sensitivity of the peak WRBM
       
     </span>
   </a>
@@ -2728,36 +2832,38 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">Array</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridDiscretisation</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">OneMinusCosineFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_rectangular_grid</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.uvlm</span><span class="w"> </span><span class="kn">import</span> <span class="n">UVLM</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoupledAeroelastic</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">UVLM</span><span class="p">,</span>
     <span class="n">AeroelasticDesignVariables</span><span class="p">,</span>
     <span class="n">AeroelasticFullStates</span><span class="p">,</span>
+    <span class="n">BeamStructure</span><span class="p">,</span>
+    <span class="n">ConvergenceSettings</span><span class="p">,</span>
+    <span class="n">CoupledAeroelastic</span><span class="p">,</span>
+    <span class="n">GridDiscretisation</span><span class="p">,</span>
+    <span class="n">OneMinusCosineFlowField</span><span class="p">,</span>
+    <span class="n">make_rectangular_grid</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure</span><span class="w"> </span><span class="kn">import</span> <span class="n">BeamStructure</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-1">import jax
+import matplotlib.pyplot as plt
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.aero.data_structures import GridDiscretisation
-from flapjax.aero.flowfields import OneMinusCosineFlowField
-from flapjax.aero.utils import make_rectangular_grid
-from flapjax.aero.uvlm import UVLM
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.coupled.data_structures import (
+from flapjax import (
+    UVLM,
     AeroelasticDesignVariables,
     AeroelasticFullStates,
-)
-from flapjax.structure import BeamStructure
-from flapjax.utils.data_structures import ConvergenceSettings</div>
+    BeamStructure,
+    ConvergenceSettings,
+    CoupledAeroelastic,
+    GridDiscretisation,
+    OneMinusCosineFlowField,
+    make_rectangular_grid,
+)</div>
 </div>
 </div>
 </div>
@@ -2804,11 +2910,12 @@ from flapjax.utils.data_structures import ConvergenceSettings</div>
 <span class="n">b_ref</span> <span class="o">=</span> <span class="mf">6.0</span>  <span class="c1"># semi-span</span>
 <span class="n">u_inf</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="mf">20.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">))</span>  <span class="c1"># freestream velocity</span>
 <span class="n">u_inf_mag</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">u_inf</span><span class="p">)</span>
-<span class="n">k_cs</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span>
-    <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="mf">1e7</span><span class="p">,</span> <span class="mf">1e7</span><span class="p">,</span> <span class="mf">1e7</span><span class="p">,</span> <span class="mf">1e5</span><span class="p">,</span> <span class="mf">1e7</span><span class="p">,</span> <span class="mf">2e4</span><span class="p">))</span>
+<span class="c1"># one stiffness and mass entry per element, so the adjoint resolves them spanwise</span>
+<span class="n">k_cs</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span>
+    <span class="n">jnp</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="mf">1e7</span><span class="p">,</span> <span class="mf">1e7</span><span class="p">,</span> <span class="mf">1e7</span><span class="p">,</span> <span class="mf">1e5</span><span class="p">,</span> <span class="mf">1e7</span><span class="p">,</span> <span class="mf">2e4</span><span class="p">))),</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="p">)</span>  <span class="c1"># cross-sectional stiffness</span>
-<span class="n">m_cs</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span>
-    <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">))</span>
+<span class="n">m_cs</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span>
+    <span class="n">jnp</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">))),</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="p">)</span>  <span class="c1"># cross-sectional mass</span>
 <span class="n">dt</span> <span class="o">=</span> <span class="n">c_ref</span> <span class="o">/</span> <span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">u_inf_mag</span><span class="p">)</span>  <span class="c1"># time step length</span>
 
@@ -2829,11 +2936,12 @@ c_ref = 1.0  # aerodynamic chord
 b_ref = 6.0  # semi-span
 u_inf = jnp.array((20.0, 0.0, 2.0))  # freestream velocity
 u_inf_mag = jnp.linalg.norm(u_inf)
-k_cs = jnp.diag(
-    jnp.array((1e7, 1e7, 1e7, 1e5, 1e7, 2e4))
+# one stiffness and mass entry per element, so the adjoint resolves them spanwise
+k_cs = jnp.tile(
+    jnp.diag(jnp.array((1e7, 1e7, 1e7, 1e5, 1e7, 2e4))), (n, 1, 1)
 )  # cross-sectional stiffness
-m_cs = jnp.diag(
-    jnp.array((10.0, 10.0, 10.0, 10.0, 10.0, 10.0))
+m_cs = jnp.tile(
+    jnp.diag(jnp.array((10.0, 10.0, 10.0, 10.0, 10.0, 10.0))), (n, 1, 1)
 )  # cross-sectional mass
 dt = c_ref / (m * u_inf_mag)  # time step length
 
@@ -2887,6 +2995,8 @@ y_vector = jnp.array((0.0, 0.0, 1.0))  # local beam y-axis direction</div>
     <span class="n">num_nodes</span><span class="o">=</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
     <span class="n">connectivity</span><span class="o">=</span><span class="n">conn</span><span class="p">,</span>
     <span class="n">y_vector</span><span class="o">=</span><span class="n">y_vector</span><span class="p">,</span>
+    <span class="n">k_cs_index</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span>
+    <span class="n">m_cs_index</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span>
     <span class="n">spectral_radius</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>  <span class="c1"># no numerical dissipation</span>
 <span class="p">)</span>
 
@@ -2910,6 +3020,8 @@ beam = BeamStructure(
     num_nodes=n + 1,
     connectivity=conn,
     y_vector=y_vector,
+    k_cs_index=jnp.arange(n),
+    m_cs_index=jnp.arange(n),
     spectral_radius=1.0,  # no numerical dissipation
 )
 
@@ -3017,7 +3129,8 @@ wing.set_design_variables(
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="convergence-settings">Convergence settings<a class="anchor-link" href="#convergence-settings">¶</a></h2><p>Set tolerance to zero, rather than none, to prevent error messages. This is very strict but good for testing.</p>
+<h2 id="convergence-settings">Convergence settings<a class="anchor-link" href="#convergence-settings">¶</a></h2><p>Tolerances are set rather than left as <code>None</code> to prevent error messages. These are loose enough
+that the solves exit early once converged, but still tight enough for the adjoint gradients.</p>
 </div>
 </div>
 </div>
@@ -3043,32 +3156,32 @@ wing.set_design_variables(
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="n">wing</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">struct_convergence_settings</span> <span class="o">=</span> <span class="n">ConvergenceSettings</span><span class="p">(</span>
     <span class="n">max_n_iter</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
-    <span class="n">rel_disp_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">abs_disp_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">rel_force_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">abs_force_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">rel_disp_tol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">abs_disp_tol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">,</span>
+    <span class="n">rel_force_tol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">abs_force_tol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">wing</span><span class="o">.</span><span class="n">fsi_convergence_settings</span> <span class="o">=</span> <span class="n">ConvergenceSettings</span><span class="p">(</span>
     <span class="n">max_n_iter</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span>
-    <span class="n">rel_disp_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">abs_disp_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">rel_force_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">abs_force_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">rel_disp_tol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">abs_disp_tol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">,</span>
+    <span class="n">rel_force_tol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">abs_force_tol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-5">wing.structure.struct_convergence_settings = ConvergenceSettings(
     max_n_iter=100,
-    rel_disp_tol=0.0,
-    abs_disp_tol=0.0,
-    rel_force_tol=0.0,
-    abs_force_tol=0.0,
+    rel_disp_tol=1e-5,
+    abs_disp_tol=1e-8,
+    rel_force_tol=1e-5,
+    abs_force_tol=1e-8,
 )
 wing.fsi_convergence_settings = ConvergenceSettings(
     max_n_iter=40,
-    rel_disp_tol=0.0,
-    abs_disp_tol=0.0,
-    rel_force_tol=0.0,
-    abs_force_tol=0.0,
+    rel_disp_tol=1e-5,
+    abs_disp_tol=1e-8,
+    rel_force_tol=1e-5,
+    abs_force_tol=1e-8,
 )</div>
 </div>
 </div>
@@ -3108,7 +3221,7 @@ wing.fsi_convergence_settings = ConvergenceSettings(
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="n">static_sol</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span>
     <span class="n">prescribed_dofs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span>
-<span class="p">)</span>  <span class="c1"># remove the first 6 degrees of freedom from solve and solve static case</span>
+<span class="p">)</span>  <span class="c1"># remove the first 6 degrees of freedom from solve to clamp at the root, and solve static case</span>
 
 <span class="c1"># solve dynamic primal system</span>
 <span class="n">dynamic_sol</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">dynamic_solve</span><span class="p">(</span>
@@ -3119,7 +3232,7 @@ wing.fsi_convergence_settings = ConvergenceSettings(
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-6">static_sol = wing.static_solve(
     prescribed_dofs=jnp.arange(6)
-)  # remove the first 6 degrees of freedom from solve and solve static case
+)  # remove the first 6 degrees of freedom from solve to clamp at the root, and solve static case
 
 # solve dynamic primal system
 dynamic_sol = wing.dynamic_solve(
@@ -3163,11 +3276,11 @@ dynamic_sol = wing.dynamic_solve(
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># uncomment to plot</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># uncomment to plot primal</span>
 
 <span class="c1"># dynamic_sol.plot(directory="./cantilever_outputs/dynamic_solution")</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-7"># uncomment to plot
+<div class="clipboard-copy-txt" id="cell-7"># uncomment to plot primal
 
 # dynamic_sol.plot(directory="./cantilever_outputs/dynamic_solution")</div>
 </div>
@@ -3251,7 +3364,7 @@ def objective(
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="static-and-dynamic-adjoint-solves">Static and dynamic adjoint solves<a class="anchor-link" href="#static-and-dynamic-adjoint-solves">¶</a></h2>
+<h2 id="wrbm-time-history">WRBM time history<a class="anchor-link" href="#wrbm-time-history">¶</a></h2><p>The gust response at the root element, with the peak loads shown.</p>
 </div>
 </div>
 </div>
@@ -3275,24 +3388,54 @@ def objective(
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># static_grad is the gradient of the objective with respect to the design variables</span>
-<span class="c1"># static_adj is the adjoint state corresponding to the static solution</span>
-<span class="n">static_grad</span><span class="p">,</span> <span class="n">static_adj</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">static_adjoint</span><span class="p">(</span>
-    <span class="n">case</span><span class="o">=</span><span class="n">static_sol</span><span class="p">,</span> <span class="n">objective</span><span class="o">=</span><span class="n">objective</span><span class="p">,</span> <span class="n">ad_mode</span><span class="o">=</span><span class="s2">"forward"</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="n">t</span> <span class="o">=</span> <span class="n">dynamic_sol</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">t</span>
+<span class="n">wrbm</span> <span class="o">=</span> <span class="n">dynamic_sol</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">f_elem</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">]</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">3.5</span><span class="p">))</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">wrbm</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span>
+    <span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">i_max</span><span class="p">]),</span> <span class="n">color</span><span class="o">=</span><span class="s2">"tab:red"</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"peak (timestep </span><span class="si">{</span><span class="n">i_max</span><span class="si">}</span><span class="s2">)"</span>
 <span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Time, s"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Wing root bending moment, N m"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"WRBM during the gust encounter"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-9"># static_grad is the gradient of the objective with respect to the design variables
-# static_adj is the adjoint state corresponding to the static solution
-static_grad, static_adj = wing.static_adjoint(
-    case=static_sol, objective=objective, ad_mode="forward"
-)</div>
+<div class="clipboard-copy-txt" id="cell-9">t = dynamic_sol.structure.t
+wrbm = dynamic_sol.structure.f_elem[:, 0, 5]
+
+fig, ax = plt.subplots(figsize=(6.0, 3.5))
+ax.plot(t, wrbm)
+ax.axvline(
+    float(t[i_max]), color="tab:red", linestyle="--", label=f"peak (timestep {i_max})"
+)
+ax.set_xlabel("Time, s")
+ax.set_ylabel("Wing root bending moment, N m")
+ax.set_title("WRBM during the gust encounter")
+ax.legend()
+fig.tight_layout()
+plt.show()</div>
 </div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=19">
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=19">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="static-and-dynamic-adjoint-solves">Static and dynamic adjoint solves<a class="anchor-link" href="#static-and-dynamic-adjoint-solves">¶</a></h2><p>The variable <code>static_grad</code> is here zero, as the maximum loads are not observed at the initial equilibrium, and therefore this step has zero objective contribution. We instead use the static adjoint to find the equilibrium state sensitivities, used to initialise the dynamic solution</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=20">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -3310,41 +3453,23 @@ static_grad, static_adj = wing.static_adjoint(
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># compute dynamic adjoint with the static adjoint as input to account for initial degree of freedom gradients.</span>
-<span class="c1"># objective_val is the value of the objective function over the time history.</span>
-<span class="c1"># dynamic_grad is the gradient of the objective with respect to the design variables (only passed when save_adjoint=True, as removing it saves memory)</span>
-<span class="n">dynamic_grad</span><span class="p">,</span> <span class="n">objective_val</span><span class="p">,</span> <span class="n">dynamic_adj</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">dynamic_adjoint</span><span class="p">(</span>
-    <span class="n">case</span><span class="o">=</span><span class="n">dynamic_sol</span><span class="p">,</span>
-    <span class="n">objective</span><span class="o">=</span><span class="n">objective</span><span class="p">,</span>
-    <span class="n">p_varphi_p_x</span><span class="o">=-</span><span class="n">static_adj</span><span class="p">,</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># static_grad is the gradient of the objective with respect to the design variables</span>
+<span class="c1"># static_adj is the adjoint state corresponding to the static solution</span>
+<span class="n">static_grad</span><span class="p">,</span> <span class="n">static_adj</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">static_adjoint</span><span class="p">(</span>
+    <span class="n">case</span><span class="o">=</span><span class="n">static_sol</span><span class="p">,</span> <span class="n">objective</span><span class="o">=</span><span class="n">objective</span><span class="p">,</span> <span class="n">ad_mode</span><span class="o">=</span><span class="s2">"forward"</span>
 <span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-10"># compute dynamic adjoint with the static adjoint as input to account for initial degree of freedom gradients.
-# objective_val is the value of the objective function over the time history.
-# dynamic_grad is the gradient of the objective with respect to the design variables (only passed when save_adjoint=True, as removing it saves memory)
-dynamic_grad, objective_val, dynamic_adj = wing.dynamic_adjoint(
-    case=dynamic_sol,
-    objective=objective,
-    p_varphi_p_x=-static_adj,
+<div class="clipboard-copy-txt" id="cell-10"># static_grad is the gradient of the objective with respect to the design variables
+# static_adj is the adjoint state corresponding to the static solution
+static_grad, static_adj = wing.static_adjoint(
+    case=static_sol, objective=objective, ad_mode="forward"
 )</div>
 </div>
 </div>
 </div>
 </div>
 </div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=20">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="plot-the-gradients-for-the-beam-and-aerodynamic-grids">Plot the gradients for the beam and aerodynamic grids<a class="anchor-link" href="#plot-the-gradients-for-the-beam-and-aerodynamic-grids">¶</a></h2>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=21">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
@@ -3363,6 +3488,151 @@ dynamic_grad, objective_val, dynamic_adj = wing.dynamic_adjoint(
 </div>
 </clipboard-copy>
 </div>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># compute dynamic adjoint with the static adjoint as input to account for initial degree of freedom gradients.</span>
+<span class="c1"># objective_val is the value of the objective function over the time history.</span>
+<span class="c1"># dynamic_grad is the gradient of the objective with respect to the design variables (only passed when save_adjoint=True, as removing it saves memory)</span>
+<span class="n">dynamic_grad</span><span class="p">,</span> <span class="n">objective_val</span><span class="p">,</span> <span class="n">dynamic_adj</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">dynamic_adjoint</span><span class="p">(</span>
+    <span class="n">case</span><span class="o">=</span><span class="n">dynamic_sol</span><span class="p">,</span>
+    <span class="n">objective</span><span class="o">=</span><span class="n">objective</span><span class="p">,</span>
+    <span class="n">p_varphi_p_x</span><span class="o">=-</span><span class="n">static_adj</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+<div class="clipboard-copy-txt" id="cell-11"># compute dynamic adjoint with the static adjoint as input to account for initial degree of freedom gradients.
+# objective_val is the value of the objective function over the time history.
+# dynamic_grad is the gradient of the objective with respect to the design variables (only passed when save_adjoint=True, as removing it saves memory)
+dynamic_grad, objective_val, dynamic_adj = wing.dynamic_adjoint(
+    case=dynamic_sol,
+    objective=objective,
+    p_varphi_p_x=-static_adj,
+)</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=22">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="spanwise-sensitivity-of-the-peak-wrbm">Spanwise sensitivity of the peak WRBM<a class="anchor-link" href="#spanwise-sensitivity-of-the-peak-wrbm">¶</a></h2><p><code>k_cs_index</code>/<code>m_cs_index</code> give every element its own cross-section entry, so the structural
+gradients come back as <code>(1, n_elem, 6, 6)</code> and can be plotted against span (the leading 1 is due to a scalar objective).</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=23">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="CodeMirror cm-s-jupyter">
+<div class="zeroclipboard-container">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-12">
+<div>
+<span class="notice" hidden="">Copied!</span>
+<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
+<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+</clipboard-copy>
+</div>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="n">k_cs_grad</span> <span class="o">=</span> <span class="n">dynamic_grad</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">k_cs</span>
+<span class="n">m_cs_grad</span> <span class="o">=</span> <span class="n">dynamic_grad</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs</span>
+<span class="k">assert</span> <span class="n">k_cs_grad</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">m_cs_grad</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+
+<span class="n">y_elem</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">beam_coords</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">beam_coords</span><span class="p">[</span><span class="mi">1</span><span class="p">:,</span> <span class="mi">1</span><span class="p">])</span>  <span class="c1"># element midpoints</span>
+
+<span class="n">d_wrbm_d_k_oop</span> <span class="o">=</span> <span class="n">k_cs_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="p">:,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">5</span><span class="p">]</span>
+<span class="n">d_wrbm_d_k_torsion</span> <span class="o">=</span> <span class="n">k_cs_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="p">:,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span>
+<span class="n">d_wrbm_d_mass</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">trace</span><span class="p">(</span><span class="n">m_cs_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">],</span> <span class="n">axis1</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">axis2</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.5</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+        <span class="n">axes</span><span class="p">,</span>
+        <span class="p">(</span><span class="n">d_wrbm_d_k_oop</span><span class="p">,</span> <span class="n">d_wrbm_d_k_torsion</span><span class="p">,</span> <span class="n">d_wrbm_d_mass</span><span class="p">),</span>
+        <span class="p">(</span>
+                <span class="s2">"OOP bending stiffness</span><span class="se">\n</span><span class="s2">d(WRBM)/d k_cs[5, 5]"</span><span class="p">,</span>
+                <span class="s2">"Torsional stiffness</span><span class="se">\n</span><span class="s2">d(WRBM)/d k_cs[3, 3]"</span><span class="p">,</span>
+                <span class="s2">"Mass per unit length</span><span class="se">\n</span><span class="s2">d(WRBM)/d m_cs[0:3, 0:3]"</span><span class="p">,</span>
+        <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">y_elem</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"o"</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"k"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Spanwise sensitivity of WRBM at timestep </span><span class="si">{</span><span class="n">i_max</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Spanwise position (m)"</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+<div class="clipboard-copy-txt" id="cell-12">k_cs_grad = dynamic_grad.structure.k_cs
+m_cs_grad = dynamic_grad.structure.m_cs
+assert k_cs_grad is not None and m_cs_grad is not None
+
+y_elem = 0.5 * (beam_coords[:-1, 1] + beam_coords[1:, 1])  # element midpoints
+
+d_wrbm_d_k_oop = k_cs_grad[0, :, 5, 5]
+d_wrbm_d_k_torsion = k_cs_grad[0, :, 3, 3]
+d_wrbm_d_mass = jnp.trace(m_cs_grad[0, :, :3, :3], axis1=1, axis2=2)
+
+fig, axes = plt.subplots(3, 1, sharex=True, figsize=(6.0, 7.5))
+for ax, grad, label in zip(
+        axes,
+        (d_wrbm_d_k_oop, d_wrbm_d_k_torsion, d_wrbm_d_mass),
+        (
+                "OOP bending stiffness\nd(WRBM)/d k_cs[5, 5]",
+                "Torsional stiffness\nd(WRBM)/d k_cs[3, 3]",
+                "Mass per unit length\nd(WRBM)/d m_cs[0:3, 0:3]",
+        ),
+):
+    ax.plot(y_elem, grad, marker="o", markersize=3)
+    ax.axhline(0.0, color="k", linewidth=0.5)
+    ax.set_ylabel(label)
+axes[0].set_title(f"Spanwise sensitivity of WRBM at timestep {i_max}")
+axes[-1].set_xlabel("Spanwise position (m)")
+fig.tight_layout()
+plt.show()</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=24">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="plot-the-gradients-for-the-beam-and-aerodynamic-grids">Plot the gradients for the beam and aerodynamic grids<a class="anchor-link" href="#plot-the-gradients-for-the-beam-and-aerodynamic-grids">¶</a></h2>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=25">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="CodeMirror cm-s-jupyter">
+<div class="zeroclipboard-container">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-13">
+<div>
+<span class="notice" hidden="">Copied!</span>
+<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
+<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+</clipboard-copy>
+</div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># uncomment to include</span>
 <span class="c1"># this plots the sensitivity vectors of coordinate design variables (aerodynamic grid coordinates and beam coordinates)</span>
 
@@ -3372,7 +3642,7 @@ dynamic_grad, objective_val, dynamic_adj = wing.dynamic_adjoint(
 <span class="c1">#     i_ts=0,</span>
 <span class="c1"># )</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-11"># uncomment to include
+<div class="clipboard-copy-txt" id="cell-13"># uncomment to include
 # this plots the sensitivity vectors of coordinate design variables (aerodynamic grid coordinates and beam coordinates)
 
 # dynamic_grad.plot(

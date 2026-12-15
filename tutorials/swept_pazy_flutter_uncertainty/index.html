@@ -1933,6 +1933,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2114,6 +2118,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2849,11 +2909,15 @@ function of the structural properties. This notebook runs the adjoint solve, and
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AeroelasticGradsToCompute</span><span class="p">,</span>
+    <span class="n">AeroGradsToCompute</span><span class="p">,</span>
+    <span class="n">ConstantFlowField</span><span class="p">,</span>
+    <span class="n">ConvergenceSettings</span><span class="p">,</span>
     <span class="n">CoupledAeroelastic</span><span class="p">,</span>
+    <span class="n">ModalFilter</span><span class="p">,</span>
+    <span class="n">StructureGradsToCompute</span><span class="p">,</span>
+    <span class="n">set_verbosity</span><span class="p">,</span>
     <span class="n">stability_adjoint</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled.linear_gradients.stability</span><span class="w"> </span><span class="kn">import</span> <span class="n">assemble_a</span>
@@ -2863,9 +2927,6 @@ function of the structural properties. This notebook runs the adjoint solve, and
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.data.properties_10_deg</span><span class="w"> </span><span class="kn">import</span> <span class="n">SWEEP_10_TE</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.swept_pazy_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_swept_pazy_wing</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">StructureGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span><span class="p">,</span> <span class="n">ModalFilter</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"silent"</span><span class="p">)</span>
 </pre></div>
@@ -2880,11 +2941,15 @@ from jax import Array
 from jax import numpy as jnp
 from matplotlib import pyplot as plt
 
-from flapjax.aero.flowfields import ConstantFlowField
-from flapjax.aero.gradients.data_structures import AeroGradsToCompute
-from flapjax.coupled import (
+from flapjax import (
     AeroelasticGradsToCompute,
+    AeroGradsToCompute,
+    ConstantFlowField,
+    ConvergenceSettings,
     CoupledAeroelastic,
+    ModalFilter,
+    StructureGradsToCompute,
+    set_verbosity,
     stability_adjoint,
 )
 from flapjax.coupled.linear_gradients.stability import assemble_a
@@ -2894,12 +2959,8 @@ from flapjax.models.pazy.base import (
 )
 from flapjax.models.pazy.swept.data.properties_10_deg import SWEEP_10_TE
 from flapjax.models.pazy.swept.swept_pazy_wing import generate_swept_pazy_wing
-from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.utils.data_structures import ConvergenceSettings, ModalFilter
-from flapjax.utils.print_utils import set_verbosity
 
-set_verbosity("silent")
-</div>
+set_verbosity("silent")</div>
 </div>
 </div>
 </div>
@@ -3275,8 +3336,7 @@ def find_onset(
     )
 
 
-u_f0 = find_onset(35.0, 85.0, M_LUMPED0, K_CS0, base_wing, tol=1e-4)
-</div>
+u_f0 = find_onset(35.0, 85.0, M_LUMPED0, K_CS0, base_wing, tol=1e-4)</div>
 </div>
 </div>
 </div>
@@ -3426,8 +3486,7 @@ def critical_eigenvalue(
     choice under `dt` perturbations)."""
     evals_d, dt_ = full_order_eigs_d(u_mag, m_lumped, k_cs, wing, dt=dt)
     idx = jnp.argmin(jnp.abs(evals_d - LAM_D_REF))
-    return jnp.log(evals_d[idx]) / dt_
-</div>
+    return jnp.log(evals_d[idx]) / dt_</div>
 </div>
 </div>
 </div>
@@ -3514,8 +3573,7 @@ if WRITE_TXT_OUTPUT:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_DIR / "tip_deflection.txt", "w") as f:
         f.write(f"{'u_f0_m_s':&gt;12}  {'tip_deflection_pct_semispan':&gt;28}\n")
-        f.write(f"{u_f0:&gt;12.6f}  {tip_deflection_pct:&gt;28.6f}\n")
-</div>
+        f.write(f"{u_f0:&gt;12.6f}  {tip_deflection_pct:&gt;28.6f}\n")</div>
 </div>
 </div>
 </div>
@@ -3589,8 +3647,7 @@ g_val, dv_bar = stability_adjoint(
 )
 
 dg_dm_lumped = dv_bar.structure.m_lumped  # (N_MASS, 6, 6)
-dg_dk_cs = dv_bar.structure.k_cs  # (N_ELEM, 6, 6)
-</div>
+dg_dk_cs = dv_bar.structure.k_cs  # (N_ELEM, 6, 6)</div>
 </div>
 </div>
 </div>
@@ -3710,8 +3767,7 @@ print(
 
 # for the UVLM, the timestep length and the flow velocity are linked
 ddt_dU = -0.1 / (M * u_f0 ** 2)
-dg_dU = dg_dU_partial + dg_ddt * ddt_dU
-</div>
+dg_dU = dg_dU_partial + dg_ddt * ddt_dU</div>
 </div>
 </div>
 </div>
@@ -3930,8 +3986,7 @@ def fd_error_sweep(
             f"{label_}: h/x0={float(rel):.1e}  FD grad={fd_grad_vals[-1]:.6e}  adjoint={adj_grad:.6e}, rel_error={abs(fd_grad_vals[-1] - adj_grad) / abs(adj_grad):.2e}")
     fd_grad = jnp.array(fd_grad_vals)
     rel_err = jnp.abs(fd_grad - adj_grad) / abs(adj_grad)
-    return fd_grad, rel_err
-</div>
+    return fd_grad, rel_err</div>
 </div>
 </div>
 </div>
@@ -4688,8 +4743,7 @@ if WRITE_TXT_OUTPUT:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_DIR / "uf_monte_carlo.txt", "w") as f:
         f.write(f"{'method':&gt;12}  {'mean_m_s':&gt;12}  {'std_m_s':&gt;12}\n")
-        f.write(f"{'MonteCarlo':&gt;12}  {mc_mean:&gt;12.6f}  {mc_std:&gt;12.6f}\n")
-</div>
+        f.write(f"{'MonteCarlo':&gt;12}  {mc_mean:&gt;12.6f}  {mc_std:&gt;12.6f}\n")</div>
 </div>
 </div>
 </div>
@@ -4742,8 +4796,7 @@ ax.set_title("Flutter onset velocity under structural mass and stiffness uncerta
 ax.legend(fontsize=8)
 ax.set_xlim(42.0, 50.0)
 plt.tight_layout()
-plt.show()
-</div>
+plt.show()</div>
 </div>
 </div>
 </div>

@@ -1720,6 +1720,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1901,6 +1905,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2100,6 +2160,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linear
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -2116,6 +2194,91 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#state-space-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        State-space form
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#obtaining-the-jacobians" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Obtaining the Jacobians
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wake-treatment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wake treatment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#modal-truncation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modal truncation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stability-and-flutter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stability and flutter
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gust-frequency-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gust frequency response
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2177,6 +2340,80 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#state-space-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        State-space form
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#obtaining-the-jacobians" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Obtaining the Jacobians
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wake-treatment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wake treatment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#modal-truncation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modal truncation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stability-and-flutter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stability and flutter
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gust-frequency-response" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gust frequency response
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -2201,7 +2438,112 @@
 
 
 <h1 id="linearised-aeroelastic-system">Linearised aeroelastic system<a class="headerlink" href="#linearised-aeroelastic-system" title="Permanent link">&para;</a></h1>
-<p>TODO</p>
+<p>Many aeroelastic questions are properties of the system about an equilibrium rather than of the nonlinear time-domain
+response itself: whether a mode is damped or divergent, at what speed flutter onsets, and how much wing root bending
+moment a given turbulence spectrum produces. These are efficiently evaluated using a linear system about a converged
+nonlinear static
+solution.</p>
+<p>The code is implemented in <code>LinearCoupled</code>, in <a href="../../reference/coupled/"><code>flapjax.coupled.linear</code></a>, and is built by
+calling <code>linearise()</code> on a coupled case with a converged static solution.</p>
+<h2 id="state-space-form">State-space form<a class="headerlink" href="#state-space-form" title="Permanent link">&para;</a></h2>
+<p>Both the structural and the aerodynamic solvers already advance the system across one time step of length <span class="arithmatex">\(h\)</span>.
+Linearising that update about the reference gives a discrete-time state-space system</p>
+<div class="arithmatex">\[
+\mathbf{s}_{n+1} = \mathbf{A}\, \mathbf{s}_n + \mathbf{B}\, \mathbf{u}_n, \quad \mathbf{y}_n = \mathbf{C}\, \mathbf{s}_n + \mathbf{D}\, \mathbf{u}_n
+\]</div>
+<p>where every quantity is a perturbation from its reference value. The state vector collects the aerodynamic and
+structural degrees of freedom</p>
+<div class="arithmatex">\[
+\mathbf{s} = \begin{Bmatrix} \pmb{\Gamma}_b &amp; \pmb{\Gamma}_w &amp; \pmb{\Gamma}_{b, n-1} &amp; \pmb{\zeta}_w &amp; \mathbf{q} &amp; \dot{\mathbf{q}} \end{Bmatrix}
+\]</div>
+<p>with bound and wake circulations <span class="arithmatex">\(\pmb{\Gamma}_b, \pmb{\Gamma}_w\)</span>, wake geometry <span class="arithmatex">\(\pmb{\zeta}_w\)</span>, and structural
+displacement and velocity <span class="arithmatex">\(\mathbf{q}, \dot{\mathbf{q}}\)</span>. Two of these blocks are conditional: <span class="arithmatex">\(\pmb{\Gamma}_{b, n-1}\)</span>
+is only carried when the unsteady force term is active, since the apparent-mass contribution needs the previous
+circulation to form <span class="arithmatex">\(\dot{\pmb{\Gamma}}_b\)</span>, and <span class="arithmatex">\(\pmb{\zeta}_w\)</span> is only a state when the wake is free to move (see
+below). The inputs <span class="arithmatex">\(\mathbf{u}\)</span> are the gust upwash sampled at the bound and wake grids, <span class="arithmatex">\(\pmb{\nu}_b\)</span> and
+<span class="arithmatex">\(\pmb{\nu}_w\)</span>, together with an external nodal forcing <span class="arithmatex">\(\mathbf{f}_{\text{ext}}\)</span>; the outputs <span class="arithmatex">\(\mathbf{y}\)</span> are
+<span class="arithmatex">\(\mathbf{q}\)</span> and <span class="arithmatex">\(\dot{\mathbf{q}}\)</span>.</p>
+<h2 id="obtaining-the-jacobians">Obtaining the Jacobians<a class="headerlink" href="#obtaining-the-jacobians" title="Permanent link">&para;</a></h2>
+<p>The four system matrices are not derived by hand. <code>LinearCoupled.step</code> is written as an ordinary function mapping
+states and inputs at step <span class="arithmatex">\(n\)</span> to states and outputs at step <span class="arithmatex">\(n+1\)</span>, evaluated with the reference values substituted for
+anything not being perturbed, and the blocks of <span class="arithmatex">\(\mathbf{A}\)</span>, <span class="arithmatex">\(\mathbf{B}\)</span> and <span class="arithmatex">\(\mathbf{C}\)</span> are then taken as
+Jacobians of that function with respect to each named state and input block in turn. This is the same strategy used
+throughout the codebase: write the physics once as a forward evaluation, and let automatic differentiation produce
+the tangent operators, so that the linear model cannot drift out of step with the nonlinear one.</p>
+<p>Materialising these Jacobians is the expensive part of a linearisation, since it requires one AD pass per column.
+The <code>batch_size</code> argument to <code>linearise()</code> bounds how many of those passes are vectorised at once, trading memory
+against speed.</p>
+<h2 id="wake-treatment">Wake treatment<a class="headerlink" href="#wake-treatment" title="Permanent link">&para;</a></h2>
+<p>The <code>wake_type</code> argument selects how much freedom the wake is given in the linear model:</p>
+<table>
+<thead>
+<tr>
+<th><code>wake_type</code></th>
+<th>Wake geometry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"frozen"</code></td>
+<td>Held fixed at the reference; <span class="arithmatex">\(\pmb{\zeta}_w\)</span> is not a state.</td>
+</tr>
+<tr>
+<td><code>"prescribed"</code></td>
+<td>Convected by the background flow; <span class="arithmatex">\(\pmb{\zeta}_w\)</span> becomes a state.</td>
+</tr>
+<tr>
+<td><code>"free"</code></td>
+<td>As prescribed, but also convected by the induced velocity of the vortex system.</td>
+</tr>
+</tbody>
+</table>
+<p>A frozen wake is the usual choice for flutter, where the wake geometry perturbation has little influence on the
+eigenvalues but adds a large number of states. The <code>bound_upwash</code> and <code>wake_upwash</code> flags separately control whether
+gust velocities at each grid enter the system as inputs, which is needed for a gust response but not for a stability
+analysis.</p>
+<h2 id="modal-truncation">Modal truncation<a class="headerlink" href="#modal-truncation" title="Permanent link">&para;</a></h2>
+<p>The aerodynamic states usually outnumber the structural ones by a wide margin, but the structural block can still be
+reduced by setting <code>n_struct_modes</code>. This projects the structural degrees of freedom onto the first <span class="arithmatex">\(n\)</span> modes of the
+deformed structure. This can considerably reduce computation cost.</p>
+<h2 id="stability-and-flutter">Stability and flutter<a class="headerlink" href="#stability-and-flutter" title="Permanent link">&para;</a></h2>
+<p><code>LinearCoupled.modal()</code> takes the eigendecomposition of <span class="arithmatex">\(\mathbf{A}\)</span> and converts the discrete eigenvalues to
+continuous time</p>
+<div class="arithmatex">\[
+\lambda_c = \frac{\ln \lambda_d}{h},
+\]</div>
+<p>from which the natural frequency and damping of each aeroelastic mode follow in the usual way. A mode is unstable when
+<span class="arithmatex">\(\mathrm{Re} (\lambda_c) &gt; 0\)</span>, and the flutter onset speed is found by sweeping the freestream velocity, re-solving
+the static equilibrium and re-linearising at each point, and locating the speed at which the real part of some mode
+first crosses zero.</p>
+<p>That sweep can be expensive, since every point pays for a nonlinear solve and a new set of Jacobians.
+<code>modal_rescaled()</code> is a cheaper alternative: it takes one linearisation and rescales it analytically to a new
+freestream velocity, density and reference chord before taking the eigendecomposition. This, however, omits the effect
+of a change in equilibrium deformation.</p>
+<p>A linearised UVLM produces a large number of eigenvalues that are not aeroelastic modes at all, principally the
+heavily-damped wake convection modes, so <code>ModalFilter</code> is used to select the ones of interest. As well as keeping the
+first <code>n_modes</code> sorted by frequency or damping, it can restrict the frequency and damping ranges, drop one of each
+complex-conjugate pair, and require a minimum fraction of each eigenvector's energy to live in the
+structural <span class="arithmatex">\((\mathbf{q}, \dot{\mathbf{q}})\)</span> states via <code>min_struct_content</code>, which removes the purely aerodynamic
+modes.</p>
+<h2 id="gust-frequency-response">Gust frequency response<a class="headerlink" href="#gust-frequency-response" title="Permanent link">&para;</a></h2>
+<p>For a gust input and noting <span class="arithmatex">\(z = e^{i \omega h}\)</span>, the transfer function can be given as</p>
+<div class="arithmatex">\[
+\mathbf{H} (\omega) = z \, \mathbf{C} \left (z \pmb{\mathcal{I}} - \mathbf{A}\right)^{-1} \mathbf{B}_g (\omega).
+\]</div>
+<p>The input matrix <span class="arithmatex">\(\mathbf{B}_g\)</span> is itself frequency-dependent, due to the spatial lags when a gust passes over the wing.
+A harmonic gust convecting with the freestream reaches a grid vertex at streamwise station <span class="arithmatex">\(x\)</span> with a phase
+delay, so the upwash input direction is</p>
+<div class="arithmatex">\[
+\mathbf{g} (\omega) = e^{-i \omega x / U_{\infty}}
+\]</div>
+<p>applied to the vertical component at each vertex, and <span class="arithmatex">\(\mathbf{B}_g\)</span> is obtained by pushing this complex direction
+through the linearised step. This gust penetration effect matters whenever the gust length is comparable to the
+streamwise extent of the aircraft.</p>
+<p><code>frf()</code> returns <span class="arithmatex">\(\mathbf{H}\)</span> sampled at the requested frequencies. Passing a <code>FrequencyFlowField</code>; a Von Kármán or
+Dryden turbulence spectrum, or a continuous cosine gust , weights each row by <span class="arithmatex">\(\sqrt{S (\omega)}\)</span>, so that the
+magnitude of the result is the response power spectral density of the output. Integrating that over frequency gives
+the RMS response to continuous turbulence, which is the usual quantity of interest for a gust load calculation.
+Passing <code>None</code> instead returns the raw transfer function.</p>
 
 
 

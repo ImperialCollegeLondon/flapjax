@@ -1793,6 +1793,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1974,6 +1978,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2554,17 +2614,13 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoupledAeroelastic</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroelasticCase</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">CoupledAeroelastic</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.patil_wing.patil_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">RHO</span><span class="p">,</span> <span class="n">generate_patil_wing</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-1">from jax import numpy as jnp
 from matplotlib import pyplot as plt
 
-from flapjax.aero.flowfields import ConstantFlowField
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.coupled.data_structures import AeroelasticCase
+from flapjax import AeroelasticCase, ConstantFlowField, CoupledAeroelastic
 from flapjax.models.patil_wing.patil_wing import RHO, generate_patil_wing</div>
 </div>
 </div>

@@ -1911,6 +1911,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2092,6 +2096,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2796,18 +2856,20 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ListedColormap</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.frequency_flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">VonKarmanFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AeroelasticDesignVariables</span><span class="p">,</span>
     <span class="n">AeroelasticFullStates</span><span class="p">,</span>
     <span class="n">AeroelasticGradsToCompute</span><span class="p">,</span>
-    <span class="n">AeroelasticOutputUnflattened</span><span class="p">,</span>
+    <span class="n">AeroGradsToCompute</span><span class="p">,</span>
+    <span class="n">ConstantFlowField</span><span class="p">,</span>
     <span class="n">CoupledAeroelastic</span><span class="p">,</span>
-    <span class="n">compute_gust_frf</span><span class="p">,</span>
+    <span class="n">StructureGradsToCompute</span><span class="p">,</span>
+    <span class="n">VonKarmanFlowField</span><span class="p">,</span>
+    <span class="n">get_solve_dofs</span><span class="p">,</span>
     <span class="n">gust_frf_adjoint</span><span class="p">,</span>
+    <span class="n">set_verbosity</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="n">AeroelasticOutputUnflattened</span><span class="p">,</span> <span class="n">compute_gust_frf</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">build_lumped_mass_matrices</span><span class="p">,</span>
     <span class="n">build_stiffness_matrices</span><span class="p">,</span>
@@ -2815,9 +2877,6 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.data.properties_10_deg</span><span class="w"> </span><span class="kn">import</span> <span class="n">SWEEP_10_LE_CORRECTED</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.swept_pazy_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_swept_pazy_wing</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.gradients.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">StructureGradsToCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_solve_dofs</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"silent"</span><span class="p">)</span>  <span class="c1"># remove flapjax console prints given the large number of solves below</span>
 </pre></div>
@@ -2832,18 +2891,20 @@ from jax import numpy as jnp
 from matplotlib import pyplot as plt
 from matplotlib.colors import ListedColormap
 
-from flapjax.aero.flowfields import ConstantFlowField
-from flapjax.aero.frequency_flowfields import VonKarmanFlowField
-from flapjax.aero.gradients.data_structures import AeroGradsToCompute
-from flapjax.coupled import (
+from flapjax import (
     AeroelasticDesignVariables,
     AeroelasticFullStates,
     AeroelasticGradsToCompute,
-    AeroelasticOutputUnflattened,
+    AeroGradsToCompute,
+    ConstantFlowField,
     CoupledAeroelastic,
-    compute_gust_frf,
+    StructureGradsToCompute,
+    VonKarmanFlowField,
+    get_solve_dofs,
     gust_frf_adjoint,
+    set_verbosity,
 )
+from flapjax.coupled import AeroelasticOutputUnflattened, compute_gust_frf
 from flapjax.models.pazy.base import (
     build_lumped_mass_matrices,
     build_stiffness_matrices,
@@ -2851,9 +2912,6 @@ from flapjax.models.pazy.base import (
 )
 from flapjax.models.pazy.swept.data.properties_10_deg import SWEEP_10_LE_CORRECTED
 from flapjax.models.pazy.swept.swept_pazy_wing import generate_swept_pazy_wing
-from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.structure.utils import get_solve_dofs
-from flapjax.utils.print_utils import set_verbosity
 
 set_verbosity("silent")  # remove flapjax console prints given the large number of solves below</div>
 </div>
@@ -3054,8 +3112,7 @@ apply_dv(base_wing, M_LUMPED0, K_CS0)
 # a single load step diverges above ~34 m/s for this swept wing (large deflection from a flat
 # initial guess); U_INF=35 m/s sits right at that threshold, so load-step the aero/dead forces.
 case0 = base_wing.static_solve(prescribed_dofs=tuple(range(6)), horseshoe=False, load_steps=10)
-VARPHI_EQ = case0.structure.varphi
-</div>
+VARPHI_EQ = case0.structure.varphi</div>
 </div>
 </div>
 </div>
@@ -3581,8 +3638,7 @@ def fd_error_sweep(
             f"  {label_}: h/x0={float(rel):.1e}  FD grad={fd_grad_vals[-1]:.6e}  adjoint={adj_grad:.6e}, rel_error={abs(fd_grad_vals[-1] - adj_grad) / abs(adj_grad):.2e}")
     fd_grad = jnp.array(fd_grad_vals)
     rel_err = jnp.abs(fd_grad - adj_grad) / abs(adj_grad)
-    return fd_grad, rel_err
-</div>
+    return fd_grad, rel_err</div>
 </div>
 </div>
 </div>
@@ -3706,8 +3762,7 @@ if WRITE_TXT_OUTPUT:
         np.asarray(fd_grad_mass), np.full_like(np.asarray(REL_STEPS), mass_adj_grad), np.asarray(rel_err_mass),
         np.asarray(fd_grad_stiff), np.full_like(np.asarray(REL_STEPS), stiff_adj_grad), np.asarray(rel_err_stiff),
     ))
-    np.savetxt(OUTPUT_DIR / "fd_sweep.txt", fd_data, header=" ".join(fd_header), comments="")
-</div>
+    np.savetxt(OUTPUT_DIR / "fd_sweep.txt", fd_data, header=" ".join(fd_header), comments="")</div>
 </div>
 </div>
 </div>
@@ -4267,8 +4322,7 @@ if WRITE_TXT_OUTPUT:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_DIR / "a_rms_monte_carlo.txt", "w") as f:
         f.write(f"{'method':&gt;12}  {'mean':&gt;12}  {'std':&gt;12}\n")
-        f.write(f"{'MonteCarlo':&gt;12}  {mc_mean:&gt;12.6f}  {mc_std:&gt;12.6f}\n")
-</div>
+        f.write(f"{'MonteCarlo':&gt;12}  {mc_mean:&gt;12.6f}  {mc_std:&gt;12.6f}\n")</div>
 </div>
 </div>
 </div>
@@ -4321,8 +4375,7 @@ ax.set_ylabel("Probability density")
 ax.set_title("RMS continuous-turbulence WRBM response under structural uncertainty")
 ax.legend(fontsize=8)
 plt.tight_layout()
-plt.show()
-</div>
+plt.show()</div>
 </div>
 </div>
 </div>

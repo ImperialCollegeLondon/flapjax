@@ -2,190 +2,198 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/inputs_outputs/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/inputs_outputs/inputs/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/inputs_outputs/outputs/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/reference/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/reference/aero/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/reference/algebra/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/reference/coupled/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://imperialcollegelondon.github.io/flapjax/reference/models/</loc>
+         <lastmod>2026-12-15</lastmod>
+    </url>
+    <url>
+         <loc>https://imperialcollegelondon.github.io/flapjax/reference/plotting/</loc>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/reference/structure/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/reference/utils/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/theory/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/theory/adjoint/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/theory/beam/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/theory/coupling/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/theory/linear/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/theory/uvlm/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/cantilever_wing_adjoint/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/cantilever_wing_polar_correction/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/double_pendulum/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/flying_spaghetti/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/flying_spaghetti_optimise/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/geradin_beam_adjoint/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/geradin_beam_static/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/goland_wing_flutter/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/patil_wing_control/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/patil_wing_optimal_roll/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/patil_wing_verification/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/simple_hale_gust/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/simple_hale_gust_sensitivity/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/simple_hale_hinged_gust/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/simple_hale_single_gust/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/straight_pazy_deformed_modes/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/straight_pazy_flutter/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/straight_pazy_gust_frf/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/straight_pazy_lco/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/straight_pazy_static_deflection/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_20deg_deformed_modes/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_20deg_flutter/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_20deg_static_deflection/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_deformed_modes/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_flutter/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_flutter_uncertainty/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_frf_uncertainty/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_lco/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/swept_pazy_static_deflection/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
     <url>
          <loc>https://imperialcollegelondon.github.io/flapjax/tutorials/xhale_gust/</loc>
-         <lastmod>2026-12-14</lastmod>
+         <lastmod>2026-12-15</lastmod>
     </url>
 </urlset>

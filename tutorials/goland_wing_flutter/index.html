@@ -1793,6 +1793,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1974,6 +1978,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2597,12 +2657,10 @@ three-dimensional models give 165 m/s, with the difference attributed to finite 
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">ModalFilter</span><span class="p">,</span> <span class="n">set_verbosity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.goland_wing.goland_wing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">generate_goland_wing</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModalFilter</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"silent"</span><span class="p">)</span>  <span class="c1"># suppress console prints across the sweep</span>
 </pre></div>
@@ -2610,12 +2668,10 @@ three-dimensional models give 165 m/s, with the difference attributed to finite 
 from jax import numpy as jnp
 from matplotlib import pyplot as plt
 
-from flapjax.aero.flowfields import ConstantFlowField
+from flapjax import ConstantFlowField, ModalFilter, set_verbosity
 from flapjax.models.goland_wing.goland_wing import (
     generate_goland_wing,
 )
-from flapjax.utils.data_structures import ModalFilter
-from flapjax.utils.print_utils import set_verbosity
 
 set_verbosity("silent")  # suppress console prints across the sweep</div>
 </div>

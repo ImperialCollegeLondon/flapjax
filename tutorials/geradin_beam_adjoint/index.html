@@ -1848,6 +1848,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2029,6 +2033,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2664,20 +2724,28 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">Array</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BeamStructure</span><span class="p">,</span>
+    <span class="n">ConvergenceSettings</span><span class="p">,</span>
+    <span class="n">StructureCase</span><span class="p">,</span>
+    <span class="n">StructureFullStates</span><span class="p">,</span>
+    <span class="n">set_verbosity</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.geradin_beam.geradin_beam</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_geradin_beam</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure</span><span class="w"> </span><span class="kn">import</span> <span class="n">BeamStructure</span><span class="p">,</span> <span class="n">StructureCase</span><span class="p">,</span> <span class="n">StructureFullStates</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"silent"</span><span class="p">)</span>  <span class="c1"># silence the solver output for this example</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-1">from jax import Array
 from jax import numpy as jnp
 
+from flapjax import (
+    BeamStructure,
+    ConvergenceSettings,
+    StructureCase,
+    StructureFullStates,
+    set_verbosity,
+)
 from flapjax.models.geradin_beam.geradin_beam import generate_geradin_beam
-from flapjax.structure import BeamStructure, StructureCase, StructureFullStates
-from flapjax.utils.data_structures import ConvergenceSettings
-from flapjax.utils.print_utils import set_verbosity
 
 set_verbosity("silent")  # silence the solver output for this example</div>
 </div>

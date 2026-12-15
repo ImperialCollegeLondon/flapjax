@@ -1718,6 +1718,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1899,6 +1903,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2126,6 +2186,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adjoint
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -2142,6 +2220,91 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#design-variables-as-a-vector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design variables as a vector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#static-adjoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static adjoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dynamic-adjoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic adjoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chaining-trim-and-initial-conditions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chaining trim and initial conditions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adjoints-of-the-linearised-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adjoints of the linearised system
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-gradients" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying gradients
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2175,6 +2338,80 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#design-variables-as-a-vector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design variables as a vector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#static-adjoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static adjoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dynamic-adjoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic adjoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chaining-trim-and-initial-conditions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chaining trim and initial conditions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adjoints-of-the-linearised-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adjoints of the linearised system
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-gradients" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying gradients
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -2199,7 +2436,99 @@
 
 
 <h1 id="discrete-adjoint">Discrete adjoint<a class="headerlink" href="#discrete-adjoint" title="Permanent link">&para;</a></h1>
-<p>TODO</p>
+<p>Gradient-based design and optimisation needs the sensitivity of some quantity of interest - peak wing root bending
+moment in a gust, flutter onset speed, final-time strain energy - with respect to the design variables that describe
+the model. Obtaining these by finite differences costs one full nonlinear solve per design variable, which is
+prohibitive for the hundreds or thousands of variables a realistic structural parametrisation carries.</p>
+<p>The adjoint method instead costs one linear solve per scalar objective, independent of the number of design variables.
+This
+is what makes a spanwise stiffness or mass distribution a tractable design space. FLAPJAX implements the discrete
+adjoint: the equations differentiated are the ones the solver actually converged, not the continuous equations it
+approximates, so the resulting gradient is the exact derivative of the discrete solution and matches finite
+differences of the solver itself to round-off.</p>
+<p>Throughout this page <span class="arithmatex">\(\mathbf{x}\)</span> denotes the vector of design variables, <span class="arithmatex">\(\mathbf{u}\)</span> the solved degrees of freedom,
+and <span class="arithmatex">\(J\)</span> the objective. The structural, aerodynamic and coupled adjoints all live alongside their primal counterparts;
+the coupled entry points are <code>static_adjoint()</code> and <code>dynamic_adjoint()</code> on <code>CoupledAeroelastic</code>.</p>
+<h2 id="design-variables-as-a-vector">Design variables as a vector<a class="headerlink" href="#design-variables-as-a-vector" title="Permanent link">&para;</a></h2>
+<p>The design variables are naturally a structured object - stiffness and mass libraries, nodal coordinates, grid
+coordinates, flow conditions — rather than a flat vector, and are carried as a pytree (<code>AeroelasticDesignVariables</code>).</p>
+<p>Which gradients are requested is controlled by a <code>*GradsToCompute</code> object. Sensitivities that are not asked for are
+dropped from the design-variable vector entirely rather than computed and discarded, which can at times save
+computataion cost.</p>
+<h2 id="static-adjoint">Static adjoint<a class="headerlink" href="#static-adjoint" title="Permanent link">&para;</a></h2>
+<p>A converged static solve satisfies a residual</p>
+<div class="arithmatex">\[
+\mathbf{r} (\mathbf{u}, \mathbf{x}) = \mathbf{0}
+\]</div>
+<p>on the free degrees of freedom. Differentiating this constraint and the objective <span class="arithmatex">\(J (\mathbf{u}, \mathbf{x})\)</span> with
+respect to <span class="arithmatex">\(\mathbf{x}\)</span>, and eliminating the unknown <span class="arithmatex">\(d\mathbf{u}/d\mathbf{x}\)</span>, gives the adjoint system</p>
+<div class="arithmatex">\[
+\left (\frac{\partial \mathbf{r}}{\partial \mathbf{u}}\right)^{\top} \pmb{\lambda} = \left (\frac{\partial J}{\partial \mathbf{u}}\right)^{\top}
+\]</div>
+<p>followed by the total derivative</p>
+<div class="arithmatex">\[
+\frac{d J}{d \mathbf{x}} = \frac{\partial J}{\partial \mathbf{x}} - \pmb{\lambda}^{\top} \frac{\partial \mathbf{r}}{\partial \mathbf{x}}.
+\]</div>
+<p>The matrix being factorised, <span class="arithmatex">\(\partial \mathbf{r} / \partial \mathbf{u}\)</span>, is the same tangent operator that the primal
+Newton iteration drove to convergence — for the coupled problem, the full aeroelastic tangent rather than the
+structural one alone. Every partial derivative above is obtained by automatic differentiation of the residual and
+objective functions, so adding a new design variable or a new objective requires no new hand-derived Jacobians.</p>
+<p>Two modes are available through the <code>ad_mode</code> argument. Reverse mode solves the system above, costing <span class="arithmatex">\(n_f\)</span> linear
+solves for <span class="arithmatex">\(n_f\)</span> objective components and nothing per design variable — the usual adjoint. Forward mode instead solves
+<span class="arithmatex">\(\partial \mathbf{r} / \partial \mathbf{u} \, (d\mathbf{u}/d\mathbf{x}) = -\partial \mathbf{r}/\partial \mathbf{x}\)</span> for
+the full sensitivity field, costing <span class="arithmatex">\(n_x\)</span> solves. Forward mode is generally more expensive, but is required when the
+static sensitivities are to be fed into a subsequent dynamic adjoint, since what that needs is <span class="arithmatex">\(d\mathbf{u}/d\mathbf{x}\)</span>
+itself rather than its contraction against one
+objective.</p>
+<h2 id="dynamic-adjoint">Dynamic adjoint<a class="headerlink" href="#dynamic-adjoint" title="Permanent link">&para;</a></h2>
+<p>A time-domain solve is a sequence of coupled steps, each of which converged its own residual</p>
+<div class="arithmatex">\[
+\mathbf{r}_n (\mathbf{q}_{n-1}, \mathbf{q}_n, \mathbf{x}) = \mathbf{0},
+\]</div>
+<p>linking the state <span class="arithmatex">\(\mathbf{q}\)</span> at consecutive steps. For an objective accumulated over the trajectory,
+<span class="arithmatex">\(J = \sum_n J_n\)</span>, the same elimination produces a <em>backward</em> recursion in the adjoint variables</p>
+<div class="arithmatex">\[
+\left (\frac{\partial \mathbf{r}_n}{\partial \mathbf{q}_n}\right)^{\top} \pmb{\lambda}_n = -\left[\left (\frac{\partial J_n}{\partial \mathbf{q}_n}\right)^{\top} + \left (\frac{\partial \mathbf{r}_{n+1}}{\partial \mathbf{q}_n}\right)^{\top} \pmb{\lambda}_{n+1}\right]
+\]</div>
+<p>with the gradient accumulated along the way as</p>
+<div class="arithmatex">\[
+\frac{d J}{d \mathbf{x}} = \sum_n \left[\frac{\partial J_n}{\partial \mathbf{x}} + \pmb{\lambda}_n^{\top} \frac{\partial \mathbf{r}_n}{\partial \mathbf{x}}\right].
+\]</div>
+<p>The sweep runs from the last time step back to the first, which is the opposite direction to the primal solve: each
+step's adjoint needs the one after it. The primal trajectory is kept in the solution object and read back as the sweep
+proceeds, while the aerodynamic pass inside each residual evaluation is wrapped in a checkpoint so that its
+intermediates are rematerialised on demand rather than all held at once.</p>
+<p>By default the sweep is restricted to the time steps that actually matter. A gust objective such as a peak load is
+typically insensitive to everything after the peak, so <code>dynamic_adjoint</code> detects the last step at which the objective
+has a non-zero gradient and starts there, and <code>i_ts_adjoint_range</code> allows the window to be set explicitly.</p>
+<h2 id="chaining-trim-and-initial-conditions">Chaining trim and initial conditions<a class="headerlink" href="#chaining-trim-and-initial-conditions" title="Permanent link">&para;</a></h2>
+<p>A common solver sequence for a free-flying aircraft is a trim, which determines thrust,
+control-surface deflections and hinge angles; a static equilibrium at those settings; and then the dynamic solve
+initialised from that equilibrium. A design variable perturbs all three, so the sensitivity of the final objective has
+to be propagated through the whole chain.</p>
+<p>Two helpers close this. <code>trim_sensitivity</code> differentiates the trim condition; by the implicit function theorem,
+since the trim solver drives a residual to zero in exactly the same way the structural solve does, to give the
+sensitivity of the trim variables to the design variables. <code>initial_state_sensitivity</code> then gives the sensitivity of
+the dynamic initial condition to the design variables, which enters the dynamic adjoint as the <span class="arithmatex">\(\mathbf{q}_0\)</span> term
+of the backward recursion.</p>
+<h2 id="adjoints-of-the-linearised-system">Adjoints of the linearised system<a class="headerlink" href="#adjoints-of-the-linearised-system" title="Permanent link">&para;</a></h2>
+<p>The quantities obtained from a <a href="../linear/">linearised system</a> have their own adjoints, which follow the same pattern
+of differentiating the converged equations rather than the solver.</p>
+<p>For stability, <code>stability_adjoint</code> differentiates an objective written in terms of the continuous-time eigenvalues.
+The sensitivity of a simple eigenvalue to the system matrix is</p>
+<div class="arithmatex">\[
+\frac{\partial \lambda_{d, i}}{\partial \mathbf{A}} = \frac{\pmb{\phi}_{L, i}\, \pmb{\phi}_{R, i}^{\top}}{\pmb{\phi}_{L, i}^{\top} \pmb{\phi}_{R, i}}
+\]</div>
+<p>for left and right eigenvectors <span class="arithmatex">\(\pmb{\phi}_L, \pmb{\phi}_R\)</span>, which combines with <span class="arithmatex">\(\lambda_c = \ln (\lambda_d) / h\)</span> to
+give the cotangent of <span class="arithmatex">\(\mathbf{A}\)</span>. That cotangent is then pulled back through the assembly of <span class="arithmatex">\(\mathbf{A}\)</span> along two
+paths: the direct dependence on the design variables, and the indirect dependence through the static equilibrium the
+system was linearised about, which is closed with a static adjoint solve exactly as above.</p>
+<p>For gust loads, <code>gust_frf_adjoint</code> does the same for an objective written in terms of the frequency response
+<span class="arithmatex">\(\mathbf{H} (\omega)\)</span>, such as the RMS wing root bending moment under a turbulence spectrum. Both routines return the
+primal value alongside the gradient, so the objective does not need to be evaluated twice.</p>
+<h2 id="verifying-gradients">Verifying gradients<a class="headerlink" href="#verifying-gradients" title="Permanent link">&para;</a></h2>
+<p>Every adjoint path in FLAPJAX is checked against finite differences of the primal solver in the test
+suite, and the <a href="../../tutorials/">tutorials</a> show the same comparison.</p>
 
 
 

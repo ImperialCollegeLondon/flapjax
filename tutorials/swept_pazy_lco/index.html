@@ -1736,6 +1736,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1917,6 +1921,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2467,10 +2527,8 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">SpringDamper</span><span class="p">,</span> <span class="n">set_verbosity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.swept_pazy_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_swept_pazy_wing</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.constraints</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpringDamper</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 
 <span class="c1"># this is essential for a large number of timesteps as Jupyter/jax.debug.print() causes zmq.error.ZMQError: Too many open files. Not an issue for regular Python scripts</span>
 <span class="n">set_verbosity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">)</span>
@@ -2478,10 +2536,8 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="clipboard-copy-txt" id="cell-1">from jax import numpy as jnp
 from matplotlib import pyplot as plt
 
-from flapjax.aero.flowfields import ConstantFlowField
+from flapjax import ConstantFlowField, SpringDamper, set_verbosity
 from flapjax.models.pazy.swept.swept_pazy_wing import generate_swept_pazy_wing
-from flapjax.structure.constraints import SpringDamper
-from flapjax.utils.print_utils import set_verbosity
 
 # this is essential for a large number of timesteps as Jupyter/jax.debug.print() causes zmq.error.ZMQError: Too many open files. Not an issue for regular Python scripts
 set_verbosity("warning")</div>
@@ -2541,8 +2597,7 @@ physical_time = 2.5  # time to run the simulation for, in seconds
 u_inf_mag = jnp.sqrt(2.0 / 1.225 * q_inf)  # freestream velocity
 
 # torsional moment to apply to the tip for the initial static solve. This leads to an overprediction in deformation compared to the actual aeroelastic equilbrium, giving the system an initial pertubation
-m_tip = 2.0
-</div>
+m_tip = 2.0</div>
 </div>
 </div>
 </div>

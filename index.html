@@ -1826,6 +1826,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2007,6 +2011,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2364,7 +2424,7 @@
 
 
 <h1 id="flapjax">flapjax<a class="headerlink" href="#flapjax" title="Permanent link">&para;</a></h1>
-<p><strong>flapjax</strong> (FLexible Adjoint-enabled Panel code in JAX) is a nonlinear aeroelastic solver build using
+<p><strong>flapjax</strong> (FLexible Adjoint-enabled Panel code in JAX) is a nonlinear aeroelastic solver built using
 Google JAX. It couples:</p>
 <ul>
 <li><strong>Aerodynamics</strong> - Unsteady Vortex Lattice Method (UVLM)</li>
@@ -2411,8 +2471,7 @@ users of the expected input and output types for each function.</p>
 </div>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
 <p>Installation is simple, supporting pip installation. It is recommended to install in a virtual environment, with <code>uv</code>
-being the recommended package manager. The following commands will install the package with all dependencies, including
-optional dependencies for development.</p>
+being the recommended package manager.</p>
 <p>Recommended installation with <code>uv</code>:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>sync<span class="w"> </span>--no-dev<span class="w">   </span><span class="c1"># runtime only</span>
 </code></pre></div>
@@ -2432,7 +2491,7 @@ of the key points to note are:</p>
 <li>We cannot run python routines or use python debugging within JIT-compiled functions. Therefore, we cannot plot during
   analysis, and so all plotting routines for Paraview can only be used once the full solution is complete.</li>
 <li>Solvers may take a while to start iterating, and look as if they are stuck. JAX traces code to create a computational
-  graph of the function to be JIT-compiled. In exteme cases, this can take a few minutes to compile.</li>
+  graph of the function to be JIT-compiled. In extreme cases, this can take a few minutes to compile.</li>
 <li>Internal numerics use the <code>jax.numpy</code> library, which mostly mirrors the regular <code>numpy</code> library. This requires us to
   use jax-type arrays for our inputs/outputs, which are not compatible with regular NumPy arrays in many contexts:</li>
 </ul>
@@ -2453,32 +2512,32 @@ creates the model in the form of a Python object. A common workflow is as follow
    contains all of the information that defines the model (reference coordinates, element stiffness, aerodynamic
    geometry, velocity, etc). Creating this model does not perform any analysis.
 2) Use the model object to perform analysis, which are member functions of the model - many solvers are available. There
-   is no limit to the number of analyses that can be performed on a single model object, as the model object is
-   immutable. These solvers will return a solution object, which contains the results of the analysis, for example
+   is no limit to the number of analyses that can be performed on a single model object, as running a solver never
+   modifies it. These solvers will return a solution object, which contains the results of the analysis, for example
    displacements, aerodynamic forces, etc. We may often use the solution object as an input to another analysis.
    This approach can allow for efficient workflows; for example, reusing a trimmed static solution as the initial
-   condition for a number of dynamic analysis.
+   condition for a number of dynamic analyses.
 3) Extract or plot the desired information from the solution object. It is important to note that by default, flapjax
    will not plot or save any information to disk. There are two ways of extracting information from the solution object:
     - Plotting solutions to Paraview using the <code>solution.plot()</code> functions.
     - Manually extracting information from the solution object. Details on what is available in the solution object can
       be found in the reference documentation.</p>
 <p>Python type hinting is used extensively to inform the user of the expected input and output types for each function.</p>
-<div class="highlight"><pre><span></span><code># (1) - create the model with some user defined function
-aircraft = create_model(u_inf, rho, ...)
+<div class="highlight"><pre><span></span><code><span class="c1"># (1) - create the model with some user defined function</span>
+<span class="n">aircraft</span> <span class="o">=</span> <span class="n">create_model</span><span class="p">(</span><span class="n">u_inf</span><span class="p">,</span> <span class="n">rho</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
 
-# (2) - perform an analysis; here we show a dynamic aeroelastic solution, initialised at the static equilbrium
-static_solution = aircraft.static_solve(...)  # static aeroelastic analysis
-dynamic_solution = aircraft.dynamic_solve(init_cond=static_solution, ...)  # dynamic aeroelastic analysis
+<span class="c1"># (2) - perform an analysis; here we show a dynamic aeroelastic solution, initialised at the static equilibrium</span>
+<span class="n">static_solution</span> <span class="o">=</span> <span class="n">aircraft</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>  <span class="c1"># static aeroelastic analysis</span>
+<span class="n">dynamic_solution</span> <span class="o">=</span> <span class="n">aircraft</span><span class="o">.</span><span class="n">dynamic_solve</span><span class="p">(</span><span class="n">init_case</span><span class="o">=</span><span class="n">static_solution</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>  <span class="c1"># dynamic aeroelastic analysis</span>
 
-# (3) - extract information from the solution object
-node_coords = dynamic_solution.structure.x  # example - get the structural node coordinates from the dynamic solution
-jnp.save("node_coords.npy", node_coords)  # save the node coordinates to disk for later use
-dynamic_solution.plot("plot_dir")  # plot the dynamic solution to the specified directory for visualisation in Paraview
+<span class="c1"># (3) - extract information from the solution object</span>
+<span class="n">node_coords</span> <span class="o">=</span> <span class="n">dynamic_solution</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">x</span>  <span class="c1"># example - get the structural node coordinates from the dynamic solution</span>
+<span class="n">jnp</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">"node_coords.npy"</span><span class="p">,</span> <span class="n">node_coords</span><span class="p">)</span>  <span class="c1"># save the node coordinates to disk for later use</span>
+<span class="n">dynamic_solution</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="s2">"plot_dir"</span><span class="p">)</span>  <span class="c1"># plot the dynamic solution to the specified directory for visualisation in Paraview</span>
 </code></pre></div>
 <h3 id="computational-efficiency">Computational efficiency<a class="headerlink" href="#computational-efficiency" title="Permanent link">&para;</a></h3>
 <p>This code is designed to be computationally efficient, and can be run on CPU or GPU hardware. It is important to note
-that whilst the time to solve a problem is almost always faster than equivelant codes (e.g., SHARPy), for small
+that whilst the time to solve a problem is almost always faster than equivalent codes (e.g., SHARPy), for small
 problems, the time to compile the code may be longer than the time to solve the problem. This relative cost can be
 reduced by reusing functions, for example, using the same JIT compilation to run multiple gusts.</p>
 <p>Whilst the code has been tested to run on GPU, it does not always outperform CPU hardware. The relative performance is

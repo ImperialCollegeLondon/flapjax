@@ -1736,6 +1736,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1917,6 +1921,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2529,10 +2589,8 @@ os.environ["XLA_FLAGS"] = (
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">Normalize</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoupledAeroelastic</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">CoupledAeroelastic</span><span class="p">,</span> <span class="n">set_verbosity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.pazy.swept.swept_pazy_wing</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_swept_pazy_wing</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.print_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_verbosity</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-2">import time
 from pathlib import Path
@@ -2544,10 +2602,8 @@ from jax import numpy as jnp
 from matplotlib import pyplot as plt
 from matplotlib.colors import Normalize
 
-from flapjax.aero.flowfields import ConstantFlowField
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.models.pazy.swept.swept_pazy_wing import generate_swept_pazy_wing
-from flapjax.utils.print_utils import set_verbosity</div>
+from flapjax import ConstantFlowField, CoupledAeroelastic, set_verbosity
+from flapjax.models.pazy.swept.swept_pazy_wing import generate_swept_pazy_wing</div>
 </div>
 </div>
 </div>
@@ -3229,8 +3285,7 @@ ax.legend()
 ax.set_xlabel("Dynamic pressure [Pa]")
 ax.set_ylabel("Tip Z Displacement [z/b]")
 ax.set_title("Swept Pazy (10 deg) Wingtip Z Displacement")
-plt.show()
-</div>
+plt.show()</div>
 </div>
 </div>
 </div>

@@ -575,6 +575,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#changing-design-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing design variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#structure-design-variables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -601,6 +612,17 @@
     <span class="md-ellipsis">
       
         Flow fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#frequency-domain-flow-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frequency-domain flow fields
       
     </span>
   </a>
@@ -1980,6 +2002,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2161,6 +2187,62 @@
     
   
     Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/plotting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plotting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
   
 
     
@@ -2583,6 +2665,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#changing-design-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing design variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#structure-design-variables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2609,6 +2702,17 @@
     <span class="md-ellipsis">
       
         Flow fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#frequency-domain-flow-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frequency-domain flow fields
       
     </span>
   </a>
@@ -2682,7 +2786,7 @@ for how to interpret and extract results once a model has been solved. A model i
 <h2 id="1-structure-beamstructure">1. Structure — <code>BeamStructure</code><a class="headerlink" href="#1-structure-beamstructure" title="Permanent link">&para;</a></h2>
 <p>The structural beam model. All constructor arguments are parameters that remain fixed once the object is created.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">numpy</span> <span class="k">as</span> <span class="n">jnp</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure</span><span class="w"> </span><span class="kn">import</span> <span class="n">BeamStructure</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">BeamStructure</span>
 
 <span class="n">beam</span> <span class="o">=</span> <span class="n">BeamStructure</span><span class="p">(</span>
     <span class="c1"># required arguments</span>
@@ -2819,13 +2923,13 @@ for how to interpret and extract results once a model has been solved. A model i
 <td><code>constraints</code></td>
 <td>Dictionary of <code>constraint_name: Constraint</code> or <code>None</code></td>
 <td><code>None</code></td>
-<td>Introduce constraints into the system, such as hinges between bodies, or attach to a spring-dampter. (see <a href="#constraints">Constraints</a>).</td>
+<td>Introduce constraints into the system, such as hinges between bodies, or attach to a spring-damper (see <a href="#constraints">Constraints</a>).</td>
 </tr>
 </tbody>
 </table>
 <h3 id="convergence-settings">Convergence settings<a class="headerlink" href="#convergence-settings" title="Permanent link">&para;</a></h3>
 <p>Both the structural loop and the FSI loop use <code>ConvergenceSettings</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.utils.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConvergenceSettings</span>
 
 <span class="n">settings</span> <span class="o">=</span> <span class="n">ConvergenceSettings</span><span class="p">(</span>
     <span class="n">max_n_iter</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span>
@@ -2885,7 +2989,7 @@ enforce the constraint near exactly.</p>
 </table>
 <p>For instance, the following would create a double pendulum, with the root node (index 0) a grounded hinge, and the
 middle node (index 10) being the middle hinge, where both hinges are free to rotate about the y-axis.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure.constraints</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultibodyHinge</span><span class="p">,</span> <span class="n">GroundedHinge</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroundedHinge</span><span class="p">,</span> <span class="n">MultibodyHinge</span>
 
 <span class="n">beam</span> <span class="o">=</span> <span class="n">BeamStructure</span><span class="p">(</span>
     <span class="o">...</span><span class="p">,</span>
@@ -2898,8 +3002,7 @@ middle node (index 10) being the middle hinge, where both hinges are free to rot
 <hr />
 <h2 id="2-aerodynamics-uvlm">2. Aerodynamics — <code>UVLM</code><a class="headerlink" href="#2-aerodynamics-uvlm" title="Permanent link">&para;</a></h2>
 <p>The aerodynamic model is an unsteady vortex lattice method with arbitrary numbers of lifting surfaces.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.uvlm</span><span class="w"> </span><span class="kn">import</span> <span class="n">UVLM</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridDiscretisation</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">UVLM</span><span class="p">,</span> <span class="n">GridDiscretisation</span>
 
 <span class="n">uvlm</span> <span class="o">=</span> <span class="n">UVLM</span><span class="p">(</span>
     <span class="c1"># required arguments</span>
@@ -2914,7 +3017,7 @@ middle node (index 10) being the middle hinge, where both hinges are free to rot
     <span class="n">free_wake</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">gamma_dot_relaxation</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>
     <span class="n">include_unsteady_force</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">polar_data</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">polar_function</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">polar_circulation_scale</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
@@ -2982,7 +3085,7 @@ for <code>n=0</code>/<code>n=-1</code>) drops just that wake filament as an indu
 <td><code>variable_wake_disc</code></td>
 <td><code>bool</code></td>
 <td><code>False</code></td>
-<td>Allow non-uniform wake panel spacing (set via <code>delta_w</code> design variable). With a suitable <code>delta_w</code>, this can noticably reduce problem size by using larger wake panels far downstream.</td>
+<td>Allow non-uniform wake panel spacing (set via <code>delta_w</code> design variable). With a suitable <code>delta_w</code>, this can noticeably reduce problem size by using larger wake panels far downstream.</td>
 </tr>
 <tr>
 <td><code>mirror_point</code></td>
@@ -3029,8 +3132,8 @@ for <code>n=0</code>/<code>n=-1</code>) drops just that wake filament as an indu
 <tr>
 <td><code>batch_size</code></td>
 <td><code>int</code> or <code>None</code></td>
-<td><code>64</code></td>
-<td>Batch size for vectorised AIC computations. Larger values may be faster, but use more memory. <code>None</code> is equivalent to a full <code>vmap</code>.</td>
+<td><code>None</code> (automatic)</td>
+<td>Batch size for vectorised AIC computations. Larger values may be faster, but use more memory. <code>None</code> sizes the batch automatically, vectorising over every target point at once unless that would exceed <code>flapjax.aero.aic.AIC_BATCH_BYTES</code>.</td>
 </tr>
 <tr>
 <td><code>polar_function</code></td>
@@ -3042,7 +3145,7 @@ for <code>n=0</code>/<code>n=-1</code>) drops just that wake filament as an indu
 <td><code>polar_data</code></td>
 <td>Sequence or <code>None</code></td>
 <td><code>None</code></td>
-<td>Database of polar data per aerodynamic surface with arbitrary type. <code>None</code> disables polar correction for all surfaces; set entry int he sequence to <code>None</code>to disable polar corrections for a single surface.</td>
+<td>Database of polar data per aerodynamic surface with arbitrary type. <code>None</code> disables polar correction for all surfaces; set an entry in the sequence to <code>None</code> to disable polar corrections for a single surface.</td>
 </tr>
 <tr>
 <td><code>polar_circulation_scale</code></td>
@@ -3055,7 +3158,7 @@ for <code>n=0</code>/<code>n=-1</code>) drops just that wake filament as an indu
 <hr />
 <h2 id="3-coupling-coupledaeroelastic">3. Coupling — <code>CoupledAeroelastic</code><a class="headerlink" href="#3-coupling-coupledaeroelastic" title="Permanent link">&para;</a></h2>
 <p>Wrap the structure and aero into a coupled system:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoupledAeroelastic</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoupledAeroelastic</span>
 
 <span class="n">wing</span> <span class="o">=</span> <span class="n">CoupledAeroelastic</span><span class="p">(</span>
     <span class="n">structure</span><span class="o">=</span><span class="n">beam</span><span class="p">,</span>
@@ -3074,27 +3177,47 @@ for <code>n=0</code>/<code>n=-1</code>) drops just that wake filament as an indu
 </code></pre></div>
 <hr />
 <h2 id="4-design-variables-set_design_variables">4. Design variables — <code>set_design_variables</code><a class="headerlink" href="#4-design-variables-set_design_variables" title="Permanent link">&para;</a></h2>
-<p>Design variables are the mutable continuous physical quantities that describe a particular configuration. They are set
-after
-construction and are the quantities that the adjoint machinery can differentiate with respect to. Whilst this here sets
-the design variables for an aeroelastic system, both the structure and aero objects also have their own
-<code>set_design_variables</code> methods that can be used independently.</p>
+<p>Design variables are the mutable continuous physical quantities that describe a particular configuration, and are the
+quantities that the adjoint machinery can differentiate with respect to. Whilst this here sets the design variables for
+an aeroelastic system, both the structure and aero objects also have their own <code>set_design_variables</code> methods that can
+be used independently.</p>
 <div class="highlight"><pre><span></span><code><span class="n">wing</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
-    <span class="c1"># required</span>
+    <span class="c1"># a complete case needs at least these</span>
     <span class="n">coords</span><span class="o">=...</span><span class="p">,</span>
     <span class="n">k_cs</span><span class="o">=...</span><span class="p">,</span>
     <span class="n">m_cs</span><span class="o">=...</span><span class="p">,</span>
-    <span class="n">m_lumped</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">dt</span><span class="o">=...</span><span class="p">,</span>
     <span class="n">flowfield</span><span class="o">=...</span><span class="p">,</span>
     <span class="n">zeta_b0</span><span class="o">=...</span><span class="p">,</span>
-    <span class="c1"># optional</span>
+    <span class="c1"># the rest describe optional features</span>
+    <span class="n">m_lumped</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">delta_w</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">thrust_reference</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">orientation_euler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">cs_angles_reference</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
+<h3 id="changing-design-variables">Changing design variables<a class="headerlink" href="#changing-design-variables" title="Permanent link">&para;</a></h3>
+<p>Every design variable is keyword-only and defaults to the sentinel <code>KEEP</code>, which reuses whatever the object already
+holds. A sweep therefore only needs to pass the quantities that actually vary:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
+
+<span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">velocities</span><span class="p">:</span>
+    <span class="c1"># everything except the flow field keeps the value it already has</span>
+    <span class="n">wing</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span><span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span><span class="n">u_inf</span><span class="o">=</span><span class="n">u</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">1.225</span><span class="p">,</span> <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">wing</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span><span class="n">prescribed_dofs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">6</span><span class="p">))))</span>
+</code></pre></div>
+<p><code>None</code> is a value in its own right and never means "leave unchanged" — <code>m_cs=None</code> requests zero element mass,
+<code>m_lumped=None</code> removes any lumped masses, <code>delta_w=None</code> requests a uniform wake discretisation, and
+<code>cs_angles_reference=None</code> removes any control surfaces.</p>
+<p>Two further forms are available:</p>
+<ul>
+<li>The same design variables can be passed straight to the <code>BeamStructure</code>, <code>UVLM</code> and <code>CoupledAeroelastic</code>
+  constructors as keyword arguments, which calls <code>set_design_variables</code> during construction and returns a case that is
+  immediately solvable.</li>
+<li><code>with_design_variables(...)</code> resolves the same arguments against a copy and returns it, leaving the original
+  untouched. Use this where mutating a shared case would be unsafe, such as inside a <code>vmap</code> or an optimiser loop.</li>
+</ul>
 <h3 id="structure-design-variables">Structure design variables<a class="headerlink" href="#structure-design-variables" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3150,7 +3273,7 @@ the design variables for an aeroelastic system, both the structure and aero obje
 <tr>
 <td><code>dt</code></td>
 <td>scalar</td>
-<td>Time step length. A common choice is <code>chord / (u_inf * M)</code> for <code>M</code> chordwise panels</td>
+<td>Time step length. This is not free: it must match the chordwise panel length divided by the freestream speed, <code>chord / (m * norm(u_inf))</code>, or the wake convection is inconsistent with the bound grid and the solve diverges. Halve the time step by doubling <code>m</code>, not by overriding <code>dt</code>.</td>
 </tr>
 <tr>
 <td><code>flowfield</code></td>
@@ -3176,7 +3299,7 @@ the design variables for an aeroelastic system, both the structure and aero obje
 </table>
 <h3 id="flow-fields">Flow fields<a class="headerlink" href="#flow-fields" title="Permanent link">&para;</a></h3>
 <p>Flow field objects define the background velocity at any point in space and time.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">OneMinusCosineFlowField</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">OneMinusCosineFlowField</span>
 </code></pre></div>
 <p><strong><code>ConstantFlowField</code></strong> — uniform steady flow:</p>
 <table>
@@ -3202,6 +3325,11 @@ the design variables for an aeroelastic system, both the structure and aero obje
 <td><code>relative_motion</code></td>
 <td><code>bool</code></td>
 <td><code>True</code> if the air moves past a fixed wing; <code>False</code> if the wing moves through still air.</td>
+</tr>
+<tr>
+<td><code>mach</code></td>
+<td><code>float</code></td>
+<td>Freestream Mach number, applying a Prandtl–Glauert correction. Defaults to 0.</td>
 </tr>
 </tbody>
 </table>
@@ -3255,11 +3383,48 @@ the design variables for an aeroelastic system, both the structure and aero obje
 <td><code>(3,)</code> or <code>None</code></td>
 <td>Spatial origin of the gust leading edge at <code>t=0</code>. Defaults to the origin.</td>
 </tr>
+<tr>
+<td><code>mach</code></td>
+<td><code>float</code></td>
+<td>As above.</td>
+</tr>
 </tbody>
 </table>
+<p>Both take an optional <code>mach</code>, which applies the Prandtl–Glauert compressibility correction described in the
+<a href="../../theory/uvlm/#compressibility-correction-prandtl-glauert">UVLM theory page</a>.</p>
+<h3 id="frequency-domain-flow-fields">Frequency-domain flow fields<a class="headerlink" href="#frequency-domain-flow-fields" title="Permanent link">&para;</a></h3>
+<p>Frequency-domain gust analysis (<code>LinearCoupled.frf</code>) takes a <code>FrequencyFlowField</code> rather than a <code>FlowField</code>, which
+supplies a turbulence power spectral density instead of a velocity field in space and time. Passing <code>None</code> instead
+returns the raw transfer function.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContinuousCosineFlowField</span><span class="p">,</span> <span class="n">DrydenFlowField</span><span class="p">,</span> <span class="n">VonKarmanFlowField</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VonKarmanFlowField(sigma, length_scale, u_inf)</code></td>
+<td>Von Kármán continuous turbulence spectrum.</td>
+</tr>
+<tr>
+<td><code>DrydenFlowField(sigma, length_scale, u_inf)</code></td>
+<td>Dryden continuous turbulence spectrum.</td>
+</tr>
+<tr>
+<td><code>ContinuousCosineFlowField(gust_amplitude, u_inf)</code></td>
+<td>Continuous cosine gust of fixed amplitude, flat in frequency.</td>
+</tr>
+</tbody>
+</table>
+<p>where <code>sigma</code> is the RMS gust velocity in m/s, <code>length_scale</code> is the turbulence scale length in m, and <code>u_inf</code> is the
+freestream speed in m/s.</p>
 <h3 id="aerodynamic-grid-helper">Aerodynamic grid helper<a class="headerlink" href="#aerodynamic-grid-helper" title="Permanent link">&para;</a></h3>
 <p>For simple rectangular planforms, a utility function generates the local grid coordinates:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_rectangular_grid</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_rectangular_grid</span>
 
 <span class="n">grid</span> <span class="o">=</span> <span class="n">make_rectangular_grid</span><span class="p">(</span><span class="n">m</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">chord</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">ea</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
 <span class="c1"># returns shape (m+1, n+1, 3)</span>
@@ -3293,6 +3458,21 @@ the design variables for an aeroelastic system, both the structure and aero obje
 <td><code>float</code></td>
 <td>Elastic axis location as a fraction of chord (0 = leading edge, 1 = trailing edge).</td>
 </tr>
+<tr>
+<td><code>camber_line</code></td>
+<td><code>(x/c, z/c)</code> or <code>None</code></td>
+<td>Mean camber line as a pair of equal-length vectors giving camber height at chordwise stations, <code>x/c</code> running 0 to 1. <code>None</code> (default) gives a flat plate.</td>
+</tr>
+<tr>
+<td><code>twist</code></td>
+<td><code>float</code></td>
+<td>Built-in geometric twist in radians, uniform over the grid. Unlike a beam's <code>y_vector</code> twist this changes the panels' incidence. Default 0.</td>
+</tr>
+<tr>
+<td><code>quarter_panel_chord_offset</code></td>
+<td><code>bool</code></td>
+<td>Shift the grid aft by a quarter of one panel chord, placing the vertices at the standard VLM offset. Default <code>True</code>.</td>
+</tr>
 </tbody>
 </table>
 <hr />
@@ -3300,12 +3480,14 @@ the design variables for an aeroelastic system, both the structure and aero obje
 <p>A minimal cantilever wing with constant spanwise properties:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.structure</span><span class="w"> </span><span class="kn">import</span> <span class="n">BeamStructure</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.uvlm</span><span class="w"> </span><span class="kn">import</span> <span class="n">UVLM</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridDiscretisation</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.flowfields</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.aero.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_rectangular_grid</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.coupled</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoupledAeroelastic</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">UVLM</span><span class="p">,</span>
+    <span class="n">BeamStructure</span><span class="p">,</span>
+    <span class="n">ConstantFlowField</span><span class="p">,</span>
+    <span class="n">CoupledAeroelastic</span><span class="p">,</span>
+    <span class="n">GridDiscretisation</span><span class="p">,</span>
+    <span class="n">make_rectangular_grid</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="c1"># geometry and discretisation</span>
 <span class="n">n_nodes</span> <span class="o">=</span> <span class="mi">21</span>  <span class="c1"># number of beam nodes - node that this will result in (n_nodes - 1) spanwise panels</span>
