@@ -330,6 +330,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Installation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#from-pypi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From PyPI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#from-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From source
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2346,6 +2374,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Installation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#from-pypi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From PyPI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#from-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From source
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2472,6 +2528,30 @@ users of the expected input and output types for each function.</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
 <p>Installation is simple, supporting pip installation. It is recommended to install in a virtual environment, with <code>uv</code>
 being the recommended package manager.</p>
+<h3 id="from-pypi">From PyPI<a class="headerlink" href="#from-pypi" title="Permanent link">&para;</a></h3>
+<p>Two distributions are published, both providing the same <code>flapjax</code> import path. Install one, not both.</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>flapjax</code></td>
+<td>Library only</td>
+</tr>
+<tr>
+<td><code>flapjax-full</code></td>
+<td>Library + test suite + tutorial notebooks</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>flapjax<span class="w">        </span><span class="c1"># minimal</span>
+pip<span class="w"> </span>install<span class="w"> </span>flapjax-full<span class="w">   </span><span class="c1"># includes tests and tutorial notebooks</span>
+</code></pre></div>
+<h3 id="from-source">From source<a class="headerlink" href="#from-source" title="Permanent link">&para;</a></h3>
 <p>Recommended installation with <code>uv</code>:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>sync<span class="w"> </span>--no-dev<span class="w">   </span><span class="c1"># runtime only</span>
 </code></pre></div>
@@ -2540,6 +2620,19 @@ creates the model in the form of a Python object. A common workflow is as follow
 that whilst the time to solve a problem is almost always faster than equivalent codes (e.g., SHARPy), for small
 problems, the time to compile the code may be longer than the time to solve the problem. This relative cost can be
 reduced by reusing functions, for example, using the same JIT compilation to run multiple gusts.</p>
+<p>Compiled code can also be reused between processes by pointing JAX at a persistent compilation cache, which helps when
+a script or notebook kernel is restarted repeatedly against an unchanged model.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
+
+<span class="n">jax</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s2">"jax_compilation_cache_dir"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".cache"</span> <span class="o">/</span> <span class="s2">"flapjax"</span> <span class="o">/</span> <span class="s2">"jax"</span><span class="p">))</span>
+<span class="n">jax</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s2">"jax_compilation_cache_max_size"</span><span class="p">,</span> <span class="mi">4</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">**</span> <span class="mi">3</span><span class="p">)</span>  <span class="c1"># 4 GB, least-recently-used eviction</span>
+</code></pre></div>
+<p>Set these before running any solver. Entries are keyed by the compiled program, so editing a model or flapjax itself
+produces a new entry rather than a stale hit. Only the backend compilation step is cached; tracing and lowering happen
+again in every process, so the saving is a fraction of the total compile time. The size limit requires the <code>filelock</code>
+package, and the cache directory is not expanded from <code>~</code>, so pass an absolute path.</p>
 <p>Whilst the code has been tested to run on GPU, it does not always outperform CPU hardware. The relative performance is
 dependent on both the problem size and the solver being used.</p>
 <p>The compile and run time performance of flapjax has also been observed to vary significantly depending on the hardware

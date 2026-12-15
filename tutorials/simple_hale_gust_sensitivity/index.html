@@ -2799,15 +2799,15 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <h1 id="trimmed-simple-hale-gust-load-sensitivity">Trimmed Simple HALE - Gust Load Sensitivity<a class="anchor-link" href="#trimmed-simple-hale-gust-load-sensitivity">¶</a></h1><p>This notebook trims a simple HALE aircraft, flies it through a 1-minus-cosine gust as a
 free-flying body, and computes the sensitivity of the <strong>maximum wing-root bending moment</strong>
 (WRBM) during the gust encounter with respect to the aircraft's structural design variables
-(wing/fuselage/tail stiffness and mass, and the payload mass).</p>
-<p>The sensitivity is obtained from the adjoint method: <code>trim_sensitivity</code> and
-<code>initial_state_sensitivity</code> propagate how the trim condition (angle of attack, elevator
-deflection, thrust) shifts with each design variable through to the initial state of the gust
-encounter, and <code>dynamic_adjoint</code> propagates that, plus the design variables' direct effect on
-the dynamics, through to the peak WRBM. This combines three separate adjoint solves (one for
-the trim sensitivity, two static solves for the initial-state sensitivity, and one dynamic
-adjoint for the gust response) into a single gradient, verified against finite differences in
-the course of developing this tutorial.</p>
+(the spanwise stiffness and mass distribution, and the payload mass).</p>
+<p>The sensitivity is obtained from the adjoint method: <code>initial_state_sensitivity</code> propagates how
+the trim condition (angle of attack, elevator deflection, thrust) shifts with each design
+variable through to the initial state of the gust encounter, and <code>dynamic_adjoint</code> propagates
+that, plus the design variables' direct effect on the dynamics, through to the peak WRBM. This
+combines two adjoint solves - one static, which assembles the trimmed equilibrium's Jacobians
+once and shares them between the deformation sensitivity and the trim implicit-function-theorem
+solve, and one dynamic adjoint for the gust response - into a single gradient, verified against
+finite differences in the course of developing this tutorial.</p>
 </div>
 </div>
 </div>
@@ -2880,9 +2880,9 @@ from flapjax.models.simple_hale.simple_hale import generate_simple_hale</div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h2 id="case-parameters">Case parameters<a class="anchor-link" href="#case-parameters">¶</a></h2><p>Define the free-stream conditions, gust properties, and simulation time. The mesh is
-deliberately coarser than the other simple HALE tutorials: computing the gradient requires
-three separate adjoint solves on top of the forward trim and gust solve, so keeping the model
-cheap keeps the whole notebook tractable to run end-to-end. The same approach scales to the
+deliberately coarser than the other simple HALE tutorials: computing the gradient requires a
+static and a dynamic adjoint solve on top of the forward trim and gust solve, so keeping the
+model cheap keeps the whole notebook tractable to run end-to-end. The same approach scales to the
 full-resolution model; it is simply slower.</p>
 </div>
 </div>
@@ -2983,7 +2983,9 @@ for the trim solve (clamped aircraft, moving air).</p>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h2 id="generate-the-simple-hale-aircraft">Generate the simple HALE aircraft<a class="anchor-link" href="#generate-the-simple-hale-aircraft">¶</a></h2><p>A reduced-resolution discretisation (coarser wing/fuselage/tail/wake meshes than the default)
-keeps the adjoint solves below for the sensitivity computation tractable.</p>
+keeps the adjoint solves below for the sensitivity computation tractable. Each element is then
+given its own cross-section stiffness and mass entry, so the structural gradients come back
+resolved element by element rather than summed over the model's wing/fuselage/tail groups.</p>
 </div>
 </div>
 </div>
@@ -3007,16 +3009,25 @@ keeps the adjoint solves below for the sensitivity computation tractable.</p>
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="n">hale</span> <span class="o">=</span> <span class="n">generate_simple_hale</span><span class="p">(</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="n">n_half_wing</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span>
+
+<span class="n">hale</span> <span class="o">=</span> <span class="n">generate_simple_hale</span><span class="p">(</span>
     <span class="n">flowfield</span><span class="o">=</span><span class="n">flowfield</span><span class="p">,</span>
     <span class="n">m_wing</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-    <span class="n">n_half_wing</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">n_half_wing</span><span class="o">=</span><span class="n">n_half_wing</span><span class="p">,</span>
     <span class="n">n_fuselage</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
     <span class="n">n_fin</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_half_tail</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">m_tail</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">m_star</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
 <span class="p">)</span>
+
+<span class="c1"># one cross-section entry per element, leaving the properties themselves unchanged</span>
+<span class="n">k_cs_elem</span> <span class="o">=</span> <span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">k_cs</span><span class="p">[</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">k_cs_index</span><span class="p">)]</span>
+<span class="n">m_cs_elem</span> <span class="o">=</span> <span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs</span><span class="p">[</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs_index</span><span class="p">)]</span>
+<span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">k_cs_index</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">n_elem</span><span class="p">))</span>
+<span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs_index</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">n_elem</span><span class="p">))</span>
+<span class="n">hale</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span><span class="n">k_cs</span><span class="o">=</span><span class="n">k_cs_elem</span><span class="p">,</span> <span class="n">m_cs</span><span class="o">=</span><span class="n">m_cs_elem</span><span class="p">)</span>
 
 <span class="c1"># tighten convergence - adjoint accuracy is more sensitive to under-converged forward</span>
 <span class="c1"># solves than the primal response alone</span>
@@ -3037,16 +3048,25 @@ keeps the adjoint solves below for the sensitivity computation tractable.</p>
 
 <span class="n">n_tstep</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">physical_time</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">hale</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">dt</span><span class="p">))</span> <span class="o">+</span> <span class="mi">1</span>  <span class="c1"># number of timesteps for the dynamic solve</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-4">hale = generate_simple_hale(
+<div class="clipboard-copy-txt" id="cell-4">n_half_wing: int = 8
+
+hale = generate_simple_hale(
     flowfield=flowfield,
     m_wing=2,
-    n_half_wing=8,
+    n_half_wing=n_half_wing,
     n_fuselage=4,
     n_fin=2,
     n_half_tail=2,
     m_tail=2,
     m_star=4,
 )
+
+# one cross-section entry per element, leaving the properties themselves unchanged
+k_cs_elem = hale.structure.k_cs[jnp.array(hale.structure.k_cs_index)]
+m_cs_elem = hale.structure.m_cs[jnp.array(hale.structure.m_cs_index)]
+hale.structure.k_cs_index = tuple(range(hale.structure.n_elem))
+hale.structure.m_cs_index = tuple(range(hale.structure.n_elem))
+hale.set_design_variables(k_cs=k_cs_elem, m_cs=m_cs_elem)
 
 # tighten convergence - adjoint accuracy is more sensitive to under-converged forward
 # solves than the primal response alone
@@ -3190,11 +3210,18 @@ dynamic_sol = hale.dynamic_solve(
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="locate-the-peak-wing-root-bending-moment">Locate the peak wing-root bending moment<a class="anchor-link" href="#locate-the-peak-wing-root-bending-moment">¶</a></h2><p><code>f_elem[:, 0, 4]</code> is the root element's out-of-plane (flapwise) bending moment - the WRBM -
-over the gust trajectory. The design-variable sensitivity below is the sensitivity of this
-peak value, at the timestep where it occurs, which is the correct (envelope-theorem)
-subgradient of the true <span class="arithmatex">\(\max_t |\mathrm{WRBM}(t)|\)</span> as long as perturbing the design
-variable doesn't shift which timestep is the peak.</p>
+<h2 id="locate-the-peak-wing-root-bending-moment">Locate the peak wing-root bending moment<a class="anchor-link" href="#locate-the-peak-wing-root-bending-moment">¶</a></h2><p><code>f_elem[:, 0, 4]</code> and <code>f_elem[:, n_half_wing, 4]</code> are the two root elements' out-of-plane
+(flapwise) bending moments. The two wings' element frames differ by a flip of the local <span class="arithmatex">\(z\)</span>
+axis, so a symmetric load gives them equal and opposite values; their half-difference is the
+mirror-symmetric WRBM, and the half-sum is the (near-zero) antisymmetric residue, printed below
+as a check that the primal response really is symmetric.</p>
+<p>Taking the symmetric combination rather than one wing alone matters for the gradient: the mirror
+map sends one wing's root moment to the other's, so a single-wing objective has no left/right
+symmetry to satisfy, while this one does - any left/right asymmetry in the spanwise gradients
+below is then numerical error rather than physics.</p>
+<p>The design-variable sensitivity is that of the peak value, at the timestep where it occurs, which
+is the correct (envelope-theorem) subgradient of the true <span class="arithmatex">\(\max_t |\mathrm{WRBM}(t)|\)</span> as long as
+perturbing the design variable doesn't shift which timestep is the peak.</p>
 </div>
 </div>
 </div>
@@ -3219,18 +3246,30 @@ variable doesn't shift which timestep is the peak.</p>
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="n">t</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_tstep</span><span class="p">)</span> <span class="o">*</span> <span class="n">hale</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">dt</span>
-<span class="n">wrbm</span> <span class="o">=</span> <span class="n">dynamic_sol</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">f_elem</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">]</span>
+<span class="n">wrbm_left</span> <span class="o">=</span> <span class="n">dynamic_sol</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">f_elem</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">]</span>
+<span class="n">wrbm_right</span> <span class="o">=</span> <span class="n">dynamic_sol</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">f_elem</span><span class="p">[:,</span> <span class="n">n_half_wing</span><span class="p">,</span> <span class="mi">4</span><span class="p">]</span>
+<span class="n">wrbm</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">wrbm_left</span> <span class="o">-</span> <span class="n">wrbm_right</span><span class="p">)</span>
 <span class="n">i_star</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">wrbm</span><span class="p">)))</span>
 <span class="n">sign_star</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">wrbm</span><span class="p">[</span><span class="n">i_star</span><span class="p">]))</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Peak WRBM = </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">wrbm</span><span class="p">[</span><span class="n">i_star</span><span class="p">])</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> at t = </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">i_star</span><span class="p">])</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span>
+    <span class="s2">"Antisymmetric residue:"</span>
+    <span class="sa">f</span><span class="s2">" </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">wrbm_left</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">wrbm_right</span><span class="p">))</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">jnp</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">wrbm</span><span class="p">)))</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span>
+<span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-7">t = jnp.arange(n_tstep) * hale.aero.dt
-wrbm = dynamic_sol.structure.f_elem[:, 0, 4]
+wrbm_left = dynamic_sol.structure.f_elem[:, 0, 4]
+wrbm_right = dynamic_sol.structure.f_elem[:, n_half_wing, 4]
+wrbm = 0.5 * (wrbm_left - wrbm_right)
 i_star = int(jnp.argmax(jnp.abs(wrbm)))
 sign_star = float(jnp.sign(wrbm[i_star]))
 
-print(f"Peak WRBM = {float(wrbm[i_star]):.1f} at t = {float(t[i_star]):.2f} s")</div>
+print(f"Peak WRBM = {float(wrbm[i_star]):.1f} at t = {float(t[i_star]):.2f} s")
+print(
+    "Antisymmetric residue:"
+    f" {float(jnp.max(jnp.abs(wrbm_left + wrbm_right)) / jnp.max(jnp.abs(wrbm))):.2e}"
+)</div>
 </div>
 </div>
 </div>
@@ -3260,7 +3299,7 @@ print(f"Peak WRBM = {float(wrbm[i_star]):.1f} at t = {float(t[i_star]):.2f} s")<
 <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">i_star</span><span class="p">]),</span> <span class="n">color</span><span class="o">=</span><span class="s2">"tab:red"</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"peak"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Time [s]"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Wing-root bending moment"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"WRBM during the gust encounter"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Symmetric WRBM during the gust encounter"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
@@ -3269,7 +3308,7 @@ ax.plot(t, wrbm)
 ax.axvline(float(t[i_star]), color="tab:red", linestyle="--", label="peak")
 ax.set_xlabel("Time [s]")
 ax.set_ylabel("Wing-root bending moment")
-ax.set_title("WRBM during the gust encounter")
+ax.set_title("Symmetric WRBM during the gust encounter")
 ax.legend()
 plt.show()</div>
 </div>
@@ -3284,13 +3323,12 @@ plt.show()</div>
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="design-variables">Design variables<a class="anchor-link" href="#design-variables">¶</a></h2><p>Sensitivities are computed for the structural design variables: wing/fuselage/tail
-cross-sectional stiffness (<code>k_cs</code>) and mass (<code>m_cs</code>), and the payload point mass
-(<code>m_lumped</code>). Reference geometry (<code>x0</code>), the trim orientation angle, and the trim control
-inputs (elevator deflection, thrust) are excluded here - those are flight-condition/trim
-outcomes rather than design parameters, and are already accounted for through
-<code>trim_sensitivity</code>'s propagation of how the trim itself shifts with the design variables
-below.</p>
+<h2 id="design-variables">Design variables<a class="anchor-link" href="#design-variables">¶</a></h2><p>Sensitivities are computed for the structural design variables: the per-element cross-sectional
+stiffness (<code>k_cs</code>) and mass (<code>m_cs</code>), and the payload point mass (<code>m_lumped</code>). Reference geometry
+(<code>x0</code>), the trim orientation angle, and the trim control inputs (elevator deflection, thrust) are
+excluded here - those are flight-condition/trim outcomes rather than design parameters, and are
+already accounted for through <code>trim_sensitivity</code>'s propagation of how the trim itself shifts with
+the design variables below.</p>
 </div>
 </div>
 </div>
@@ -3362,12 +3400,12 @@ out a single timestep's value is done by returning zero everywhere else.</p>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">states</span><span class="p">,</span> <span class="n">dv</span><span class="p">,</span> <span class="n">i_ts</span><span class="p">):</span>
     <span class="k">del</span> <span class="n">dv</span>
-    <span class="n">val</span> <span class="o">=</span> <span class="n">states</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">f_elem</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">]</span>
+    <span class="n">val</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">states</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">f_elem</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">]</span> <span class="o">-</span> <span class="n">states</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">f_elem</span><span class="p">[</span><span class="n">n_half_wing</span><span class="p">,</span> <span class="mi">4</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">i_ts</span><span class="p">)</span> <span class="o">==</span> <span class="n">i_star</span><span class="p">,</span> <span class="n">sign_star</span> <span class="o">*</span> <span class="n">val</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-10">def objective(states, dv, i_ts):
     del dv
-    val = states.structure.f_elem[0, 4]
+    val = 0.5 * (states.structure.f_elem[0, 4] - states.structure.f_elem[n_half_wing, 4])
     return jnp.where(jnp.asarray(i_ts) == i_star, sign_star * val, 0.0)</div>
 </div>
 </div>
@@ -3381,15 +3419,15 @@ out a single timestep's value is done by returning zero everywhere else.</p>
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="initial-state-sensitivity">Initial-state sensitivity<a class="anchor-link" href="#initial-state-sensitivity">¶</a></h2><p><code>initial_state_sensitivity</code> gives <span class="arithmatex">\(\mathrm{d}(\varphi_0)/\mathrm{d}(\text{design variable})\)</span>
-at the trimmed equilibrium, including the trim unknowns' own indirect sensitivity (via
-<code>trim_sensitivity</code>'s implicit-function-theorem propagation of how the trim point itself moves
-with the design variables). It's sized for the trim's own (clamped) solve-dof count, one row
-per structural degree of freedom that was free during the trim - six fewer than the released,
-free-flying dynamic case has, since the clamp's own six degrees of freedom become free upon
-release. Those six rows are zero-padded in below: a clamped degree of freedom's twist is
-pinned at its reference value throughout the static trim, for any design variable, so its
-sensitivity is exactly (not approximately) zero.</p>
+<h2 id="initial-state-sensitivity">Initial-state sensitivity<a class="anchor-link" href="#initial-state-sensitivity">¶</a></h2><p><code>initial_state_sensitivity</code> gives <span class="arithmatex">\(\mathrm{d}(\varphi_0)/\mathrm{d}(\text{design variable})\)</span> at
+the trimmed equilibrium, including the trim unknowns' own indirect sensitivity (via an
+implicit-function-theorem propagation of how the trim point itself moves with the design
+variables, the same one <code>trim_sensitivity</code> exposes on its own). It's sized for the trim's own
+(clamped) solve-dof count, one row per structural degree of freedom that was free during the
+trim - six fewer than the released, free-flying dynamic case has, since the clamp's own six
+degrees of freedom become free upon release. Those six rows are zero-padded in below: a clamped
+degree of freedom's twist is pinned at its reference value throughout the static trim, for any
+design variable, so its sensitivity is exactly (not approximately) zero.</p>
 </div>
 </div>
 </div>
@@ -3514,9 +3552,15 @@ depends on the design variables through the trimmed shape, which this accounts f
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="results">Results<a class="anchor-link" href="#results">¶</a></h2><p>Sensitivity of the peak WRBM to each diagonal entry of the wing/fuselage/tail stiffness and
-mass matrices, and to the payload mass. The six entries of each row correspond to the
-cross-section's axial, two shear, torsional, and two bending stiffnesses/masses.</p>
+<h2 id="results">Results<a class="anchor-link" href="#results">¶</a></h2><p>With one cross-section entry per element the structural gradients come back as <code>(1, n_elem, 6, 6)</code>
+(the leading 1 is the scalar objective), so the wing entries plot directly against span. Shown are
+the sensitivities of the peak WRBM magnitude to the out-of-plane bending stiffness (<span class="arithmatex">\(EI_y\)</span>), the
+torsional stiffness (<span class="arithmatex">\(GJ\)</span>), and the mass per unit length at each station - a positive value means
+stiffening or adding mass there raises the peak load. The fuselage, fin and tail elements occupy
+the remaining entries of the same arrays and can be read off the same way.</p>
+<p>The objective is mirror-symmetric and so is the aircraft, so each gradient must take the same
+value at <span class="arithmatex">\(+y\)</span> and <span class="arithmatex">\(-y\)</span>. The reported asymmetry is the largest mirrored-pair difference relative to
+the largest entry, and is a direct check on the adjoint rather than a property of the design.</p>
 </div>
 </div>
 </div>
@@ -3540,49 +3584,82 @@ cross-section's axial, two shear, torsional, and two bending stiffnesses/masses.
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="n">component_labels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"axial"</span><span class="p">,</span> <span class="s2">"shear (y)"</span><span class="p">,</span> <span class="s2">"shear (z)"</span><span class="p">,</span> <span class="s2">"torsion"</span><span class="p">,</span> <span class="s2">"bending (y)"</span><span class="p">,</span> <span class="s2">"bending (z)"</span><span class="p">]</span>
-
-<span class="n">k_cs_grad</span><span class="p">,</span> <span class="n">m_cs_grad</span><span class="p">,</span> <span class="n">m_lumped_grad</span> <span class="o">=</span> <span class="p">(</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="n">k_cs_grad</span><span class="p">,</span> <span class="n">m_cs_grad</span><span class="p">,</span> <span class="n">m_lumped_grad</span> <span class="o">=</span> <span class="p">(</span>
     <span class="n">grad</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">k_cs</span><span class="p">,</span>
     <span class="n">grad</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_cs</span><span class="p">,</span>
     <span class="n">grad</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">m_lumped</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="k">assert</span> <span class="n">k_cs_grad</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">m_cs_grad</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">m_lumped_grad</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">"d(peak WRBM) / d(k_cs), by component:"</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">group</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">((</span><span class="s2">"wing"</span><span class="p">,</span> <span class="s2">"fuselage"</span><span class="p">,</span> <span class="s2">"tail"</span><span class="p">)):</span>
-    <span class="n">diag</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">diagonal</span><span class="p">(</span><span class="n">k_cs_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">group</span><span class="p">])</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">9s</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="p">{</span><span class="n">lbl</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">v</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">lbl</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">component_labels</span><span class="p">,</span> <span class="n">diag</span><span class="p">)})</span>
+<span class="n">conn</span> <span class="o">=</span> <span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">connectivity_arr</span>
+<span class="n">y_elem</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span>
+        <span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">x0_reference</span><span class="p">[</span><span class="n">conn</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="o">+</span> <span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">x0_reference</span><span class="p">[</span><span class="n">conn</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="mi">1</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="n">wing_elem</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">n_half_wing</span><span class="p">)</span>  <span class="c1"># the two wing halves lead the connectivity</span>
+<span class="n">order</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">y_elem</span><span class="p">[</span><span class="n">wing_elem</span><span class="p">])</span>
+<span class="n">y_wing</span> <span class="o">=</span> <span class="n">y_elem</span><span class="p">[</span><span class="n">wing_elem</span><span class="p">][</span><span class="n">order</span><span class="p">]</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">d(peak WRBM) / d(m_cs), by component:"</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">group</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">((</span><span class="s2">"wing"</span><span class="p">,</span> <span class="s2">"fuselage"</span><span class="p">,</span> <span class="s2">"tail"</span><span class="p">)):</span>
-    <span class="n">diag</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">diagonal</span><span class="p">(</span><span class="n">m_cs_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">group</span><span class="p">])</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">9s</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="p">{</span><span class="n">lbl</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">v</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">lbl</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">component_labels</span><span class="p">,</span> <span class="n">diag</span><span class="p">)})</span>
+<span class="n">d_wrbm_d_bending</span> <span class="o">=</span> <span class="n">k_cs_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">wing_elem</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">][</span><span class="n">order</span><span class="p">]</span>
+<span class="n">d_wrbm_d_torsion</span> <span class="o">=</span> <span class="n">k_cs_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">wing_elem</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">][</span><span class="n">order</span><span class="p">]</span>
+<span class="n">d_wrbm_d_mass</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">trace</span><span class="p">(</span><span class="n">m_cs_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">wing_elem</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">,</span> <span class="p">:</span><span class="mi">3</span><span class="p">],</span> <span class="n">axis1</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">axis2</span><span class="o">=</span><span class="mi">2</span><span class="p">)[</span><span class="n">order</span><span class="p">]</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">d(peak WRBM) / d(m_lumped):"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="p">{</span><span class="n">lbl</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">v</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">lbl</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">component_labels</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">diagonal</span><span class="p">(</span><span class="n">m_lumped_grad</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]))})</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.5</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="n">sens</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+        <span class="n">axes</span><span class="p">,</span>
+        <span class="p">(</span><span class="n">d_wrbm_d_bending</span><span class="p">,</span> <span class="n">d_wrbm_d_torsion</span><span class="p">,</span> <span class="n">d_wrbm_d_mass</span><span class="p">),</span>
+        <span class="p">(</span>
+                <span class="s2">"OOP bending stiffness</span><span class="se">\n</span><span class="s2">d(WRBM)/d k_cs[4, 4]"</span><span class="p">,</span>
+                <span class="s2">"Torsional stiffness</span><span class="se">\n</span><span class="s2">d(WRBM)/d k_cs[3, 3]"</span><span class="p">,</span>
+                <span class="s2">"Mass per unit length</span><span class="se">\n</span><span class="s2">d(WRBM)/d m_cs[0:3, 0:3]"</span><span class="p">,</span>
+        <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">y_wing</span><span class="p">,</span> <span class="n">sens</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"o"</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"k"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Spanwise sensitivity of the peak WRBM at t = </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">i_star</span><span class="p">])</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Spanwise position, m"</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-13">component_labels = ["axial", "shear (y)", "shear (z)", "torsion", "bending (y)", "bending (z)"]
-
-k_cs_grad, m_cs_grad, m_lumped_grad = (
+<div class="clipboard-copy-txt" id="cell-13">k_cs_grad, m_cs_grad, m_lumped_grad = (
     grad.structure.k_cs,
     grad.structure.m_cs,
     grad.structure.m_lumped,
 )
 assert k_cs_grad is not None and m_cs_grad is not None and m_lumped_grad is not None
 
-print("d(peak WRBM) / d(k_cs), by component:")
-for group, name in enumerate(("wing", "fuselage", "tail")):
-    diag = jnp.diagonal(k_cs_grad[0, group])
-    print(f"  {name:9s}", {lbl: f"{v:.3e}" for lbl, v in zip(component_labels, diag)})
+conn = hale.structure.connectivity_arr
+y_elem = 0.5 * (
+        hale.structure.x0_reference[conn[:, 0], 1]
+        + hale.structure.x0_reference[conn[:, 1], 1]
+)
+wing_elem = jnp.arange(2 * n_half_wing)  # the two wing halves lead the connectivity
+order = jnp.argsort(y_elem[wing_elem])
+y_wing = y_elem[wing_elem][order]
 
-print("\nd(peak WRBM) / d(m_cs), by component:")
-for group, name in enumerate(("wing", "fuselage", "tail")):
-    diag = jnp.diagonal(m_cs_grad[0, group])
-    print(f"  {name:9s}", {lbl: f"{v:.3e}" for lbl, v in zip(component_labels, diag)})
+d_wrbm_d_bending = k_cs_grad[0, wing_elem, 4, 4][order]
+d_wrbm_d_torsion = k_cs_grad[0, wing_elem, 3, 3][order]
+d_wrbm_d_mass = jnp.trace(m_cs_grad[0, wing_elem, :3, :3], axis1=1, axis2=2)[order]
 
-print("\nd(peak WRBM) / d(m_lumped):")
-print(" ", {lbl: f"{v:.3e}" for lbl, v in zip(component_labels, jnp.diagonal(m_lumped_grad[0, 0]))})</div>
+fig, axes = plt.subplots(3, 1, sharex=True, figsize=(6.0, 7.5))
+for ax, sens, label in zip(
+        axes,
+        (d_wrbm_d_bending, d_wrbm_d_torsion, d_wrbm_d_mass),
+        (
+                "OOP bending stiffness\nd(WRBM)/d k_cs[4, 4]",
+                "Torsional stiffness\nd(WRBM)/d k_cs[3, 3]",
+                "Mass per unit length\nd(WRBM)/d m_cs[0:3, 0:3]",
+        ),
+):
+    ax.plot(y_wing, sens, marker="o", markersize=3)
+    ax.axhline(0.0, color="k", linewidth=0.5)
+    ax.set_ylabel(label)
+axes[0].set_title(f"Spanwise sensitivity of the peak WRBM at t = {float(t[i_star]):.2f} s")
+axes[-1].set_xlabel("Spanwise position, m")
+fig.tight_layout()
+plt.show()
+</div>
 </div>
 </div>
 </div>

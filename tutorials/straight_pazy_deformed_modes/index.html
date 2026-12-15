@@ -2669,7 +2669,7 @@ u_inf_mags = jnp.sqrt(q_inf * 2.0 / rho)  # velocity magnitudes corresponding to
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="n">wing</span> <span class="o">=</span> <span class="n">generate_pazy_wing</span><span class="p">(</span>
     <span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span>
-        <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>  <span class="c1"># whilst this is zero, we overwrite it for every instance</span>
+        <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">40.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>
         <span class="n">rho</span><span class="o">=</span><span class="n">rho</span><span class="p">,</span>
         <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">),</span>
@@ -2684,7 +2684,7 @@ u_inf_mags = jnp.sqrt(q_inf * 2.0 / rho)  # velocity magnitudes corresponding to
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-4">wing = generate_pazy_wing(
     flowfield=ConstantFlowField(
-        u_inf=jnp.array([0.0, 0.0, 0.0]),  # whilst this is zero, we overwrite it for every instance
+        u_inf=jnp.array([40.0, 0.0, 0.0]),
         rho=rho,
         relative_motion=True,
     ),

@@ -2647,6 +2647,8 @@ m_tip = 2.0</div>
     <span class="n">m_star</span><span class="o">=</span><span class="mi">80</span><span class="p">,</span>
     <span class="n">node_multiplier</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="c1"># cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size</span>
+<span class="k">case</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">batch_size</span> <span class="o">=</span> <span class="mi">64</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-3">case = generate_swept_pazy_wing(
     flowfield=ConstantFlowField(
@@ -2660,7 +2662,9 @@ m_tip = 2.0</div>
     m=8,
     m_star=80,
     node_multiplier=1,
-)</div>
+)
+# cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size
+case.aero.batch_size = 64</div>
 </div>
 </div>
 </div>

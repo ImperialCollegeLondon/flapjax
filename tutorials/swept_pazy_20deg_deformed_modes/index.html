@@ -2680,7 +2680,7 @@ u_inf_mags = jnp.linspace(1e-3, 70.0, n_vel)  # velocity sweep</div>
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="n">swept_models</span> <span class="o">=</span> <span class="p">[</span><span class="n">generate_swept_pazy_wing</span><span class="p">(</span><span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span>
-    <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>  <span class="c1"># whilst this is zero, we overwrite it for every instance</span>
+    <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">40.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>  <span class="c1"># magnitude sets dt only, we overwrite u_inf for every instance</span>
     <span class="n">rho</span><span class="o">=</span><span class="n">rho</span><span class="p">,</span>
     <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">),</span>
@@ -2691,7 +2691,7 @@ u_inf_mags = jnp.linspace(1e-3, 70.0, n_vel)  # velocity sweep</div>
     <span class="n">m_star</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span>
     <span class="n">node_multiplier</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
     <span class="n">generate_pazy_wing</span><span class="p">(</span><span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span>
-        <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>
+        <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">40.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>
         <span class="n">rho</span><span class="o">=</span><span class="n">rho</span><span class="p">,</span>
         <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">),</span>
@@ -2699,9 +2699,13 @@ u_inf_mags = jnp.linspace(1e-3, 70.0, n_vel)  # velocity sweep</div>
         <span class="n">m</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
         <span class="n">m_star</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span>
         <span class="n">node_multiplier</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">sweep</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="mf">20.0</span><span class="p">),</span> <span class="p">)]</span>
+
+<span class="c1"># cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size</span>
+<span class="k">for</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">swept_models</span><span class="p">:</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">batch_size</span> <span class="o">=</span> <span class="mi">64</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-4">swept_models = [generate_swept_pazy_wing(flowfield=ConstantFlowField(
-    u_inf=jnp.array([0.0, 0.0, 0.0]),  # whilst this is zero, we overwrite it for every instance
+    u_inf=jnp.array([40.0, 0.0, 0.0]),  # magnitude sets dt only, we overwrite u_inf for every instance
     rho=rho,
     relative_motion=True,
 ),
@@ -2712,14 +2716,18 @@ u_inf_mags = jnp.linspace(1e-3, 70.0, n_vel)  # velocity sweep</div>
     m_star=40,
     node_multiplier=1),
     generate_pazy_wing(flowfield=ConstantFlowField(
-        u_inf=jnp.array([0.0, 0.0, 0.0]),
+        u_inf=jnp.array([40.0, 0.0, 0.0]),
         rho=rho,
         relative_motion=True,
     ),
         aoa=alpha,
         m=12,
         m_star=40,
-        node_multiplier=1, sweep=jnp.deg2rad(20.0), )]</div>
+        node_multiplier=1, sweep=jnp.deg2rad(20.0), )]
+
+# cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size
+for model in swept_models:
+    model.aero.batch_size = 64</div>
 </div>
 </div>
 </div>

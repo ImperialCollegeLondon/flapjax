@@ -10113,7 +10113,7 @@ be used by the adjoint sweep.</p>
                 <span class="sa">f</span><span class="s2">"i_ts_adjoint_range end (</span><span class="si">{</span><span class="n">i_ts_end_adj</span><span class="si">}</span><span class="s2">) must be &gt;= start "</span>
                 <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">i_ts_start_adj_</span><span class="si">}</span><span class="s2">)"</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="n">i_ts_start_adj_</span><span class="p">,</span> <span class="n">i_ts_end_adj</span>
+        <span class="k">return</span> <span class="n">i_ts_start_adj_</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">i_ts_end_adj</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_step_has_nonzero_grad</span><span class="p">(</span><span class="n">i_ts</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
         <span class="n">full_states_i</span> <span class="o">=</span> <span class="n">get_full_states</span><span class="p">(</span><span class="n">i_ts</span><span class="p">)</span>

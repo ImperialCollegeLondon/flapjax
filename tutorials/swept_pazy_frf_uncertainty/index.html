@@ -3013,6 +3013,8 @@ leading-edge frequency-corrected tip mass, 16 lumped-mass keypoints, <code>node_
         <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">)</span>
+<span class="c1"># cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size</span>
+<span class="n">base_wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">batch_size</span> <span class="o">=</span> <span class="mi">64</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">apply_dv</span><span class="p">(</span><span class="n">wing</span><span class="p">:</span> <span class="n">CoupledAeroelastic</span><span class="p">,</span> <span class="n">m_lumped</span><span class="p">:</span> <span class="n">Array</span><span class="p">,</span> <span class="n">k_cs</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -3094,6 +3096,8 @@ base_wing: CoupledAeroelastic = generate_swept_pazy_wing(
         relative_motion=True,
     ),
 )
+# cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size
+base_wing.aero.batch_size = 64
 
 
 def apply_dv(wing: CoupledAeroelastic, m_lumped: Array, k_cs: Array) -&gt; None:

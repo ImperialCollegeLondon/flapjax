@@ -2674,13 +2674,13 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">make_wing</span><span class="p">(</span><span class="n">case</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"swept"</span><span class="p">,</span> <span class="s2">"straight_rotated"</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">CoupledAeroelastic</span><span class="p">:</span>
     <span class="n">flowfield</span> <span class="o">=</span> <span class="n">ConstantFlowField</span><span class="p">(</span>
-        <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>  <span class="c1"># overwritten per velocity in eigs_at_velocity</span>
+        <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>  <span class="c1"># sets dt and the wake spacing; u_inf set per velocity in eigs_at_velocity</span>
         <span class="n">rho</span><span class="o">=</span><span class="mf">1.225</span><span class="p">,</span>
         <span class="n">relative_motion</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">match</span> <span class="n">case</span><span class="p">:</span>
         <span class="k">case</span> <span class="s2">"swept"</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">generate_swept_pazy_wing</span><span class="p">(</span>
+            <span class="n">wing</span> <span class="o">=</span> <span class="n">generate_swept_pazy_wing</span><span class="p">(</span>
                 <span class="n">flowfield</span><span class="o">=</span><span class="n">flowfield</span><span class="p">,</span>
                 <span class="n">aoa</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span>
                 <span class="n">tip_mass</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -2690,7 +2690,7 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
                 <span class="n">sweep_angle</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">case</span> <span class="s2">"straight_rotated"</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">generate_pazy_wing</span><span class="p">(</span>
+            <span class="n">wing</span> <span class="o">=</span> <span class="n">generate_pazy_wing</span><span class="p">(</span>
                 <span class="n">flowfield</span><span class="o">=</span><span class="n">flowfield</span><span class="p">,</span>
                 <span class="n">aoa</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span>
                 <span class="n">m</span><span class="o">=</span><span class="n">m</span><span class="p">,</span>
@@ -2702,16 +2702,19 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
             <span class="p">)</span>
         <span class="k">case</span><span class="w"> </span><span class="k">_</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown sweep case: </span><span class="si">{</span><span class="n">case</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="c1"># cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size</span>
+    <span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">batch_size</span> <span class="o">=</span> <span class="mi">64</span>
+    <span class="k">return</span> <span class="n">wing</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-3">def make_wing(case: Literal["swept", "straight_rotated"]) -&gt; CoupledAeroelastic:
     flowfield = ConstantFlowField(
-        u_inf=jnp.array([0.0, 0.0, 0.0]),  # overwritten per velocity in eigs_at_velocity
+        u_inf=jnp.array([30.0, 0.0, 0.0]),  # sets dt and the wake spacing; u_inf set per velocity in eigs_at_velocity
         rho=1.225,
         relative_motion=True,
     )
     match case:
         case "swept":
-            return generate_swept_pazy_wing(
+            wing = generate_swept_pazy_wing(
                 flowfield=flowfield,
                 aoa=alpha,
                 tip_mass=None,
@@ -2721,7 +2724,7 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
                 sweep_angle=20,
             )
         case "straight_rotated":
-            return generate_pazy_wing(
+            wing = generate_pazy_wing(
                 flowfield=flowfield,
                 aoa=alpha,
                 m=m,
@@ -2732,7 +2735,10 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
                 sweep=jnp.deg2rad(10.0),
             )
         case _:
-            raise ValueError(f"Unknown sweep case: {case}")</div>
+            raise ValueError(f"Unknown sweep case: {case}")
+    # cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size
+    wing.aero.batch_size = 64
+    return wing</div>
 </div>
 </div>
 </div>

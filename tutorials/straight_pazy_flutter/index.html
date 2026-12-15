@@ -2645,7 +2645,7 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">make_wing</span><span class="p">(</span><span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Array</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">generate_pazy_wing</span><span class="p">(</span>
+    <span class="n">wing</span> <span class="o">=</span> <span class="n">generate_pazy_wing</span><span class="p">(</span>
         <span class="n">flowfield</span><span class="o">=</span><span class="n">ConstantFlowField</span><span class="p">(</span>
             <span class="n">u_inf</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">u_inf_mags</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>  <span class="c1"># placeholder; per-case velocity set below</span>
             <span class="n">rho</span><span class="o">=</span><span class="mf">1.225</span><span class="p">,</span>
@@ -2659,9 +2659,12 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
         <span class="n">variable_disc_wake</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">sweep</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="c1"># cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size</span>
+    <span class="n">wing</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">batch_size</span> <span class="o">=</span> <span class="mi">64</span>
+    <span class="k">return</span> <span class="n">wing</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-3">def make_wing(alpha: float | Array):
-    return generate_pazy_wing(
+    wing = generate_pazy_wing(
         flowfield=ConstantFlowField(
             u_inf=jnp.array([u_inf_mags[0], 0.0, 0.0]),  # placeholder; per-case velocity set below
             rho=1.225,
@@ -2674,7 +2677,10 @@ norm = Normalize(vmin=float(u_inf_mags.min()), vmax=float(u_inf_mags.max()))</di
         skin=True,
         variable_disc_wake=True,
         sweep=0.0,
-    )</div>
+    )
+    # cap the AIC vectorisation; the automatic batch size fully vectorises a grid of this size
+    wing.aero.batch_size = 64
+    return wing</div>
 </div>
 </div>
 </div>

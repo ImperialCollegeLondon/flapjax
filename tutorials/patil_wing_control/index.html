@@ -2805,7 +2805,7 @@ zero_force_dof = prescribed_dofs_static[2]</div>
 <span class="p">)</span>
 
 <span class="c1"># print the inclination angle to console</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Inclination angle: </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">rad2deg</span><span class="p">(</span><span class="n">trim_vars</span><span class="o">.</span><span class="n">trim_angles</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]))</span><span class="si">:</span><span class="s2">.02f</span><span class="si">}</span><span class="s2"> degrees"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Incidence angle: </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">rad2deg</span><span class="p">(</span><span class="n">trim_vars</span><span class="o">.</span><span class="n">trim_angles</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]))</span><span class="si">:</span><span class="s2">.02f</span><span class="si">}</span><span class="s2"> degrees"</span><span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-4"># run the trim
 trimmed_sol, trim_vars = coupled_system.trim(
@@ -2818,7 +2818,7 @@ trimmed_sol, trim_vars = coupled_system.trim(
 )
 
 # print the inclination angle to console
-print(f"Inclination angle: {float(jnp.rad2deg(trim_vars.trim_angles["y"])):.02f} degrees")</div>
+print(f"Incidence angle: {float(jnp.rad2deg(trim_vars.trim_angles["y"])):.02f} degrees")</div>
 </div>
 </div>
 </div>
