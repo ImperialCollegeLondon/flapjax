@@ -3,12 +3,14 @@ from pathlib import Path
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.aero.data_structures import GridDiscretisation
-from flapjax.aero.flowfields import ConstantFlowField
-from flapjax.aero.utils import make_rectangular_grid
-from flapjax.aero.uvlm import UVLM
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.structure import BeamStructure
+from flapjax import (
+    UVLM,
+    BeamStructure,
+    ConstantFlowField,
+    CoupledAeroelastic,
+    GridDiscretisation,
+    make_rectangular_grid,
+)
 
 K_CS_DEFAULT = jnp.diag(jnp.array((1e6, 1e6, 1e6, 4e2, 4e2, 4e2)))
 M_CS_DEFAULT = jnp.diag(jnp.array((1.0, 1.0, 1.0, 1.0, 1.0, 1.0)))

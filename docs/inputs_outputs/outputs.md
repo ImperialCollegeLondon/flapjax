@@ -29,21 +29,23 @@ These classes are used for a range of problems:
   `(n_tstep, m, n)`.
   We can extract a single snapshot from a batched trajectory using `case[i_ts]`, which returns a dynamic snapshot.
 
-Use `.is_dynamic` and `.is_batched` to tell which type of solution you have at runtime.
+Use the `.is_dynamic` and `.is_batched` properties to tell which type of solution you have at runtime.
 
 ```python
 static_result = wing.static_solve(prescribed_dofs=tuple(range(6)))
-static_result.is_dynamic()  # False
-static_result.is_batched()  # False
+static_result.is_dynamic  # False
+static_result.is_batched  # False
 
 dynamic_result = wing.dynamic_solve(init_case=static_result, n_tstep=100)
-dynamic_result.is_batched()  # True
-dynamic_result.is_dynamic()  # True
+dynamic_result.is_batched  # True
+dynamic_result.is_dynamic  # True
 
 snapshot = dynamic_result[50]  # extract the timestep index 50 snapshot from the batched trajectory
-snapshot.is_batched()  # False
-snapshot.is_dynamic()  # True
+snapshot.is_batched  # False
+snapshot.is_dynamic  # True
 ```
+
+`AeroCase` carries only `.is_batched`, as the aerodynamic solution has no separate static/dynamic distinction.
 
 ---
 
@@ -95,7 +97,7 @@ used as the root instead.
 |----------------------------------|-------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `t`                              | scalar or `(n_tstep,)`        | Time.                                                                                                                                                                              |
 | `i_ts`                           | `int` or `None`               | Timestep index.                                                                                                                                                                    |
-| `prescribed_dofs` / `.free_dofs` | `tuple[int, ...]`             | Degree of freedom indices (of `n_nodes * 6`) that were removed vs. solved.                                                                                                         |      |
+| `prescribed_dofs` / `.free_dofs` | `tuple[int, ...]`             | Degree of freedom indices (of `n_nodes * 6`) that were removed vs. solved.                                                                                                         |
 | `thrust`                         | `dict[str, Array]`            | Named thrust magnitude(s), matching the `thrust_nodes` passed to `BeamStructure`.                                                                                                  |
 | `local`                          | `bool`                        | Frame flag — see below.                                                                                                                                                            |
 | `constraint_data`                | `dict[str, dict[str, Array]]` | Per-named-constraint derived quantities, (see [Inputs](inputs.md#constraints)). For `MultibodyHinge` / `GroundedHinge` this is `{"angle": Array}` — the hinge rotation in radians. |
@@ -119,7 +121,8 @@ in each node's local frame of reference:
 - `a`
 
 This is because the solver naturally expresses these values in their local frame. Call `.to_global()` on the solution
-object to rotate these properties into the global/inertial frame, or `.to_local()` to reverse it. Nodal position and
+object to rotate these properties into the global/inertial frame, or `.to_local()` to reverse it. Both act in place on
+the case and warn if it is already in the requested frame. Nodal position and
 orientation are always in the
 global frame.
 
@@ -128,13 +131,13 @@ global frame.
 ## 5. Aerodynamic outputs — `AeroCase`
 
 Every field below is per-surface — an `ArrayList` of length `n_surf`, ordered the same as `surf_b_names`. For example,
-to access the bound circulation of the first aerodynamic surface we use `AeroCase.gamma_b[0]`, The following property
+to access the bound circulation of the first aerodynamic surface we use `AeroCase.gamma_b[0]`. The following property
 shapes are given per surface:
 
 | Field         | Shape (per surface) | Meaning                                                                                                                                                                   |
 |---------------|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `zeta_b`      | `(m+1, n+1, 3)`     | Bound-grid coordinates in the global frame..                                                                                                                              |
-| `zeta_b_dot`  | `(m+1, n+1_n, 3)`   | Bound grid vertex velocities.                                                                                                                                             |
+| `zeta_b`      | `(m+1, n+1, 3)`     | Bound grid vertex coordinates in the global frame.                                                                                                                        |
+| `zeta_b_dot`  | `(m+1, n+1, 3)`     | Bound grid vertex velocities.                                                                                                                                             |
 | `zeta_w`      | `(m_star, n+1, 3)`  | Wake grid vertex coordinates.                                                                                                                                             |
 | `gamma_b`     | `(m, n)`            | Bound panel circulation strength.                                                                                                                                         |
 | `gamma_w`     | `(m_star, n)`       | Wake panel circulation strength.                                                                                                                                          |
@@ -187,21 +190,19 @@ We use the VTK file format for visualisation of the 3D structural and aerodynami
 ParaView. These files can be written by calling the `.plot(...)` methods on solution objects:
 
 - `StructureCase.plot(...)` — Plot the deformed beam. Writes a single `.vtu` for a static case, or a `.pvd` +
-  per-timestep `.vtu` series for a
-  batched case..
+  per-timestep `.vtu` series for a batched case.
 - `AeroCase.plot(...)` — Plots the aerodynamic grid. Writes per-surface `.vts` grids for a single timestep, or a
-  `.pvd` + per-timestep `.vts` for a batched case.
-  series.
+  `.pvd` + per-timestep `.vts` series for a batched case.
 - `AeroelasticCase.plot(...)` — calls both of the above.
 
 All VTK output (`.vtu`, `.vts`, `.pvd`) is intended for ParaView. Batched results are stitched into a single `.pvd`
 collection so the whole time series opens and animates in one step.
 
 It can often be handy to visualise the reference configuration when creating a model, to ensure that for example the
-connectivity is correct. This can easily be done by using the `.get_reference()` method to get a solution object
-representing the reference configuration, and then calling `.plot(...)` on that.
+connectivity is correct. This can easily be done by using the `.reference_configuration()` method to get a solution
+object representing the reference configuration, and then calling `.plot(...)` on that.
 
 ```python
 # plot the reference configuration to paraview
-wing.get_reference().plot("plot_dir/")  
+wing.reference_configuration().plot("plot_dir/")
 ```

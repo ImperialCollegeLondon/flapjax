@@ -19,7 +19,7 @@ The structural beam model. All constructor arguments are parameters that remain 
 
 ```python
 from jax import numpy as jnp
-from flapjax.structure import BeamStructure
+from flapjax import BeamStructure
 
 beam = BeamStructure(
     # required arguments
@@ -67,14 +67,14 @@ beam = BeamStructure(
 | `alpha_m`                     | `float`                                               | `0.0`                | Mass-proportional Rayleigh damping coefficient.                                                                                                                                                                      |
 | `beta_k`                      | `float`                                               | `0.0`                | Stiffness-proportional Rayleigh damping coefficient.                                                                                                                                                                 |
 | `struct_convergence_settings` | `ConvergenceSettings`                                 | See below            | Convergence tolerances and maximum iterations for the structural Newton loop.                                                                                                                                        |
-| `constraints`                 | Dictionary of `constraint_name: Constraint` or `None` | `None`               | Introduce constraints into the system, such as hinges between bodies, or attach to a spring-dampter. (see [Constraints](#constraints)).                                                                              |
+| `constraints`                 | Dictionary of `constraint_name: Constraint` or `None` | `None`               | Introduce constraints into the system, such as hinges between bodies, or attach to a spring-damper (see [Constraints](#constraints)).                                                                                |
 
 ### Convergence settings
 
 Both the structural loop and the FSI loop use `ConvergenceSettings`:
 
 ```python
-from flapjax.utils.data_structures import ConvergenceSettings
+from flapjax import ConvergenceSettings
 
 settings = ConvergenceSettings(
     max_n_iter=25,
@@ -116,7 +116,7 @@ For instance, the following would create a double pendulum, with the root node (
 middle node (index 10) being the middle hinge, where both hinges are free to rotate about the y-axis.
 
 ```python
-from flapjax.structure.constraints import MultibodyHinge, GroundedHinge
+from flapjax import GroundedHinge, MultibodyHinge
 
 beam = BeamStructure(
     ...,
@@ -134,8 +134,7 @@ beam = BeamStructure(
 The aerodynamic model is an unsteady vortex lattice method with arbitrary numbers of lifting surfaces.
 
 ```python
-from flapjax.aero.uvlm import UVLM
-from flapjax.aero.data_structures import GridDiscretisation
+from flapjax import UVLM, GridDiscretisation
 
 uvlm = UVLM(
     # required arguments
@@ -150,7 +149,7 @@ uvlm = UVLM(
     free_wake=False,
     gamma_dot_relaxation=0.7,
     include_unsteady_force=True,
-    batch_size=64,
+    batch_size=None,
     polar_data=None,
     polar_function=None,
     polar_circulation_scale=0.0,
@@ -208,7 +207,7 @@ gd_wing = GridDiscretisation(m=10, n=20, m_star=40, exclude_edge=(True, False)) 
 
 | Parameter                 | Type                         | Default              | Description                                                                                                                                                                                                                                                                                |
 |---------------------------|------------------------------|----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `variable_wake_disc`      | `bool`                       | `False`              | Allow non-uniform wake panel spacing (set via `delta_w` design variable). With a suitable `delta_w`, this can noticably reduce problem size by using larger wake panels far downstream.                                                                                                    |
+| `variable_wake_disc`      | `bool`                       | `False`              | Allow non-uniform wake panel spacing (set via `delta_w` design variable). With a suitable `delta_w`, this can noticeably reduce problem size by using larger wake panels far downstream.                                                                                                   |
 | `mirror_point`            | `(3,)` or `None`             | `None`               | Point on the (optional) aerodynamic symmetry plane. Both `mirror_point` and `mirror_normal` must be provided together, or both `None`.                                                                                                                                                     |
 | `mirror_normal`           | `(3,)` or `None`             | `None`               | Normal vector of the symmetry plane.                                                                                                                                                                                                                                                       |
 | `kernel`                  | `KernelFunction` or `None`   | `None` (Biot-Savart) | Custom Biot-Savart kernel for computing induced velocities. This should almost always be left to the Biot-Savart kernel.                                                                                                                                                                   |
@@ -216,9 +215,9 @@ gd_wing = GridDiscretisation(m=10, n=20, m_star=40, exclude_edge=(True, False)) 
 | `free_wake`               | `bool`                       | `False`              | Include self-induced velocity in wake propagation. Generally does not have a large impact on results, and increases computational cost.                                                                                                                                                    |
 | `gamma_dot_relaxation`    | `float`                      | `0.7`                | Low-pass filter parameter for the time derivative of circulation, where larger values result in more damping.                                                                                                                                                                              |
 | `include_unsteady_force`  | `bool`                       | `True`               | Include unsteady forcing contributions due to the circulation time derivative term.                                                                                                                                                                                                        |
-| `batch_size`              | `int` or `None`              | `64`                 | Batch size for vectorised AIC computations. Larger values may be faster, but use more memory. `None` is equivalent to a full `vmap`.                                                                                                                                                       |
+| `batch_size`              | `int` or `None`              | `None` (automatic)   | Batch size for vectorised AIC computations. Larger values may be faster, but use more memory. `None` sizes the batch automatically, vectorising over every target point at once unless that would exceed `flapjax.aero.aic.AIC_BATCH_BYTES`.                                               |
 | `polar_function`          | Sequence or `None`           | `None`               | Sequence of polar functions, one per aerodynamic surface. These map f(alpha, database) -> cl, cd, cm at the quarter chord. Individual entries can be set to `None` to have no polar correction for a single surface, or the full input can be `None` for no polar corections on the model. |
-| `polar_data`              | Sequence or `None`           | `None`               | Database of polar data per aerodynamic surface with arbitrary type. `None` disables polar correction for all surfaces; set entry int he sequence to `None`to disable polar corrections for a single surface.                                                                               |
+| `polar_data`              | Sequence or `None`           | `None`               | Database of polar data per aerodynamic surface with arbitrary type. `None` disables polar correction for all surfaces; set an entry in the sequence to `None` to disable polar corrections for a single surface.                                                                           |
 | `polar_circulation_scale` | `float`                      | `0.0`                | Factor in `[0, 1]` controlling how much of the polar lift correction is applied to the bound circulation before it is convected into the wake.                                                                                                                                             |
 
 ---
@@ -228,7 +227,7 @@ gd_wing = GridDiscretisation(m=10, n=20, m_star=40, exclude_edge=(True, False)) 
 Wrap the structure and aero into a coupled system:
 
 ```python
-from flapjax.coupled import CoupledAeroelastic
+from flapjax import CoupledAeroelastic
 
 wing = CoupledAeroelastic(
     structure=beam,
@@ -253,29 +252,54 @@ ConvergenceSettings(
 
 ## 4. Design variables — `set_design_variables`
 
-Design variables are the mutable continuous physical quantities that describe a particular configuration. They are set
-after
-construction and are the quantities that the adjoint machinery can differentiate with respect to. Whilst this here sets
-the design variables for an aeroelastic system, both the structure and aero objects also have their own
-`set_design_variables` methods that can be used independently.
+Design variables are the mutable continuous physical quantities that describe a particular configuration, and are the
+quantities that the adjoint machinery can differentiate with respect to. Whilst this here sets the design variables for
+an aeroelastic system, both the structure and aero objects also have their own `set_design_variables` methods that can
+be used independently.
 
 ```python
 wing.set_design_variables(
-    # required
+    # a complete case needs at least these
     coords=...,
     k_cs=...,
     m_cs=...,
-    m_lumped=None,
     dt=...,
     flowfield=...,
     zeta_b0=...,
-    # optional
+    # the rest describe optional features
+    m_lumped=None,
     delta_w=None,
     thrust_reference=None,
     orientation_euler=None,
     cs_angles_reference=None,
 )
 ```
+
+### Changing design variables
+
+Every design variable is keyword-only and defaults to the sentinel `KEEP`, which reuses whatever the object already
+holds. A sweep therefore only needs to pass the quantities that actually vary:
+
+```python
+from flapjax import ConstantFlowField
+
+for u in velocities:
+    # everything except the flow field keeps the value it already has
+    wing.set_design_variables(flowfield=ConstantFlowField(u_inf=u, rho=1.225, relative_motion=True))
+    results.append(wing.static_solve(prescribed_dofs=tuple(range(6))))
+```
+
+`None` is a value in its own right and never means "leave unchanged" — `m_cs=None` requests zero element mass,
+`m_lumped=None` removes any lumped masses, `delta_w=None` requests a uniform wake discretisation, and
+`cs_angles_reference=None` removes any control surfaces.
+
+Two further forms are available:
+
+- The same design variables can be passed straight to the `BeamStructure`, `UVLM` and `CoupledAeroelastic`
+  constructors as keyword arguments, which calls `set_design_variables` during construction and returns a case that is
+  immediately solvable.
+- `with_design_variables(...)` resolves the same arguments against a copy and returns it, leaving the original
+  untouched. Use this where mutating a shared case would be unsafe, such as inside a `vmap` or an optimiser loop.
 
 ### Structure design variables
 
@@ -290,20 +314,20 @@ wing.set_design_variables(
 
 ### Aero design variables
 
-| Parameter             | Shape                         | Description                                                                                                                                                                                                                                                 |
-|-----------------------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `dt`                  | scalar                        | Time step length. A common choice is `chord / (u_inf * M)` for `M` chordwise panels                                                                                                                                                                         |u_inf| * m)`. |
-| `flowfield`           | `FlowField`                   | Flow field object defining background velocity as a function of space and time.                                                                                                                                                                             |
-| `zeta_b0`             | `(n_surf,)(m+1, n+1, 3)`      | Local aerodynamic grid coordinates for each surface. Can be a single `Array` for one surface or an `ArrayList`/`Sequence` for multiple surfaces, each of shape `(m+1, n+1, 3)`. The chordwise coordinates should be ordered starting from the leading edge. |
-| `delta_w`             | per-surface `Array` or `None` | Non-uniform wake segment lengths. Only used when `variable_wake_disc=True`.                                                                                                                                                                                 |
-| `cs_angles_reference` | `dict[str, Array]` or `None`  | Reference control-surface angles.                                                                                                                                                                                                                           |
+| Parameter             | Shape                         | Description                                                                                                                                                                                                                                                                                |
+|-----------------------|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `dt`                  | scalar                        | Time step length. This is not free: it must match the chordwise panel length divided by the freestream speed, `chord / (m * norm(u_inf))`, or the wake convection is inconsistent with the bound grid and the solve diverges. Halve the time step by doubling `m`, not by overriding `dt`. |
+| `flowfield`           | `FlowField`                   | Flow field object defining background velocity as a function of space and time.                                                                                                                                                                                                            |
+| `zeta_b0`             | `(n_surf,)(m+1, n+1, 3)`      | Local aerodynamic grid coordinates for each surface. Can be a single `Array` for one surface or an `ArrayList`/`Sequence` for multiple surfaces, each of shape `(m+1, n+1, 3)`. The chordwise coordinates should be ordered starting from the leading edge.                                |
+| `delta_w`             | per-surface `Array` or `None` | Non-uniform wake segment lengths. Only used when `variable_wake_disc=True`.                                                                                                                                                                                                                |
+| `cs_angles_reference` | `dict[str, Array]` or `None`  | Reference control-surface angles.                                                                                                                                                                                                                                                          |
 
 ### Flow fields
 
 Flow field objects define the background velocity at any point in space and time.
 
 ```python
-from flapjax.aero.flowfields import ConstantFlowField, OneMinusCosineFlowField
+from flapjax import ConstantFlowField, OneMinusCosineFlowField
 ```
 
 **`ConstantFlowField`** — uniform steady flow:
@@ -313,6 +337,7 @@ from flapjax.aero.flowfields import ConstantFlowField, OneMinusCosineFlowField
 | `u_inf`           | `(3,)`  | Freestream velocity vector.                                                             |
 | `rho`             | `float` | Air density.                                                                            |
 | `relative_motion` | `bool`  | `True` if the air moves past a fixed wing; `False` if the wing moves through still air. |
+| `mach`            | `float` | Freestream Mach number, applying a Prandtl–Glauert correction. Defaults to 0.           |
 
 **`OneMinusCosineFlowField`** — steady flow plus a 1-cos gust:
 
@@ -326,24 +351,50 @@ from flapjax.aero.flowfields import ConstantFlowField, OneMinusCosineFlowField
 | `gust_travel_direction`    | `(3,)` or `None` | Direction the gust travels. Defaults to freestream direction.             |
 | `gust_amplitude_direction` | `(3,)` or `None` | Direction the gust acts. Defaults to `(0, 0, 1)`.                         |
 | `gust_x0`                  | `(3,)` or `None` | Spatial origin of the gust leading edge at `t=0`. Defaults to the origin. |
+| `mach`                     | `float`          | As above.                                                                 |
+
+Both take an optional `mach`, which applies the Prandtl–Glauert compressibility correction described in the
+[UVLM theory page](../theory/uvlm.md#compressibility-correction-prandtl-glauert).
+
+### Frequency-domain flow fields
+
+Frequency-domain gust analysis (`LinearCoupled.frf`) takes a `FrequencyFlowField` rather than a `FlowField`, which
+supplies a turbulence power spectral density instead of a velocity field in space and time. Passing `None` instead
+returns the raw transfer function.
+
+```python
+from flapjax import ContinuousCosineFlowField, DrydenFlowField, VonKarmanFlowField
+```
+
+| Class                                              | Description                                                   |
+|----------------------------------------------------|---------------------------------------------------------------|
+| `VonKarmanFlowField(sigma, length_scale, u_inf)`   | Von Kármán continuous turbulence spectrum.                    |
+| `DrydenFlowField(sigma, length_scale, u_inf)`      | Dryden continuous turbulence spectrum.                        |
+| `ContinuousCosineFlowField(gust_amplitude, u_inf)` | Continuous cosine gust of fixed amplitude, flat in frequency. |
+
+where `sigma` is the RMS gust velocity in m/s, `length_scale` is the turbulence scale length in m, and `u_inf` is the
+freestream speed in m/s.
 
 ### Aerodynamic grid helper
 
 For simple rectangular planforms, a utility function generates the local grid coordinates:
 
 ```python
-from flapjax.aero.utils import make_rectangular_grid
+from flapjax import make_rectangular_grid
 
 grid = make_rectangular_grid(m=10, n=20, chord=1.0, ea=0.25)
 # returns shape (m+1, n+1, 3)
 ```
 
-| Parameter | Type    | Description                                                                         |
-|-----------|---------|-------------------------------------------------------------------------------------|
-| `m`       | `int`   | Chordwise panels.                                                                   |
-| `n`       | `int`   | Spanwise panels.                                                                    |
-| `chord`   | `float` | Chord length.                                                                       |
-| `ea`      | `float` | Elastic axis location as a fraction of chord (0 = leading edge, 1 = trailing edge). |
+| Parameter                    | Type                   | Description                                                                                                                                               |
+|------------------------------|------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `m`                          | `int`                  | Chordwise panels.                                                                                                                                         |
+| `n`                          | `int`                  | Spanwise panels.                                                                                                                                          |
+| `chord`                      | `float`                | Chord length.                                                                                                                                             |
+| `ea`                         | `float`                | Elastic axis location as a fraction of chord (0 = leading edge, 1 = trailing edge).                                                                       |
+| `camber_line`                | `(x/c, z/c)` or `None` | Mean camber line as a pair of equal-length vectors giving camber height at chordwise stations, `x/c` running 0 to 1. `None` (default) gives a flat plate. |
+| `twist`                      | `float`                | Built-in geometric twist in radians, uniform over the grid. Unlike a beam's `y_vector` twist this changes the panels' incidence. Default 0.               |
+| `quarter_panel_chord_offset` | `bool`                 | Shift the grid aft by a quarter of one panel chord, placing the vertices at the standard VLM offset. Default `True`.                                      |
 
 ---
 
@@ -354,12 +405,14 @@ A minimal cantilever wing with constant spanwise properties:
 ```python
 import jax
 import jax.numpy as jnp
-from flapjax.structure import BeamStructure
-from flapjax.aero.uvlm import UVLM
-from flapjax.aero.data_structures import GridDiscretisation
-from flapjax.aero.flowfields import ConstantFlowField
-from flapjax.aero.utils import make_rectangular_grid
-from flapjax.coupled import CoupledAeroelastic
+from flapjax import (
+    UVLM,
+    BeamStructure,
+    ConstantFlowField,
+    CoupledAeroelastic,
+    GridDiscretisation,
+    make_rectangular_grid,
+)
 
 # geometry and discretisation
 n_nodes = 21  # number of beam nodes - node that this will result in (n_nodes - 1) spanwise panels

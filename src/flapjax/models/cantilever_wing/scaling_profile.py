@@ -15,14 +15,16 @@ import jax
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.aero.flowfields import OneMinusCosineFlowField
-from flapjax.coupled import AeroelasticCase, CoupledAeroelastic
-from flapjax.coupled.data_structures import (
+from flapjax import (
+    AdjointSolverSettings,
+    AeroelasticCase,
     AeroelasticDesignVariables,
     AeroelasticFullStates,
+    ConvergenceSettings,
+    CoupledAeroelastic,
+    OneMinusCosineFlowField,
 )
 from flapjax.models.cantilever_wing.cantilever_wing import generate_cantilever_wing
-from flapjax.utils.data_structures import AdjointSolverSettings, ConvergenceSettings
 
 N_TSTEP: int = (
     30  # evolved timesteps in the short gust case (per-step cost averages over these)

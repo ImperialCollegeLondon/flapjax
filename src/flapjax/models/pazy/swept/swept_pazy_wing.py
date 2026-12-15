@@ -3,8 +3,7 @@ from typing import Literal
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.aero.flowfields import ConstantFlowField, FlowField
-from flapjax.coupled import CoupledAeroelastic
+from flapjax import ConstantFlowField, CoupledAeroelastic, FlowField
 from flapjax.models.pazy.base import generate_generic_pazy_wing
 
 # constant from provided data

@@ -87,12 +87,14 @@ encounter.
 ```python
 import jax.numpy as jnp
 
-from flapjax.aero.data_structures import GridDiscretisation
-from flapjax.aero.flowfields import OneMinusCosineFlowField
-from flapjax.aero.utils import make_rectangular_grid
-from flapjax.aero.uvlm import UVLM
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.structure import BeamStructure
+from flapjax import (
+    UVLM,
+    BeamStructure,
+    CoupledAeroelastic,
+    GridDiscretisation,
+    OneMinusCosineFlowField,
+    make_rectangular_grid,
+)
 
 m, n, m_star = 8, 16, 20  # chordwise, spanwise and wake panel counts
 c_ref, b_ref = 1.0, 6.0  # chord and semi-span, m
@@ -124,7 +126,7 @@ wing.set_design_variables(
     m_cs=jnp.diag(jnp.full(6, 10.0)),  # cross-sectional mass
     m_lumped=None,  # no lumped masses
     dt=dt,
-    flowfield=OneMinusCosineFlowField(  # flowfield object describes the freestrewam
+    flowfield=OneMinusCosineFlowField(  # flowfield object describes the freestream
         u_inf=u_inf,
         rho=1.225,  # freestream density
         relative_motion=True,  # relative motion True means the gust moves
@@ -157,3 +159,15 @@ gust_sol.plot("./gust_outputs")  # write .vtu/.pvd files for ParaView
 An extensive suite of over 300 tests is included to verify the correctness of the code. This checks the numerics, and
 takes over 40 minutes to run on an M2 MacBook Air. Tests can be run with pytest, either against a `flapjax-full`
 install (`pytest --pyargs flapjax`) or from a repository clone (`uv run pytest`).
+
+## Releasing
+
+Releases are driven entirely from GitHub; nothing is published from a local machine.
+
+1. Bump the version in both `pyproject.toml` and `packaging/full/pyproject.toml` — they must match.
+2. Push to `main` and let the test workflow pass.
+3. Draft a new GitHub Release with the tag `vX.Y.Z` (matching the `pyproject.toml` version) targeting `main`, and
+   publish it.
+
+Publishing the release creates the tag, which triggers `publish_pypi.yml`. That workflow re-checks the version,
+builds the `flapjax` wheel, and uploads to PyPI. Documentation redeploys separately from the push to `main`.

@@ -121,6 +121,8 @@ nav:
       - Coupled: reference/coupled.md
       - Algebra: reference/algebra.md
       - Utils: reference/utils.md
+      - Plotting: reference/plotting.md
+      - Models: reference/models.md
   - Theory:
       - theory/index.md
       - Nonlinear beam: theory/beam.md

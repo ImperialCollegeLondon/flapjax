@@ -3,6 +3,7 @@ name: Run tests and coverage
 on:
   push:
     branches: [ "**" ]
+  workflow_dispatch:
   workflow_call:
 
 permissions:

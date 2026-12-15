@@ -7,3 +7,5 @@ Auto-generated from docstrings via [`mkdocstrings`](https://mkdocstrings.github.
 - [Coupled](coupled.md) — static and dynamic aeroelastic solvers
 - [Algebra](algebra.md) — SO (3)/SE (3) Lie-group primitives
 - [Utils](utils.md) — pytree helpers, convergence settings, design variables
+- [Plotting](plotting.md) — VTK/VTU export for ParaView
+- [Models](models.md) — validation and benchmark cases

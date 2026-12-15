@@ -5,15 +5,17 @@ from jax import Array
 from jax import numpy as jnp
 from jax.scipy.spatial.transform import Rotation
 
-from flapjax.aero.data_structures import GridDiscretisation
-from flapjax.aero.flowfields import FlowField
-from flapjax.aero.utils import make_rectangular_grid
-from flapjax.aero.uvlm import UVLM
+from flapjax import (
+    UVLM,
+    BeamStructure,
+    ConvergenceSettings,
+    CoupledAeroelastic,
+    FlowField,
+    GridDiscretisation,
+    make_rectangular_grid,
+    warn,
+)
 from flapjax.algebra.so3 import vec_to_skew
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.structure import BeamStructure
-from flapjax.utils.data_structures import ConvergenceSettings
-from flapjax.utils.print_utils import warn
 
 
 @dataclass

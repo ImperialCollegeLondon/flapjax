@@ -1,13 +1,16 @@
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.aero.data_structures import GridDiscretisation
-from flapjax.aero.flowfields import ConstantFlowField, FlowField
-from flapjax.aero.utils import make_rectangular_grid
-from flapjax.aero.uvlm import UVLM
+from flapjax import (
+    UVLM,
+    BeamStructure,
+    ConstantFlowField,
+    CoupledAeroelastic,
+    FlowField,
+    GridDiscretisation,
+    make_rectangular_grid,
+)
 from flapjax.algebra.so3 import vec_to_skew
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.structure import BeamStructure
 
 SEMI_SPAN = 6.096
 CHORD = 1.8288

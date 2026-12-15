@@ -3,20 +3,22 @@ from collections.abc import Sequence
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.aero.data_structures import GridDiscretisation
-from flapjax.aero.flowfields import ConstantFlowField, FlowField
-from flapjax.aero.utils import add_control_surface, make_rectangular_grid
-from flapjax.aero.uvlm import UVLM
-from flapjax.algebra.array_utils import ArrayList
-from flapjax.algebra.so3 import exp_so3
-from flapjax.coupled import CoupledAeroelastic
-from flapjax.structure import BeamStructure
-from flapjax.structure.constraints import (
+from flapjax import (
+    UVLM,
+    ArrayList,
+    BeamStructure,
+    ConstantFlowField,
+    CoupledAeroelastic,
+    FlowField,
+    GridDiscretisation,
     HardConstraint,
     MultibodyHinge,
+    OptionalJacobians,
     SoftConstraint,
+    add_control_surface,
+    make_rectangular_grid,
 )
-from flapjax.structure.data_structures import OptionalJacobians
+from flapjax.algebra.so3 import exp_so3
 
 
 def generate_simple_hale(

@@ -1,6 +1,6 @@
 # flapjax
 
-**flapjax** (FLexible Adjoint-enabled Panel code in JAX) is a nonlinear aeroelastic solver build using
+**flapjax** (FLexible Adjoint-enabled Panel code in JAX) is a nonlinear aeroelastic solver built using
 Google JAX. It couples:
 
 - **Aerodynamics** - Unsteady Vortex Lattice Method (UVLM)
@@ -45,8 +45,7 @@ users of the expected input and output types for each function.
 ## Installation
 
 Installation is simple, supporting pip installation. It is recommended to install in a virtual environment, with ``uv``
-being the recommended package manager. The following commands will install the package with all dependencies, including
-optional dependencies for development.
+being the recommended package manager.
 
 Recommended installation with ``uv``:
 
@@ -78,7 +77,7 @@ of the key points to note are:
 - We cannot run python routines or use python debugging within JIT-compiled functions. Therefore, we cannot plot during
   analysis, and so all plotting routines for Paraview can only be used once the full solution is complete.
 - Solvers may take a while to start iterating, and look as if they are stuck. JAX traces code to create a computational
-  graph of the function to be JIT-compiled. In exteme cases, this can take a few minutes to compile.
+  graph of the function to be JIT-compiled. In extreme cases, this can take a few minutes to compile.
 - Internal numerics use the `jax.numpy` library, which mostly mirrors the regular `numpy` library. This requires us to
   use jax-type arrays for our inputs/outputs, which are not compatible with regular NumPy arrays in many contexts:
 
@@ -103,11 +102,11 @@ creates the model in the form of a Python object. A common workflow is as follow
    contains all of the information that defines the model (reference coordinates, element stiffness, aerodynamic
    geometry, velocity, etc). Creating this model does not perform any analysis.
 2) Use the model object to perform analysis, which are member functions of the model - many solvers are available. There
-   is no limit to the number of analyses that can be performed on a single model object, as the model object is
-   immutable. These solvers will return a solution object, which contains the results of the analysis, for example
+   is no limit to the number of analyses that can be performed on a single model object, as running a solver never
+   modifies it. These solvers will return a solution object, which contains the results of the analysis, for example
    displacements, aerodynamic forces, etc. We may often use the solution object as an input to another analysis.
    This approach can allow for efficient workflows; for example, reusing a trimmed static solution as the initial
-   condition for a number of dynamic analysis.
+   condition for a number of dynamic analyses.
 3) Extract or plot the desired information from the solution object. It is important to note that by default, flapjax
    will not plot or save any information to disk. There are two ways of extracting information from the solution object:
     - Plotting solutions to Paraview using the ``solution.plot()`` functions.
@@ -116,13 +115,13 @@ creates the model in the form of a Python object. A common workflow is as follow
 
 Python type hinting is used extensively to inform the user of the expected input and output types for each function.
 
-```angular2html
+```python
 # (1) - create the model with some user defined function
 aircraft = create_model(u_inf, rho, ...)
 
-# (2) - perform an analysis; here we show a dynamic aeroelastic solution, initialised at the static equilbrium
+# (2) - perform an analysis; here we show a dynamic aeroelastic solution, initialised at the static equilibrium
 static_solution = aircraft.static_solve(...)  # static aeroelastic analysis
-dynamic_solution = aircraft.dynamic_solve(init_cond=static_solution, ...)  # dynamic aeroelastic analysis
+dynamic_solution = aircraft.dynamic_solve(init_case=static_solution, ...)  # dynamic aeroelastic analysis
 
 # (3) - extract information from the solution object
 node_coords = dynamic_solution.structure.x  # example - get the structural node coordinates from the dynamic solution
@@ -133,7 +132,7 @@ dynamic_solution.plot("plot_dir")  # plot the dynamic solution to the specified 
 ### Computational efficiency
 
 This code is designed to be computationally efficient, and can be run on CPU or GPU hardware. It is important to note
-that whilst the time to solve a problem is almost always faster than equivelant codes (e.g., SHARPy), for small
+that whilst the time to solve a problem is almost always faster than equivalent codes (e.g., SHARPy), for small
 problems, the time to compile the code may be longer than the time to solve the problem. This relative cost can be
 reduced by reusing functions, for example, using the same JIT compilation to run multiple gusts.
 

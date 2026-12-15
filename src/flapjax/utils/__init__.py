@@ -5,13 +5,24 @@ Shared utilities: convergence control, verbosity, and pytree helpers.
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from flapjax.utils.data_structures import ConvergenceSettings, ConvergenceStatus
+    from flapjax.utils.data_structures import (
+        AdjointSolverSettings,
+        ConvergenceSettings,
+        ConvergenceStatus,
+        ModalFilter,
+        ModalOutputSettings,
+        TrimSolverSettings,
+    )
     from flapjax.utils.print_utils import get_verbosity, set_verbosity, verbosity, warn
     from flapjax.utils.utils import KEEP, Keep, keep_or, make_pytree, pytree_clone
 
 _EXPORTS: dict[str, str] = {
+    "AdjointSolverSettings": "flapjax.utils.data_structures",
     "ConvergenceSettings": "flapjax.utils.data_structures",
     "ConvergenceStatus": "flapjax.utils.data_structures",
+    "ModalFilter": "flapjax.utils.data_structures",
+    "ModalOutputSettings": "flapjax.utils.data_structures",
+    "TrimSolverSettings": "flapjax.utils.data_structures",
     "get_verbosity": "flapjax.utils.print_utils",
     "set_verbosity": "flapjax.utils.print_utils",
     "verbosity": "flapjax.utils.print_utils",
@@ -25,9 +36,13 @@ _EXPORTS: dict[str, str] = {
 
 __all__ = [
     "KEEP",
+    "AdjointSolverSettings",
     "ConvergenceSettings",
     "ConvergenceStatus",
     "Keep",
+    "ModalFilter",
+    "ModalOutputSettings",
+    "TrimSolverSettings",
     "get_verbosity",
     "keep_or",
     "make_pytree",

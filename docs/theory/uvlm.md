@@ -2,8 +2,8 @@
 
 We model the aerodynamics using the unsteady vortex lattice method (UVLM), which allows for time domain aerodynamic
 predictions under the assumption of low speed attached flows and enables arbitrary deformations. The UVLM allows for
-lifting aerodynamic bodies to be represented as panels with no thickness. A summany of the numerics is presented here,
-however, are given in more detail by [Katz and Plotkin](https://doi.org/10.1017/CBO9780511810329).
+lifting aerodynamic bodies to be represented as panels with no thickness. A summary of the numerics is presented here;
+they are given in more detail by [Katz and Plotkin](https://doi.org/10.1017/CBO9780511810329).
 
 We here use subscript $\bullet_b$ to denote a bound grid quantity, and $\bullet_w$ to denote a wake property. For a
 given strip on the aerodynamic grid, we can obtain the inertial coordinates and velocities of its $i$-th node as a
@@ -22,7 +22,9 @@ coordinates in the local frame of reference, with a representation of an aerodyn
 This grid is set when setting the design variables of a ``UVLM`` instance with the ``zeta_b0`` input.
 
 ![Representative aerodynamic geometry for the UVLM mapped onto a deformed beam.](../figures/uvlm_grid.png)
-*Representative aerodynamic geometry for the UVLM mapped onto a deformed beam. The local grid coordinates $$*
+*Representative aerodynamic geometry for the UVLM mapped onto a deformed beam. The bound grid $\pmb{\zeta}_b$
+is carried by the beam nodal frames $\mathbf{H}$, with the wake grid $\pmb{\zeta}_w$ shed from its trailing
+edge.*
 
 For the steady vortex lattice method (VLM) problem, the aerodynamic system can be solved by enforcing flow tangential to
 the body at collocation points $\pmb{\zeta}_c$, which are chosen to be at the centre of the aerodynamic panels
@@ -35,7 +37,7 @@ where $\pmb{\mathcal{A}}$ is the aerodynamic influence matrix (AIC), which maps 
 each collocation point; $\mathbf{\Gamma}_b$ is a vector of bound panel circulation strengths, and $\pmb{\nu}_{\infty}$
 is the velocity induced by the freestream at the collocation points. This solution is projected onto the surface
 normals $\mathbf{n}$, which are obtained as a function of the bound grid coordinates $\pmb{\zeta}_b$. As circulation is
-propagated from the training edge of the bound body into the wake to satisfy the Kutta condition, this infers a constant
+propagated from the trailing edge of the bound body into the wake to satisfy the Kutta condition, this infers a constant
 circulation strength along wake streamlines for a steady case. As such, the wake influence can be summed into the
 trailing edge influence in matrix $\pmb{\mathcal{A}}$. This system can be readily solved for $\mathbf{\Gamma}_b$.
 
@@ -113,7 +115,7 @@ of panels to construct a long wake, which can prove expensive. Alternatively, a 
 This allows for wake streamlines to have an arbitrary discretisation, where both the coordinates and circulation
 strengths are shifted downstream before being projected back onto a given discretisation. This allows for larger panels
 far downstream in the wake, which has shown a reduction in computational costs with minimal loss in accuracy. These can
-be toggled by settting ``variable_wake_disc`` when creating a ``UVLM`` instance. When using a variable discretisation,
+be toggled by setting ``variable_wake_disc`` when creating a ``UVLM`` instance. When using a variable discretisation,
 we must set ``delta_w`` when setting the design variables; this is a vector which encodes the length of each wake
 segment, from upstream to downstream.
 

@@ -4,8 +4,7 @@ from jax import Array
 from jax import numpy as jnp
 from jax.scipy.linalg import block_diag
 
-from flapjax.structure import BeamStructure
-from flapjax.structure.constraints import GroundedHinge, MultibodyHinge
+from flapjax import BeamStructure, GroundedHinge, MultibodyHinge
 
 
 def generate_double_pendulum(

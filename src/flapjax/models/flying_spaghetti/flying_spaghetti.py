@@ -1,7 +1,7 @@
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.structure import BeamStructure
+from flapjax import BeamStructure
 
 
 def generate_flying_spaghetti(

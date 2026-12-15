@@ -13,11 +13,14 @@ import jax
 from jax import Array
 from jax import numpy as jnp
 
+from flapjax import (
+    StructureCase,
+    StructureDesignVariables,
+    StructureFullStates,
+    StructureGradsToCompute,
+    set_verbosity,
+)
 from flapjax.models.flying_spaghetti.flying_spaghetti import generate_flying_spaghetti
-from flapjax.structure import StructureDesignVariables, StructureFullStates
-from flapjax.structure.data_structures import StructureCase
-from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.utils.print_utils import set_verbosity
 
 set_verbosity("warning")
 
