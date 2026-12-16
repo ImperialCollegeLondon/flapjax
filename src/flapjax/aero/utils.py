@@ -18,8 +18,11 @@ from flapjax.utils.utils import index_to_arr
 
 type KernelFunction = Callable[[Array, Array], Array]
 
-# function of (alpha, polar_data) -> (cl, cd, cm) for a single surface, where alpha is per-strip
-type PolarFunction = Callable[[Array, Any], tuple[Array, Array, Array]]
+# function of (alpha, polar_data) -> (cl, cd, cm) for a single surface, where alpha is per-strip.
+# Any of the three may be returned as None, which keeps the UVLM's own value for this component
+type PolarFunction = Callable[
+    [Array, Any], tuple[Array | None, Array | None, Array | None]
+]
 
 # Local "spanwise" axis shared by control-surface hinges (add_control_surface) and built-in geometric twist
 # (make_rectangular_grid): both are rotations of the local chord/camber (x, z) section about this axis.
@@ -432,6 +435,29 @@ def compute_steady_forcing(
     return f_steady
 
 
+def strip_sum(f_surf: Array) -> Array:
+    r"""
+    Sum vertex forcing onto spanwise strips so that the strip totals add back up to the surface total.
+
+    :param f_surf: Vertex forcing for one surface, ``(zeta_m, zeta_n, 3)``.
+    :return: Per-strip force, ``(n, 3)`` with ``n = zeta_n - 1``.
+    """
+    return strip_distribute(f_surf).sum(axis=0)
+
+
+def strip_distribute(f_surf: Array) -> Array:
+    r"""
+    Attribute vertex forcing to spanwise strips, keeping the chordwise axis resolved.
+
+    :param f_surf: Vertex forcing for one surface, ``(zeta_m, zeta_n, 3)``.
+    :return: Per-strip forcing at each chordwise station, ``(zeta_m, n, 3)`` with ``n = zeta_n - 1``.
+    """
+    f_strip = neighbour_average(f_surf, axes=1)  # (zeta_m, n, 3)
+    f_strip = f_strip.at[:, 0, :].add(0.5 * f_surf[:, 0, :])
+    f_strip = f_strip.at[:, -1, :].add(0.5 * f_surf[:, -1, :])
+    return f_strip
+
+
 def strip_alpha(
         zeta_b: ArrayList,
         f_steady: ArrayList,
@@ -476,7 +502,7 @@ def strip_alpha(
         e_l = jnp.cross(v_ref, e_s)  # vector in lift direction
         e_l /= jnp.linalg.norm(e_l, axis=-1, keepdims=True)  # make unit vector
 
-        f_strip = neighbour_average(f_surf, axes=1).sum(axis=0)
+        f_strip = strip_sum(f_surf)
         q = 0.5 * rho * v_mag2
 
         # correct from 2 pi / beta lift slope to custom input
@@ -514,7 +540,8 @@ def apply_polar_correction(
         correction for that surface) or an arbitrary data structure.
     :param polar_function: Per-surface function mapping ``(alpha, polar_data) -> (cl, cd, cm)`` about the
         quarter-chord, length ``n_surf``,  where it expects database of the same type as the corresponding entry in
-        ``polar_data``. Set to ``None`` for surfaces with no polar correction.
+        ``polar_data``. Set to ``None`` for surfaces with no polar correction. Any individual coefficient may also
+        be returned as ``None``, in which case the UVLM's own value for that component is kept.
     :param alpha: Optional precomputed per-strip angle of attack, ``(n_surf, )(n_strip,)``. If
         ``None``, computed internally.
     :return: Corrected vertex forcing, ``(n_surf, )(zeta_m, zeta_n, 3)``; per-strip lift scale factors,
@@ -583,19 +610,36 @@ def apply_polar_correction(
         )  # unit vector in flow direction, (n, 3)
         e_d = v_ref / v_mag[:, None]
 
+        qcb = q * c_len * b_len
+
         # sample the polar database via this surface's evaluation function
         assert func is not None
         cl_p, cd_p, cm_p = func(alpha_surf, database)
 
-        # lift scale factor cl_polar / cl_uvlm with cl_uvlm = 2 pi alpha / beta
         cl_uvlm = 2.0 * jnp.pi * alpha_surf / beta
+        if cl_p is None:
+            cl_p = cl_uvlm
+        if cd_p is None or cm_p is None:
+            # the UVLM's own strip resultants, attributed with the edge columns at full weight
+            f_chord = strip_distribute(f_surf)  # (zeta_m, n, 3)
+            if cd_p is None:
+                # streamwise component, which is where the UVLM's induced drag lives
+                cd_p = jnp.sum(f_chord.sum(axis=0) * e_d, axis=-1) / qcb
+            if cm_p is None:
+                # pitching moment about the quarter chord, resolved about the spanwise axis, which
+                # is the axis the forcing couple below acts about. The spanwise offset between a
+                # promoted edge column and the strip midline contributes nothing to this component.
+                r_chord = neighbour_average(zeta_surf, axes=1)  # (zeta_m, n, 3)
+                qc_point = le_j + 0.25 * chord_vec  # (n, 3)
+                m_strip = jnp.cross(r_chord - qc_point[None, :, :], f_chord).sum(axis=0)
+                cm_p = jnp.sum(m_strip * e_s, axis=-1) / (qcb * c_len)
+
+        # lift scale factor cl_polar / cl_uvlm with cl_uvlm = 2 pi alpha / beta
         lift_scale = jnp.where(jnp.abs(cl_uvlm) > EPSILON, cl_p / cl_uvlm, 1.0)
         lift_scale_out.append(lift_scale)
         cl_out.append(cl_p)
         cd_out.append(cd_p)
         cm_out.append(cm_p)
-
-        qcb = q * c_len * b_len
         f_lump = qcb[:, None] * (cl_p[:, None] * e_l + cd_p[:, None] * e_d)
         f_couple = (qcb * cm_p)[:, None] * e_n  # rotate back into normal direction
 
