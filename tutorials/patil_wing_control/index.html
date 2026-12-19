@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -739,6 +739,8 @@
       
         
       
+        
+      
     
     
     
@@ -880,6 +882,34 @@
     
   
     Trimmed Simple HALE with Hinged Wingtips - Gust Response
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../simple_hale_bend_twist_optimisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simple HALE: Bend/Twist Coupling Optimisation
   
 
     
@@ -1187,10 +1217,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_12" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_13" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_12" id="__nav_3_3_12_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_13" id="__nav_3_3_13_label" tabindex="0">
             
   
   
@@ -1208,8 +1238,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_12_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_12">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_13">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1398,10 +1428,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_14" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_13" id="__nav_3_3_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_14" id="__nav_3_3_14_label" tabindex="0">
             
   
   
@@ -1419,8 +1449,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_13">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_14">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1631,10 +1661,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_14" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_15" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_14" id="__nav_3_3_14_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_15" id="__nav_3_3_15_label" tabindex="0">
             
   
   
@@ -1652,8 +1682,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_14">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_15">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2795,7 +2825,7 @@ zero_force_dof = prescribed_dofs_static[2]</div>
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># run the trim</span>
-<span class="n">trimmed_sol</span><span class="p">,</span> <span class="n">trim_vars</span> <span class="o">=</span> <span class="n">coupled_system</span><span class="o">.</span><span class="n">trim</span><span class="p">(</span>
+<span class="n">trimmed_sol</span><span class="p">,</span> <span class="n">trim_vars</span><span class="p">,</span> <span class="n">coupled_system</span> <span class="o">=</span> <span class="n">coupled_system</span><span class="o">.</span><span class="n">trim</span><span class="p">(</span>
     <span class="n">prescribed_dofs</span><span class="o">=</span><span class="n">prescribed_dofs_static</span><span class="p">,</span>
     <span class="n">zero_force_dofs</span><span class="o">=</span><span class="n">zero_force_dof</span><span class="p">,</span>
     <span class="n">trim_cs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -2808,7 +2838,7 @@ zero_force_dof = prescribed_dofs_static[2]</div>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Incidence angle: </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">rad2deg</span><span class="p">(</span><span class="n">trim_vars</span><span class="o">.</span><span class="n">trim_angles</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]))</span><span class="si">:</span><span class="s2">.02f</span><span class="si">}</span><span class="s2"> degrees"</span><span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-4"># run the trim
-trimmed_sol, trim_vars = coupled_system.trim(
+trimmed_sol, trim_vars, coupled_system = coupled_system.trim(
     prescribed_dofs=prescribed_dofs_static,
     zero_force_dofs=zero_force_dof,
     trim_cs=None,

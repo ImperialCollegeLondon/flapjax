@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -735,6 +735,8 @@
       
         
       
+        
+      
     
     
     
@@ -876,6 +878,34 @@
     
   
     Trimmed Simple HALE with Hinged Wingtips - Gust Response
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/simple_hale_bend_twist_optimisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simple HALE: Bend/Twist Coupling Optimisation
   
 
     
@@ -1114,10 +1144,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_12" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_13" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_12" id="__nav_3_3_12_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_13" id="__nav_3_3_13_label" tabindex="0">
             
   
   
@@ -1135,8 +1165,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_12_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_12">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_13">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1325,10 +1355,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_14" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_13" id="__nav_3_3_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_14" id="__nav_3_3_14_label" tabindex="0">
             
   
   
@@ -1346,8 +1376,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_13">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_14">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1558,10 +1588,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_14" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_15" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_14" id="__nav_3_3_14_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_15" id="__nav_3_3_15_label" tabindex="0">
             
   
   
@@ -1579,8 +1609,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_14">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_15">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -10679,7 +10709,7 @@ to a dynamic solve, only forward mode can be used to give the required adjoint.<
 <span class="normal">337</span>
 <span class="normal">338</span>
 <span class="normal">339</span>
-<span class="normal">340</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@jax</span><span class="o">.</span><span class="n">jit</span><span class="p">(</span><span class="n">static_argnums</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="normal">340</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@jax</span><span class="o">.</span><span class="n">jit</span><span class="p">(</span><span class="n">static_argnums</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">static_adjoint</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">case</span><span class="p">:</span> <span class="n">AeroelasticCase</span><span class="p">,</span>
@@ -12220,7 +12250,7 @@ step, and optional adjoint states.</p>
     <span class="n">solver_settings</span><span class="p">:</span> <span class="n">TrimSolverSettings</span> <span class="o">=</span> <span class="n">DEFAULT_TRIM_SOLVER_SETTINGS</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">TrimVariables</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">TrimVariables</span><span class="p">,</span> <span class="n">Self</span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -12478,11 +12508,12 @@ jit-wrapped.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                  <code><span title="tuple">tuple</span>[<a class="autorefs autorefs-internal" title="AeroelasticCase (flapjax.coupled.coupled.AeroelasticCase)" href="#flapjax.coupled.AeroelasticCase">AeroelasticCase</a>, <a class="autorefs autorefs-internal" title="TrimVariables (flapjax.coupled.gradients.data_structures.TrimVariables)" href="#flapjax.coupled.gradients.data_structures.TrimVariables">TrimVariables</a>]</code>
+                  <code><span title="tuple">tuple</span>[<a class="autorefs autorefs-internal" title="AeroelasticCase (flapjax.coupled.coupled.AeroelasticCase)" href="#flapjax.coupled.AeroelasticCase">AeroelasticCase</a>, <a class="autorefs autorefs-internal" title="TrimVariables (flapjax.coupled.gradients.data_structures.TrimVariables)" href="#flapjax.coupled.gradients.data_structures.TrimVariables">TrimVariables</a>, <span title="typing.Self">Self</span>]</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Aeroelastic solution object for the trimmed aircraft.</p>
+                <p>Aeroelastic solution object, the converged trim unknowns, and a copy of this object carrying the
+trimmed thrust, orientation and control-surface angles. <code>self</code> is left untouched.</p>
               </div>
             </td>
           </tr>
@@ -12751,7 +12782,8 @@ jit-wrapped.</p>
 <span class="normal">1704</span>
 <span class="normal">1705</span>
 <span class="normal">1706</span>
-<span class="normal">1707</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim</span><span class="p">(</span>
+<span class="normal">1707</span>
+<span class="normal">1708</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">prescribed_dofs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">slice</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">zero_force_dofs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">slice</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
@@ -12767,7 +12799,7 @@ jit-wrapped.</p>
         <span class="n">solver_settings</span><span class="p">:</span> <span class="n">TrimSolverSettings</span> <span class="o">=</span> <span class="n">DEFAULT_TRIM_SOLVER_SETTINGS</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">TrimVariables</span><span class="p">]:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">TrimVariables</span><span class="p">,</span> <span class="n">Self</span><span class="p">]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Trim an aircraft such that the resulting sum of forces on the aircraft is zero without any supports.</span>
 <span class="sd">    :param prescribed_dofs: Degrees of freedom which are clamped for the trim process.</span>
@@ -12794,7 +12826,8 @@ jit-wrapped.</p>
 <span class="sd">    :class:`~flapjax.utils.data_structures.TrimSolverSettings`.</span>
 <span class="sd">    :param skip_checks: If True, skip the post-convergence NaN/tolerance checks, allowing for this function to be</span>
 <span class="sd">    jit-wrapped.</span>
-<span class="sd">    :return: Aeroelastic solution object for the trimmed aircraft.</span>
+<span class="sd">    :return: Aeroelastic solution object, the converged trim unknowns, and a copy of this object carrying the</span>
+<span class="sd">    trimmed thrust, orientation and control-surface angles. ``self`` is left untouched.</span>
 <span class="sd">    """</span>
 
     <span class="c1"># parse groups for paired thrust nodes/control surfaces/hinges</span>
@@ -12996,8 +13029,8 @@ jit-wrapped.</p>
     <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">trim_variables</span><span class="o">.</span><span class="n">trim_angles</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">new_orientation</span> <span class="o">=</span> <span class="n">new_orientation</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">ORIENTATION_DICT</span><span class="p">[</span><span class="n">k</span><span class="p">]]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
 
-    <span class="c1"># set solutions into case object</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
+    <span class="c1"># the trimmed aircraft is returned rather than written back</span>
+    <span class="n">trimmed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">with_design_variables</span><span class="p">(</span>
         <span class="n">thrust_reference</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">thrust_reference</span>
                          <span class="o">|</span> <span class="n">expand_groups</span><span class="p">(</span><span class="n">trim_variables</span><span class="o">.</span><span class="n">thrust</span><span class="p">,</span> <span class="n">thrust_groups</span><span class="p">),</span>
         <span class="n">orientation_euler</span><span class="o">=</span><span class="n">new_orientation</span><span class="p">,</span>
@@ -13008,9 +13041,9 @@ jit-wrapped.</p>
 
     <span class="k">if</span> <span class="n">hinge_groups</span><span class="p">:</span>
         <span class="c1"># release the angle-pinning constraint used to condition the trim solve</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_revert_hinge_trim</span><span class="p">(</span><span class="n">hinge_groups</span><span class="p">)</span>
+        <span class="n">trimmed</span><span class="o">.</span><span class="n">_revert_hinge_trim</span><span class="p">(</span><span class="n">hinge_groups</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="n">ae_sol</span><span class="p">,</span> <span class="n">trim_variables</span>
+    <span class="k">return</span> <span class="n">ae_sol</span><span class="p">,</span> <span class="n">trim_variables</span><span class="p">,</span> <span class="n">trimmed</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -13092,8 +13125,7 @@ the trim routine, with values not passed using the fixed values provided in the 
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/coupled/gradients/coupled.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1709</span>
-<span class="normal">1710</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1710</span>
 <span class="normal">1711</span>
 <span class="normal">1712</span>
 <span class="normal">1713</span>
@@ -13103,7 +13135,8 @@ the trim routine, with values not passed using the fixed values provided in the 
 <span class="normal">1717</span>
 <span class="normal">1718</span>
 <span class="normal">1719</span>
-<span class="normal">1720</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim_angles_to_euler</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trim_angles</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
+<span class="normal">1720</span>
+<span class="normal">1721</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim_angles_to_euler</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trim_angles</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Find the 3 Euler angles describing the aircraft orientation. This allows for any combination to be set by</span>
 <span class="sd">    the trim routine, with values not passed using the fixed values provided in the reference orientation.</span>
@@ -13309,8 +13342,7 @@ unknown.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/coupled/gradients/coupled.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1848</span>
-<span class="normal">1849</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1849</span>
 <span class="normal">1850</span>
 <span class="normal">1851</span>
 <span class="normal">1852</span>
@@ -13472,7 +13504,8 @@ unknown.</p>
 <span class="normal">2008</span>
 <span class="normal">2009</span>
 <span class="normal">2010</span>
-<span class="normal">2011</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim_sensitivity</span><span class="p">(</span>
+<span class="normal">2011</span>
+<span class="normal">2012</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim_sensitivity</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">case</span><span class="p">:</span> <span class="n">AeroelasticCase</span><span class="p">,</span>
         <span class="n">trim_variables</span><span class="p">:</span> <span class="n">TrimVariables</span><span class="p">,</span>
@@ -13825,8 +13858,7 @@ zero during trim. Must match the value passed to :meth:<code>trim</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/coupled/gradients/coupled.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2013</span>
-<span class="normal">2014</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2014</span>
 <span class="normal">2015</span>
 <span class="normal">2016</span>
 <span class="normal">2017</span>
@@ -13919,7 +13951,8 @@ zero during trim. Must match the value passed to :meth:<code>trim</code>.</p>
 <span class="normal">2104</span>
 <span class="normal">2105</span>
 <span class="normal">2106</span>
-<span class="normal">2107</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">initial_state_sensitivity</span><span class="p">(</span>
+<span class="normal">2107</span>
+<span class="normal">2108</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">initial_state_sensitivity</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">case</span><span class="p">:</span> <span class="n">AeroelasticCase</span><span class="p">,</span>
         <span class="n">trim_variables</span><span class="p">:</span> <span class="n">TrimVariables</span><span class="p">,</span>
@@ -24659,7 +24692,7 @@ to a dynamic solve, only forward mode can be used to give the required adjoint.<
 <span class="normal">337</span>
 <span class="normal">338</span>
 <span class="normal">339</span>
-<span class="normal">340</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@jax</span><span class="o">.</span><span class="n">jit</span><span class="p">(</span><span class="n">static_argnums</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="normal">340</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@jax</span><span class="o">.</span><span class="n">jit</span><span class="p">(</span><span class="n">static_argnums</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">static_adjoint</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">case</span><span class="p">:</span> <span class="n">AeroelasticCase</span><span class="p">,</span>
@@ -26200,7 +26233,7 @@ step, and optional adjoint states.</p>
     <span class="n">solver_settings</span><span class="p">:</span> <span class="n">TrimSolverSettings</span> <span class="o">=</span> <span class="n">DEFAULT_TRIM_SOLVER_SETTINGS</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">TrimVariables</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">TrimVariables</span><span class="p">,</span> <span class="n">Self</span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -26458,11 +26491,12 @@ jit-wrapped.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                  <code><span title="tuple">tuple</span>[<a class="autorefs autorefs-internal" title="AeroelasticCase (flapjax.coupled.coupled.AeroelasticCase)" href="#flapjax.coupled.AeroelasticCase">AeroelasticCase</a>, <a class="autorefs autorefs-internal" title="TrimVariables (flapjax.coupled.gradients.data_structures.TrimVariables)" href="#flapjax.coupled.gradients.data_structures.TrimVariables">TrimVariables</a>]</code>
+                  <code><span title="tuple">tuple</span>[<a class="autorefs autorefs-internal" title="AeroelasticCase (flapjax.coupled.coupled.AeroelasticCase)" href="#flapjax.coupled.AeroelasticCase">AeroelasticCase</a>, <a class="autorefs autorefs-internal" title="TrimVariables (flapjax.coupled.gradients.data_structures.TrimVariables)" href="#flapjax.coupled.gradients.data_structures.TrimVariables">TrimVariables</a>, <span title="typing.Self">Self</span>]</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Aeroelastic solution object for the trimmed aircraft.</p>
+                <p>Aeroelastic solution object, the converged trim unknowns, and a copy of this object carrying the
+trimmed thrust, orientation and control-surface angles. <code>self</code> is left untouched.</p>
               </div>
             </td>
           </tr>
@@ -26731,7 +26765,8 @@ jit-wrapped.</p>
 <span class="normal">1704</span>
 <span class="normal">1705</span>
 <span class="normal">1706</span>
-<span class="normal">1707</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim</span><span class="p">(</span>
+<span class="normal">1707</span>
+<span class="normal">1708</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">prescribed_dofs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">slice</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">zero_force_dofs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="n">Array</span> <span class="o">|</span> <span class="nb">slice</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
@@ -26747,7 +26782,7 @@ jit-wrapped.</p>
         <span class="n">solver_settings</span><span class="p">:</span> <span class="n">TrimSolverSettings</span> <span class="o">=</span> <span class="n">DEFAULT_TRIM_SOLVER_SETTINGS</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">skip_checks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">TrimVariables</span><span class="p">]:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">AeroelasticCase</span><span class="p">,</span> <span class="n">TrimVariables</span><span class="p">,</span> <span class="n">Self</span><span class="p">]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Trim an aircraft such that the resulting sum of forces on the aircraft is zero without any supports.</span>
 <span class="sd">    :param prescribed_dofs: Degrees of freedom which are clamped for the trim process.</span>
@@ -26774,7 +26809,8 @@ jit-wrapped.</p>
 <span class="sd">    :class:`~flapjax.utils.data_structures.TrimSolverSettings`.</span>
 <span class="sd">    :param skip_checks: If True, skip the post-convergence NaN/tolerance checks, allowing for this function to be</span>
 <span class="sd">    jit-wrapped.</span>
-<span class="sd">    :return: Aeroelastic solution object for the trimmed aircraft.</span>
+<span class="sd">    :return: Aeroelastic solution object, the converged trim unknowns, and a copy of this object carrying the</span>
+<span class="sd">    trimmed thrust, orientation and control-surface angles. ``self`` is left untouched.</span>
 <span class="sd">    """</span>
 
     <span class="c1"># parse groups for paired thrust nodes/control surfaces/hinges</span>
@@ -26976,8 +27012,8 @@ jit-wrapped.</p>
     <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">trim_variables</span><span class="o">.</span><span class="n">trim_angles</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">new_orientation</span> <span class="o">=</span> <span class="n">new_orientation</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">ORIENTATION_DICT</span><span class="p">[</span><span class="n">k</span><span class="p">]]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
 
-    <span class="c1"># set solutions into case object</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
+    <span class="c1"># the trimmed aircraft is returned rather than written back</span>
+    <span class="n">trimmed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">with_design_variables</span><span class="p">(</span>
         <span class="n">thrust_reference</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">thrust_reference</span>
                          <span class="o">|</span> <span class="n">expand_groups</span><span class="p">(</span><span class="n">trim_variables</span><span class="o">.</span><span class="n">thrust</span><span class="p">,</span> <span class="n">thrust_groups</span><span class="p">),</span>
         <span class="n">orientation_euler</span><span class="o">=</span><span class="n">new_orientation</span><span class="p">,</span>
@@ -26988,9 +27024,9 @@ jit-wrapped.</p>
 
     <span class="k">if</span> <span class="n">hinge_groups</span><span class="p">:</span>
         <span class="c1"># release the angle-pinning constraint used to condition the trim solve</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_revert_hinge_trim</span><span class="p">(</span><span class="n">hinge_groups</span><span class="p">)</span>
+        <span class="n">trimmed</span><span class="o">.</span><span class="n">_revert_hinge_trim</span><span class="p">(</span><span class="n">hinge_groups</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="n">ae_sol</span><span class="p">,</span> <span class="n">trim_variables</span>
+    <span class="k">return</span> <span class="n">ae_sol</span><span class="p">,</span> <span class="n">trim_variables</span><span class="p">,</span> <span class="n">trimmed</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -27072,8 +27108,7 @@ the trim routine, with values not passed using the fixed values provided in the 
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/coupled/gradients/coupled.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1709</span>
-<span class="normal">1710</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1710</span>
 <span class="normal">1711</span>
 <span class="normal">1712</span>
 <span class="normal">1713</span>
@@ -27083,7 +27118,8 @@ the trim routine, with values not passed using the fixed values provided in the 
 <span class="normal">1717</span>
 <span class="normal">1718</span>
 <span class="normal">1719</span>
-<span class="normal">1720</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim_angles_to_euler</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trim_angles</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
+<span class="normal">1720</span>
+<span class="normal">1721</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim_angles_to_euler</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trim_angles</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Array</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Find the 3 Euler angles describing the aircraft orientation. This allows for any combination to be set by</span>
 <span class="sd">    the trim routine, with values not passed using the fixed values provided in the reference orientation.</span>
@@ -27289,8 +27325,7 @@ unknown.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/coupled/gradients/coupled.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1848</span>
-<span class="normal">1849</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1849</span>
 <span class="normal">1850</span>
 <span class="normal">1851</span>
 <span class="normal">1852</span>
@@ -27452,7 +27487,8 @@ unknown.</p>
 <span class="normal">2008</span>
 <span class="normal">2009</span>
 <span class="normal">2010</span>
-<span class="normal">2011</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim_sensitivity</span><span class="p">(</span>
+<span class="normal">2011</span>
+<span class="normal">2012</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">trim_sensitivity</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">case</span><span class="p">:</span> <span class="n">AeroelasticCase</span><span class="p">,</span>
         <span class="n">trim_variables</span><span class="p">:</span> <span class="n">TrimVariables</span><span class="p">,</span>
@@ -27805,8 +27841,7 @@ zero during trim. Must match the value passed to :meth:<code>trim</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/coupled/gradients/coupled.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2013</span>
-<span class="normal">2014</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2014</span>
 <span class="normal">2015</span>
 <span class="normal">2016</span>
 <span class="normal">2017</span>
@@ -27899,7 +27934,8 @@ zero during trim. Must match the value passed to :meth:<code>trim</code>.</p>
 <span class="normal">2104</span>
 <span class="normal">2105</span>
 <span class="normal">2106</span>
-<span class="normal">2107</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">initial_state_sensitivity</span><span class="p">(</span>
+<span class="normal">2107</span>
+<span class="normal">2108</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">initial_state_sensitivity</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">case</span><span class="p">:</span> <span class="n">AeroelasticCase</span><span class="p">,</span>
         <span class="n">trim_variables</span><span class="p">:</span> <span class="n">TrimVariables</span><span class="p">,</span>
