@@ -461,7 +461,7 @@ class BeamStructure(BaseBeamStructure):
         # find system properties at alpha
         (
             d_alpha,
-            _,
+            eps_alpha,
             f_dead_alpha,  # dead force in local frame
             _,
             f_grav_alpha,
@@ -481,17 +481,39 @@ class BeamStructure(BaseBeamStructure):
         )
 
         # use stop gradient to prevent effective stiffness contribution
-        m_alpha = inner_case.assemble_matrix_from_entries(
-            inner_case.make_m_t(
-                d=jax.lax.stop_gradient(d_alpha) if approx_grads else d_alpha
-            )
+        m_t_alpha = inner_case.make_m_t(
+            d=jax.lax.stop_gradient(d_alpha) if approx_grads else d_alpha
         )
+        m_alpha = inner_case.assemble_matrix_from_entries(m_t_alpha)
         if inner_case.use_lumped_mass:
             m_alpha = inner_case.add_lumped_contributions_to_arr(
                 arr=m_alpha, lumped_arr=inner_case.m_lumped
             )
 
         f_res_non_iner = f_int_alpha + f_gyr_alpha
+
+        # damping force, so second order here.
+        if inner_case.beta_k != 0.0 or inner_case.alpha_m != 0.0:
+            k_t_damp = (
+                inner_case.make_k_t_full(
+                    d=d_alpha,
+                    p_d=inner_case.make_p_d(d_alpha),
+                    eps=eps_alpha,
+                    f_ext_dead=f_ext_dead_alpha,
+                    rmat=hg_alpha[:, :3, :3],
+                    m_t=m_t_alpha,
+                )
+                if inner_case.beta_k != 0.0
+                else None
+            )
+            f_res_non_iner = f_res_non_iner + inner_case._make_f_rayleigh_damp(
+                m_t=m_t_alpha,
+                k_t_assembled=k_t_damp
+                if k_t_damp is not None
+                else jnp.zeros((inner_case.n_dof, inner_case.n_dof)),
+                v=v_alpha,
+            ).reshape(-1, 6)
+
         f_res_non_iner += inner_case.add_thrust_force(
             force=jnp.zeros((inner_case.n_nodes, 6)), thrust=thrust_alpha
         )

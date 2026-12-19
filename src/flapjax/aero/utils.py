@@ -445,6 +445,19 @@ def strip_sum(f_surf: Array) -> Array:
     return strip_distribute(f_surf).sum(axis=0)
 
 
+def strip_mid_value(field: Array) -> Array:
+    r"""
+    Value of a vertex field at each strip's midpoint, averaged over the four bounding corners in the same way the
+    strip centre itself is built from the grid.
+
+    :param field: Vertex-valued field for one surface, ``(zeta_m, zeta_n, 3)``.
+    :return: Per-strip midpoint value, ``(n, 3)`` with ``n = zeta_n - 1``.
+    """
+    le = 0.5 * (field[0, :-1, :] + field[0, 1:, :])
+    te = 0.5 * (field[-1, :-1, :] + field[-1, 1:, :])
+    return 0.5 * (le + te)
+
+
 def strip_distribute(f_surf: Array) -> Array:
     r"""
     Attribute vertex forcing to spanwise strips, keeping the chordwise axis resolved.
@@ -464,6 +477,7 @@ def strip_alpha(
         v_func: Callable[[Array], Array],
         rho: Array,
         beta: Array,
+        zeta_b_dot: ArrayList | None = None,
 ) -> ArrayList:
     r"""
     Compute the per-strip effective angle of attack from the UVLM sectional forcing. For each spanwise strip, the strip
@@ -476,10 +490,13 @@ def strip_alpha(
     :param v_func: Reference velocity as a function of position, ``(..., 3) -> (..., 3)``.
     :param rho: Flow density.
     :param beta: Prandtl-Glauert compressibility factor, ``()``.
+    :param zeta_b_dot: Optional bound grid vertex velocities, ``(n_surf, )(zeta_m, zeta_n, 3)``. When given, the
+        strip reference velocity is the air velocity relative to the surface.
     :return: Per-surface strip angle of attack, ``(n_surf, )(n_strip,)``.
     """
     alphas = ArrayList([])
-    for zeta_surf, f_surf in zip(zeta_b, f_steady):
+    zeta_b_dot_ = zeta_b_dot if zeta_b_dot is not None else [None] * len(zeta_b)
+    for zeta_surf, f_surf, zd_surf in zip(zeta_b, f_steady, zeta_b_dot_):
         # find mid-panel chord length
         zeta_le = zeta_surf[0, :, :]
         zeta_te = zeta_surf[-1, :, :]
@@ -496,7 +513,10 @@ def strip_alpha(
         e_s = span_vec / b_len[:, None]  # unit vector in span direction
 
         strip_mid = 0.5 * (le_j + te_j)  # centre of strip
-        v_ref = v_func(strip_mid)  # evaluate velocity at mid-strip
+        # air velocity relative to the surface at mid-strip
+        v_ref = v_func(strip_mid)
+        if zd_surf is not None:
+            v_ref = v_ref - strip_mid_value(zd_surf)
         v_mag2 = jnp.sum(v_ref * v_ref, axis=-1)
 
         e_l = jnp.cross(v_ref, e_s)  # vector in lift direction
@@ -520,6 +540,7 @@ def apply_polar_correction(
         polar_data: Sequence[Any | None],
         polar_function: Sequence[PolarFunction | None],
         alpha: ArrayList | None = None,
+        zeta_b_dot: ArrayList | None = None,
 ) -> tuple[ArrayList, ArrayList, ArrayList, ArrayList, ArrayList]:
     r"""
     Replace UVLM strip forcing with a sectional force built from tabulated airfoil polars. This method uses the UVLM to
@@ -544,6 +565,8 @@ def apply_polar_correction(
         be returned as ``None``, in which case the UVLM's own value for that component is kept.
     :param alpha: Optional precomputed per-strip angle of attack, ``(n_surf, )(n_strip,)``. If
         ``None``, computed internally.
+    :param zeta_b_dot: Optional bound grid vertex velocities, ``(n_surf, )(zeta_m, zeta_n, 3)``, used to reference
+        lift and drag to the air velocity relative to the surface.
     :return: Corrected vertex forcing, ``(n_surf, )(zeta_m, zeta_n, 3)``; per-strip lift scale factors,
         ``(n_surf, )(n, )``, which can be used to scale the circulation strengths if requested; and the
         per-strip lift, drag and moment coefficients sampled from the polars, ``(n_surf, )(n, )`` each.
@@ -551,16 +574,22 @@ def apply_polar_correction(
     if alpha is None:
         # compute the angles of attack for each strip if not passed
         alpha = strip_alpha(
-            zeta_b=zeta_b, f_steady=f_steady, v_func=v_func, rho=rho, beta=beta
+            zeta_b=zeta_b,
+            f_steady=f_steady,
+            v_func=v_func,
+            rho=rho,
+            beta=beta,
+            zeta_b_dot=zeta_b_dot,
         )
+    zeta_b_dot_ = zeta_b_dot if zeta_b_dot is not None else [None] * len(zeta_b)
 
     f_out = ArrayList([])
     lift_scale_out = ArrayList([])
     cl_out = ArrayList([])
     cd_out = ArrayList([])
     cm_out = ArrayList([])
-    for i_surf, (zeta_surf, f_surf, database, func, alpha_surf) in enumerate(
-            zip(zeta_b, f_steady, polar_data, polar_function, alpha)
+    for i_surf, (zeta_surf, f_surf, database, func, alpha_surf, zd_surf) in enumerate(
+            zip(zeta_b, f_steady, polar_data, polar_function, alpha, zeta_b_dot_)
     ):
         n = zeta_surf.shape[1] - 1
 
@@ -599,7 +628,10 @@ def apply_polar_correction(
 
         # compute dynamic pressure at centroid of strip
         strip_mid = 0.5 * (le_j + te_j)
+        # air velocity relative to the surface at mid-strip
         v_ref = v_func(strip_mid)
+        if zd_surf is not None:
+            v_ref -= strip_mid_value(zd_surf)
         v_mag2 = jnp.sum(v_ref * v_ref, axis=-1)
         v_mag = jnp.sqrt(v_mag2)
         q = 0.5 * rho * v_mag2

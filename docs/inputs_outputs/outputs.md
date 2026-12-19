@@ -172,8 +172,9 @@ case.structure.f_ext_aero  # aero forcing projected onto the beam
 
 ## 7. Trim outputs
 
-`CoupledAeroelastic.trim(...)` returns `(AeroelasticCase, TrimVariables)` — the trimmed equilibrium
-solution, and the trim variables that were solved for. These trim variables are given through:
+`CoupledAeroelastic.trim(...)` returns `(AeroelasticCase, TrimVariables, CoupledAeroelastic)` — the
+trimmed equilibrium solution, the trim variables that were solved for, and a copy of the aircraft
+carrying the trimmed thrust, orientation and control-surface angles. These trim variables are given through:
 
 | `TrimVariables` field | Type               | Meaning                                     |
 |-----------------------|--------------------|---------------------------------------------|

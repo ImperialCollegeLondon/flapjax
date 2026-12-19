@@ -26,7 +26,7 @@ class TestHaleRelativeMotion:
         )
 
         hale_false = generate_simple_hale(flowfield=deepcopy(flowfield))
-        static_false, _ = hale_false.trim(
+        static_false, _, hale_false = hale_false.trim(
             prescribed_dofs=jnp.arange(6),
             zero_force_dofs=(0, 2, 4),
             trim_cs="elevator",
@@ -42,7 +42,7 @@ class TestHaleRelativeMotion:
         )
 
         hale_true = generate_simple_hale(flowfield=deepcopy(flowfield))
-        static_true, _ = hale_true.trim(
+        static_true, _, hale_true = hale_true.trim(
             prescribed_dofs=jnp.arange(6),
             zero_force_dofs=(0, 2, 4),
             trim_cs="elevator",

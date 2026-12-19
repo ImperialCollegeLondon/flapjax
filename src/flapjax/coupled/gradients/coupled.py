@@ -5,7 +5,7 @@ from collections.abc import Callable, Collection, Sequence
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Self
 
 import jax
 from jax import Array, vmap
@@ -217,7 +217,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             aero=q.aero,
         )
 
-    @jax.jit(static_argnums=(0, 1, 2, 3, 4, 5, 6))
+    @jax.jit(static_argnums=(1, 2, 3, 4, 5, 6))
     def static_adjoint(
             self,
             case: AeroelasticCase,
@@ -433,7 +433,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
         return _residual
 
-    @jax.jit(static_argnums=(0, 1, 2, 3, 4))
+    @jax.jit(static_argnums=(2, 3, 4))
     def _static_residual_jacobians(
             self,
             case: AeroelasticCase,
@@ -921,7 +921,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
         return self._dynamic_adjoint_jit(*args)
 
-    @jax.jit(static_argnums=(0, 1, 2, 3, 5, 6, 7, 8, 9))
+    @jax.jit(static_argnums=(2, 3, 5, 6, 7, 8, 9))
     def _dynamic_adjoint_jit(
             self,
             case: AeroelasticCase,
@@ -1461,7 +1461,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             solver_settings: TrimSolverSettings = DEFAULT_TRIM_SOLVER_SETTINGS,
             *,
             skip_checks: bool = False,
-    ) -> tuple[AeroelasticCase, TrimVariables]:
+    ) -> tuple[AeroelasticCase, TrimVariables, Self]:
         r"""
         Trim an aircraft such that the resulting sum of forces on the aircraft is zero without any supports.
         :param prescribed_dofs: Degrees of freedom which are clamped for the trim process.
@@ -1488,7 +1488,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         :class:`~flapjax.utils.data_structures.TrimSolverSettings`.
         :param skip_checks: If True, skip the post-convergence NaN/tolerance checks, allowing for this function to be
         jit-wrapped.
-        :return: Aeroelastic solution object for the trimmed aircraft.
+        :return: Aeroelastic solution object, the converged trim unknowns, and a copy of this object carrying the
+        trimmed thrust, orientation and control-surface angles. ``self`` is left untouched.
         """
 
         # parse groups for paired thrust nodes/control surfaces/hinges
@@ -1690,8 +1691,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         for k, v in trim_variables.trim_angles.items():
             new_orientation = new_orientation.at[ORIENTATION_DICT[k]].set(v)
 
-        # set solutions into case object
-        self.set_design_variables(
+        # the trimmed aircraft is returned rather than written back
+        trimmed = self.with_design_variables(
             thrust_reference=self.structure.thrust_reference
                              | expand_groups(trim_variables.thrust, thrust_groups),
             orientation_euler=new_orientation,
@@ -1702,9 +1703,9 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
         if hinge_groups:
             # release the angle-pinning constraint used to condition the trim solve
-            self._revert_hinge_trim(hinge_groups)
+            trimmed._revert_hinge_trim(hinge_groups)
 
-        return ae_sol, trim_variables
+        return ae_sol, trim_variables, trimmed
 
     def trim_angles_to_euler(self, trim_angles: dict[str, Array]) -> Array:
         r"""

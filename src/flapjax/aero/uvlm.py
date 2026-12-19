@@ -1205,6 +1205,7 @@ class UVLM:
             v_func=v_freestream_func,
             rho=self.flowfield.rho,
             beta=beta,
+            zeta_b_dot=zeta_b_dot_for_forces,
         )
 
         # update forcing with any polar corrections; surfaces with a ``None`` database report the Prandtl-Glauert
@@ -1218,6 +1219,7 @@ class UVLM:
             polar_data=self.polar_data,
             polar_function=self.polar_function,
             alpha=alpha_n,
+            zeta_b_dot=zeta_b_dot_for_forces,
         )
 
         if self.polar_circulation_scale != 0.0:

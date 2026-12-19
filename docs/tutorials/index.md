@@ -34,6 +34,11 @@ write ``.vtu`` and ``.pvd`` files to disk, which can be visualised in ParaView.
       free-hinging wingtips, using ``MultibodyHinge`` constraints. Demonstrates trimming a multibody aircraft, where
       the trim solver also finds the equilibrium hinge angles, before flying it through the gust as a free-flying
       body.
+    - [Simple HALE bend/twist coupling optimisation](simple_hale_bend_twist_optimisation.ipynb) - Aeroelastic
+      tailoring of the same aircraft. Minimises the mass that bend/twist coupling costs, subject to a cap on the peak
+      wing-root bending moment in five gusts and on the trimmed angle of attack, with one coupling ratio per wing
+      element. Constraint gradients come from `trim_sensitivity`, `initial_state_sensitivity` and `dynamic_adjoint`,
+      driving an SLSQP solve.
     - [Cantilever wing adjoint](cantilever_wing_adjoint.ipynb) — Cantilever wing subject to a one-minus-cosine
       gust, using the coupled ``static_adjoint()`` and ``dynamic_adjoint()`` routines to compute the gradient of
       the peak wing root bending moment with respect to structural and aerodynamic design variables.

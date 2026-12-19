@@ -16,7 +16,7 @@ class TestHingedWingtipEquilibrium:
             flare_angle=jnp.deg2rad(20.0),
         )
 
-        static_sol, _ = hale.trim(
+        static_sol, _, hale = hale.trim(
             prescribed_dofs=tuple(range(6)),
             zero_force_dofs=tuple(range(6)),
             trim_cs="elevator",
