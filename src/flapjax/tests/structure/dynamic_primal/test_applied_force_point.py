@@ -34,7 +34,6 @@ class TestLinXForcePoint:
             y_vector=jnp.zeros((0, 3)),
             m_lumped_index=jnp.zeros((1,), dtype=int),
             spectral_radius=1.0,
-            relaxation_factor=1.0,
             thrust_nodes={"thrust": 0} if use_thrust else None,
             thrust_direction={
                 "thrust": jnp.zeros((3,)).at[cls.f_direction_index].set(1.0)

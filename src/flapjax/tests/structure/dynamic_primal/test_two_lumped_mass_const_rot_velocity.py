@@ -52,7 +52,6 @@ class TestTwoLumpedMassConstRotVelocity:
             y_vector=y_vect,
             m_lumped_index=jnp.array((0, 1), dtype=int),
             spectral_radius=1.0,
-            relaxation_factor=1.0,
         )
         struct.set_design_variables(
             coords=coords,

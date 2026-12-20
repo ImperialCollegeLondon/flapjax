@@ -110,7 +110,6 @@ class BaseBeamStructure:
         "thrust_direction",
         "optional_jacobians",
         "struct_convergence_settings",
-        "relaxation_factor",
         "spectral_radius",
         "alpha_m",
         "beta_k",
@@ -165,7 +164,6 @@ class BaseBeamStructure:
             thrust_nodes: dict[str, int] | None = None,
             thrust_direction: dict[str, Array] | None = None,
             optional_jacobians: OptionalJacobians | None = None,
-            relaxation_factor: float = 1.0,
             spectral_radius: float = 0.9,
             alpha_m: float = 0.0,
             beta_k: float = 0.0,
@@ -195,8 +193,6 @@ class BaseBeamStructure:
         :param thrust_direction: Dictionary of thrust node names and their corresponding thrust direction vectors,
         ``{keys, (3, )}``.
         :param optional_jacobians: Define which Jacobians contributions are to be used for solution.
-        :param relaxation_factor: Relaxation factor which reduces the displacement update at each iteration. A value of
-        1 is no relaxation, and a value of 0 is no update.
         :param spectral_radius: Spectral radius for structural time integrator, where a value of 0 is highly damped and
         a value of 1 is undamped.
         :param alpha_m: Mass-proportional Rayleigh damping coefficient.
@@ -378,7 +374,6 @@ class BaseBeamStructure:
         self.struct_convergence_settings: ConvergenceSettings = (
             struct_convergence_settings
         )
-        self.relaxation_factor: float = relaxation_factor
         self.spectral_radius: float = spectral_radius
         self.alpha_m: float = float(alpha_m)
         self.beta_k: float = float(beta_k)
@@ -409,6 +404,10 @@ class BaseBeamStructure:
                 f"got {sorted(_dv_given)}. Pass none of them to set "
                 "the design variables later via set_design_variables()."
             )
+
+    @property
+    def struct_relaxation(self) -> float:
+        return self.struct_convergence_settings.relaxation
 
     def set_design_variables(
             self,
@@ -2276,6 +2275,26 @@ class BaseBeamStructure:
         if f_ext_follower is not None:
             this_f_res += f_ext_follower
 
+        # Rayleigh damping
+        if dynamic and (self.alpha_m != 0.0 or self.beta_k != 0.0):
+            assert m_t is not None and v is not None
+            if self.beta_k != 0.0:
+                k_t_assembled = self.make_k_t_full(
+                    d,
+                    p_d,
+                    eps,
+                    self.make_f_ext_dead_tot(
+                        f_ext_dead=f_ext_dead, f_ext_aero=f_ext_aero, i_load_step=None
+                    ),
+                    hg[:, :3, :3],
+                    m_t,
+                )
+            else:
+                k_t_assembled = None
+            this_f_res += self._make_f_rayleigh_damp(
+                m_t=m_t, k_t_assembled=k_t_assembled, v=v
+            ).reshape(-1, 6)
+
         return (
             d,
             eps,
@@ -2538,8 +2557,10 @@ class BaseBeamStructure:
         if f_ext_dead is not None:
             check_arr_shape(f_ext_dead, (self.n_nodes, 6), "f_ext_dead")
 
-        if not (0.0 < self.relaxation_factor <= 1.0):
-            raise ValueError("struct_relaxation_factor must be in the range (0, 1]")
+        if not (0.0 < self.struct_relaxation <= 1.0):
+            raise ValueError(
+                "struct_convergence_settings.relaxation must be in (0, 1]"
+            )
 
         # degrees of freedom to solve for
         prescribed_dofs_: tuple[int, ...] = self.make_prescribed_dofs_tuple(
@@ -2676,11 +2697,11 @@ class BaseBeamStructure:
                     hg_eval=hg_n,
                     solve_dofs=solve_dofs,
                 )
-                d_varphi_np1 *= self.relaxation_factor
+                d_varphi_np1 *= self.struct_relaxation
             else:
                 d_varphi_np1 = (
                         jnp.linalg.solve(k_t_solve_n, f_res_solve_n)
-                        * self.relaxation_factor
+                        * self.struct_relaxation
                 )
 
             # update configuration, (n_nodes, 4, 4)
@@ -2901,8 +2922,10 @@ class BaseBeamStructure:
         """
         del verbosity_level  # static jit cache key only
 
-        if not (0.0 < self.relaxation_factor <= 1.0):
-            raise ValueError("Relaxation factor must be in range (0, 1]")
+        if not (0.0 < self.struct_relaxation <= 1.0):
+            raise ValueError(
+                "struct_convergence_settings.relaxation must be in (0, 1]"
+            )
 
         n_tstep = len(t)
 
@@ -3048,10 +3071,10 @@ class BaseBeamStructure:
                     v=q_alpha.v,
                     gamma_prime=self.time_integrator.gamma_prime,
                 )
-                d_n_np1 *= self.relaxation_factor
+                d_n_np1 *= self.struct_relaxation
             else:
                 d_n_np1 = (
-                        jnp.linalg.solve(sys_mat, f_res_n_solve) * self.relaxation_factor
+                        jnp.linalg.solve(sys_mat, f_res_n_solve) * self.struct_relaxation
                 )
             phi_np1 = phi_alpha.ravel().at[solve_dofs_arr].add(d_n_np1).reshape(-1, 6)
 
@@ -3288,6 +3311,10 @@ class BaseBeamStructure:
                         cs_ang_n,
                         cs_ang_nm1,
                         cs_vel_n,
+                        jnp.zeros_like(f_aero_nm1),  # Aitken: previous Picard residual
+                        jnp.asarray(  # Aitken: previous relaxation factor
+                            fsi_convergence_status.convergence_settings.relaxation
+                        ),
                     ),
                     max_steps=fsi_convergence_status.convergence_settings.max_n_iter,
                     kind="bounded",
@@ -3374,6 +3401,24 @@ class BaseBeamStructure:
                 v=q_n.v,
                 v_dot=q_n.v_dot,
             )
+            # per-timestep convergence record of both loops
+            for _loop, _status in (
+                    ("struct", struct_convergence_status_),
+                    ("fsi", fsi_convergence_status_ if include_aero else None),
+            ) if struct_sol.convergence else ():
+                if _status is None:
+                    continue
+                for _field, _val in (
+                        ("n_iter", _status.i_iter),
+                        ("converged", _status.converged),
+                        ("rel_force", _status.rel_force_val),
+                        ("abs_force", _status.abs_force_val),
+                ):
+                    _key = f"{_loop}_{_field}"
+                    struct_sol.convergence[_key] = (
+                        struct_sol.convergence[_key].at[i_ts].set(_val)
+                    )
+
             struct_sol.d = struct_sol.d.at[i_ts, ...].set(d)
             struct_sol.eps = struct_sol.eps.at[i_ts, ...].set(eps)
             struct_sol.v = struct_sol.v.at[i_ts, ...].set(q_n.v)
@@ -3450,6 +3495,8 @@ class BaseBeamStructure:
                 cs_ang_n: dict[str, Array],
                 cs_ang_nm1: dict[str, Array],
                 cs_vel_n: dict[str, Array],
+                r_prev: Array,
+                omega_prev: Array,
         ) -> tuple[
             int,
             StructureCase,
@@ -3464,6 +3511,8 @@ class BaseBeamStructure:
             dict[str, Array],
             dict[str, Array],
             dict[str, Array],
+            Array,
+            Array,
         ]:
             # obtain coordinates at timestep (not alpha)
             phi_n = self.time_integrator.compute_phi_from_phi_alpha(
@@ -3501,9 +3550,40 @@ class BaseBeamStructure:
             )
 
             # aerodynamic force at alpha point, subsequently divided into load steps
-            f_aero_alpha = self.time_integrator.compute_f_alpha(
+            f_aero_alpha_raw = self.time_integrator.compute_f_alpha(
                 f_nm1=f_aero_nm1, f_n=f_aero_n
             )
+
+            # under-relax the coupling
+            r_curr = f_aero_alpha_raw - f_aero_alpha_prev
+            r_curr_s = r_curr.ravel()[solve_dofs_arr]
+
+            fsi_settings = fsi_convergence_status_.convergence_settings
+            if fsi_settings.fsi_aitken or fsi_settings.relaxation != 1.0:
+                # the first two sweeps have no usable residual history
+                if fsi_settings.fsi_aitken:
+                    delta_r = r_curr_s - r_prev.ravel()[solve_dofs_arr]
+                    den = jnp.vdot(delta_r, delta_r)
+                    omega_later = jnp.where(
+                        fsi_convergence_status_.i_iter >= 2,
+                        jnp.clip(
+                            -omega_prev
+                            * jnp.vdot(r_prev.ravel()[solve_dofs_arr], delta_r)
+                            / jnp.where(den > 0.0, den, 1.0),
+                            fsi_settings.omega_min,
+                            1.0,
+                        ),
+                        fsi_settings.relaxation,
+                    )
+                else:
+                    omega_later = jnp.asarray(fsi_settings.relaxation)
+                omega_fsi = jnp.where(
+                    fsi_convergence_status_.i_iter == 0, 1.0, omega_later
+                )
+                f_aero_alpha = f_aero_alpha_prev + omega_fsi * r_curr
+            else:
+                omega_fsi = jnp.asarray(1.0)
+                f_aero_alpha = f_aero_alpha_raw
 
             f_aero_alpha_steps = self._make_load_steps_f(
                 f=f_aero_alpha, weighting=load_step_weight, apply_alpha_weighting=False
@@ -3528,7 +3608,7 @@ class BaseBeamStructure:
             fsi_convergence_status_.update(
                 delta_disp=(phi_alpha_init - phi_alpha).ravel()[solve_dofs_arr],
                 total_disp=phi_alpha.ravel()[solve_dofs_arr],
-                delta_force=(f_aero_alpha - f_aero_alpha_prev).ravel()[solve_dofs_arr],
+                delta_force=r_curr_s,
                 total_force=f_aero_alpha.ravel()[solve_dofs_arr],
             )
 
@@ -3549,6 +3629,8 @@ class BaseBeamStructure:
                 cs_ang_n,
                 cs_ang_nm1,
                 cs_vel_n,
+                r_curr,
+                omega_fsi,
             )
 
         def struct_convergence_loop(
@@ -3793,6 +3875,22 @@ class BaseBeamStructure:
         )
 
         struct_case.constraint_data = self.postprocess_constraints(struct_case.hg)
+
+        # Warn, but do not fail, when a loop exited without meeting tolerance
+        for _loop, _label in (("struct", "Structural Newton"), ("fsi", "FSI coupling")):
+            if f"{_loop}_n_iter" not in struct_case.convergence:
+                continue
+            _ran = struct_case.convergence[f"{_loop}_n_iter"] >= 0
+            _failed = _ran & ~struct_case.convergence[f"{_loop}_converged"]
+            jax.lax.cond(
+                jnp.any(_failed),
+                lambda _f=_failed, _r=_ran, _l=_label: warn(
+                    _l + " loop did not converge at {n_bad} of {n_ran} time steps",
+                    n_bad=jnp.sum(_f),
+                    n_ran=jnp.sum(_r),
+                ),
+                lambda: None,
+            )
 
         if include_aero:
             if aero_case is None:

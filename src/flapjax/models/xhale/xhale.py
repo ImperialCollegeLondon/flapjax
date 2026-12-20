@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from jax import Array
 from jax import numpy as jnp
@@ -17,6 +18,7 @@ from flapjax import (
     make_rectangular_grid,
 )
 from flapjax.algebra.so3 import exp_so3, vec_to_skew
+from flapjax.structure.beam import DEFAULT_STRUCT_CONVERGENCE_SETTINGS
 
 r"""
 X-HALE aircraft model, ported version from SHARPy's ``sharpy_cases/XHALE/generate_xhale.py``
@@ -336,7 +338,8 @@ def generate_xhale(
     :param left_aileron_angle: Reference deflection angle for the left wingtip aileron.
     :param right_aileron_angle: Reference deflection angle for the right wingtip aileron.
     :param gravity: Gravity vector.
-    :param relaxation_factor: Structural relaxation factor.
+    :param relaxation_factor: Structural Newton relaxation, applied via
+        ``struct_convergence_settings.relaxation``.
     :param spectral_radius: Spectral radius for the time integrator.
     :param gamma_dot_relaxation: Filtering parameter for the aerodynamic circulation time derivative.
     :return: X-HALE aircraft object.
@@ -671,7 +674,9 @@ def generate_xhale(
         gravity=gravity,
         thrust_nodes=thrust_nodes,
         thrust_direction=thrust_direction,
-        relaxation_factor=relaxation_factor,
+        struct_convergence_settings=replace(
+            DEFAULT_STRUCT_CONVERGENCE_SETTINGS, relaxation=relaxation_factor
+        ),
         spectral_radius=spectral_radius,
     )
 

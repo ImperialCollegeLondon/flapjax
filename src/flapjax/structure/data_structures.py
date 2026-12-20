@@ -95,6 +95,7 @@ class StructureCase:
             local: bool = True,
             constraint_data: dict[str, dict[str, Array]] | None = None,
             hinge_conn: tuple[tuple[int, int], ...] = (),
+            convergence: dict[str, Array] | None = None,
     ):
         self.hg: Array = hg
         self.conn: tuple[tuple[int, int], ...] = conn
@@ -130,6 +131,10 @@ class StructureCase:
         self.local: bool = local
         self.constraint_data: dict[str, dict[str, Array]] = (
             constraint_data if constraint_data is not None else {}
+        )
+        # Per-timestep convergence record of the structural and FSI coupling loops
+        self.convergence: dict[str, Array] = (
+            convergence if convergence is not None else {}
         )
 
     @property
@@ -346,6 +351,7 @@ class StructureCase:
                 name: {k: v[i_ts, ...] for k, v in quantities.items()}
                 for name, quantities in self.constraint_data.items()
             },
+            convergence={k: v[i_ts] for k, v in self.convergence.items()},
         )
 
     def get_full_states(self, i_ts: int | Array | None = None) -> StructureFullStates:
@@ -459,7 +465,20 @@ class StructureCase:
         f_res = jnp.zeros((n_tstep, n_node, 6)).at[0, ...].set(initial_snapshot.f_res)
 
         thrust = {k: jnp.full(n_tstep, v) for k, v in initial_snapshot.thrust.items()}
+        # iteration counts start at -1 so that "never ran" is distinguishable from "ran and failed"
+        convergence = {
+            f"{loop}_{field}": (
+                jnp.full(n_tstep, -1, dtype=int)
+                if field == "n_iter"
+                else jnp.zeros(n_tstep, dtype=bool)
+                if field == "converged"
+                else jnp.zeros(n_tstep)
+            )
+            for loop in ("struct", "fsi")
+            for field in ("n_iter", "converged", "rel_force", "abs_force")
+        }
         return cls(
+            convergence=convergence,
             hg=hg,
             conn=initial_snapshot.conn,
             hinge_conn=initial_snapshot.hinge_conn,

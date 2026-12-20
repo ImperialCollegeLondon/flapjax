@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import replace
 
 from jax import Array
 from jax import numpy as jnp
@@ -19,6 +20,7 @@ from flapjax import (
     make_rectangular_grid,
 )
 from flapjax.algebra.so3 import exp_so3
+from flapjax.structure.beam import DEFAULT_STRUCT_CONVERGENCE_SETTINGS
 
 
 def generate_simple_hale(
@@ -381,7 +383,9 @@ def generate_simple_hale(
         m_lumped_index=jnp.array(0, dtype=int),
         thrust_nodes={"thrust": 0},
         thrust_direction={"thrust": jnp.array((-1.0, 0.0, 0.0))},
-        relaxation_factor=0.7,
+        struct_convergence_settings=replace(
+            DEFAULT_STRUCT_CONVERGENCE_SETTINGS, relaxation=0.7
+        ),
         spectral_radius=0.5,
         constraints=constraints,
         gravity=gravity,

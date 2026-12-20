@@ -27,6 +27,10 @@ class ConvergenceSettings:
     abs_disp_tol: float | None
     rel_force_tol: float | None
     abs_force_tol: float | None
+    # Under-relaxation of the iteration
+    relaxation: float = 1.0
+    fsi_aitken: bool = False
+    omega_min: float = 1e-2
 
 
 @dataclass(frozen=True)
