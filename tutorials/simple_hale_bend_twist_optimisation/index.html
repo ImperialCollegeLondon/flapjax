@@ -3288,7 +3288,7 @@ GRADS = AeroelasticGradsToCompute(
         <span class="c1"># tight convergence so the adjoint is accurate</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">struct_convergence_settings</span> <span class="o">=</span> <span class="n">ConvergenceSettings</span><span class="p">(</span>
             <span class="n">max_n_iter</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">rel_disp_tol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">,</span> <span class="n">abs_disp_tol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span>
-            <span class="n">rel_force_tol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">,</span> <span class="n">abs_force_tol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span>
+            <span class="n">rel_force_tol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">,</span> <span class="n">abs_force_tol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span> <span class="n">relaxation</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">hale</span><span class="o">.</span><span class="n">fsi_convergence_settings</span> <span class="o">=</span> <span class="n">ConvergenceSettings</span><span class="p">(</span>
             <span class="n">max_n_iter</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">rel_disp_tol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">,</span> <span class="n">abs_disp_tol</span><span class="o">=</span><span class="mf">1e-7</span><span class="p">,</span>
@@ -3568,7 +3568,7 @@ GRADS = AeroelasticGradsToCompute(
         # tight convergence so the adjoint is accurate
         self.hale.structure.struct_convergence_settings = ConvergenceSettings(
             max_n_iter=25, rel_disp_tol=1e-8, abs_disp_tol=1e-10,
-            rel_force_tol=1e-8, abs_force_tol=1e-10,
+            rel_force_tol=1e-8, abs_force_tol=1e-10, relaxation=0.7,
         )
         self.hale.fsi_convergence_settings = ConvergenceSettings(
             max_n_iter=25, rel_disp_tol=1e-5, abs_disp_tol=1e-7,

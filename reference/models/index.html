@@ -7159,9 +7159,7 @@ to the wing plane. If None, no free-hinging wingtips are used.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/models/simple_hale/simple_hale.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 24</span>
-<span class="normal"> 25</span>
-<span class="normal"> 26</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 26</span>
 <span class="normal"> 27</span>
 <span class="normal"> 28</span>
 <span class="normal"> 29</span>
@@ -7695,7 +7693,11 @@ to the wing plane. If None, no free-hinging wingtips are used.</p>
 <span class="normal">557</span>
 <span class="normal">558</span>
 <span class="normal">559</span>
-<span class="normal">560</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_simple_hale</span><span class="p">(</span>
+<span class="normal">560</span>
+<span class="normal">561</span>
+<span class="normal">562</span>
+<span class="normal">563</span>
+<span class="normal">564</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_simple_hale</span><span class="p">(</span>
         <span class="n">sigma_wing</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.5</span><span class="p">,</span>
         <span class="n">sigma_fuselage</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">,</span>
         <span class="n">sigma_tail</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">100.0</span><span class="p">,</span>
@@ -8055,7 +8057,9 @@ to the wing plane. If None, no free-hinging wingtips are used.</p>
         <span class="n">m_lumped_index</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
         <span class="n">thrust_nodes</span><span class="o">=</span><span class="p">{</span><span class="s2">"thrust"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
         <span class="n">thrust_direction</span><span class="o">=</span><span class="p">{</span><span class="s2">"thrust"</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))},</span>
-        <span class="n">relaxation_factor</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>
+        <span class="n">struct_convergence_settings</span><span class="o">=</span><span class="n">replace</span><span class="p">(</span>
+            <span class="n">DEFAULT_STRUCT_CONVERGENCE_SETTINGS</span><span class="p">,</span> <span class="n">relaxation</span><span class="o">=</span><span class="mf">0.7</span>
+        <span class="p">),</span>
         <span class="n">spectral_radius</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
         <span class="n">constraints</span><span class="o">=</span><span class="n">constraints</span><span class="p">,</span>
         <span class="n">gravity</span><span class="o">=</span><span class="n">gravity</span><span class="p">,</span>
@@ -8767,7 +8771,8 @@ when combined with a lower m_star value.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Structural relaxation factor.</p>
+                <p>Structural Newton relaxation, applied via
+<code>struct_convergence_settings.relaxation</code>.</p>
               </div>
             </td>
             <td>
@@ -8835,9 +8840,7 @@ when combined with a lower m_star value.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/models/xhale/xhale.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">282</span>
-<span class="normal">283</span>
-<span class="normal">284</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">284</span>
 <span class="normal">285</span>
 <span class="normal">286</span>
 <span class="normal">287</span>
@@ -9465,7 +9468,12 @@ when combined with a lower m_star value.</p>
 <span class="normal">909</span>
 <span class="normal">910</span>
 <span class="normal">911</span>
-<span class="normal">912</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_xhale</span><span class="p">(</span>
+<span class="normal">912</span>
+<span class="normal">913</span>
+<span class="normal">914</span>
+<span class="normal">915</span>
+<span class="normal">916</span>
+<span class="normal">917</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_xhale</span><span class="p">(</span>
     <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
     <span class="n">ga_mult</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
     <span class="n">flowfield</span><span class="p">:</span> <span class="n">FlowField</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -9522,7 +9530,8 @@ when combined with a lower m_star value.</p>
 <span class="sd">    :param left_aileron_angle: Reference deflection angle for the left wingtip aileron.</span>
 <span class="sd">    :param right_aileron_angle: Reference deflection angle for the right wingtip aileron.</span>
 <span class="sd">    :param gravity: Gravity vector.</span>
-<span class="sd">    :param relaxation_factor: Structural relaxation factor.</span>
+<span class="sd">    :param relaxation_factor: Structural Newton relaxation, applied via</span>
+<span class="sd">        ``struct_convergence_settings.relaxation``.</span>
 <span class="sd">    :param spectral_radius: Spectral radius for the time integrator.</span>
 <span class="sd">    :param gamma_dot_relaxation: Filtering parameter for the aerodynamic circulation time derivative.</span>
 <span class="sd">    :return: X-HALE aircraft object.</span>
@@ -9857,7 +9866,9 @@ when combined with a lower m_star value.</p>
         <span class="n">gravity</span><span class="o">=</span><span class="n">gravity</span><span class="p">,</span>
         <span class="n">thrust_nodes</span><span class="o">=</span><span class="n">thrust_nodes</span><span class="p">,</span>
         <span class="n">thrust_direction</span><span class="o">=</span><span class="n">thrust_direction</span><span class="p">,</span>
-        <span class="n">relaxation_factor</span><span class="o">=</span><span class="n">relaxation_factor</span><span class="p">,</span>
+        <span class="n">struct_convergence_settings</span><span class="o">=</span><span class="n">replace</span><span class="p">(</span>
+            <span class="n">DEFAULT_STRUCT_CONVERGENCE_SETTINGS</span><span class="p">,</span> <span class="n">relaxation</span><span class="o">=</span><span class="n">relaxation_factor</span>
+        <span class="p">),</span>
         <span class="n">spectral_radius</span><span class="o">=</span><span class="n">spectral_radius</span><span class="p">,</span>
     <span class="p">)</span>
 
