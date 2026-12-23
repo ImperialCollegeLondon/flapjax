@@ -26934,7 +26934,10 @@ None, AD is used.</p>
 <span class="normal">1084</span>
 <span class="normal">1085</span>
 <span class="normal">1086</span>
-<span class="normal">1087</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">adjoint_time_loop</span><span class="p">(</span>
+<span class="normal">1087</span>
+<span class="normal">1088</span>
+<span class="normal">1089</span>
+<span class="normal">1090</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">adjoint_time_loop</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">rev_i_ts</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">d_j_d_x_</span><span class="p">:</span> <span class="n">StructureDesignVariables</span><span class="p">,</span>
@@ -27068,9 +27071,9 @@ None, AD is used.</p>
         <span class="n">b_rhs</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">p_j_solve</span> <span class="o">+</span> <span class="n">adj_t_p_r_np1_p_q_n</span><span class="p">)</span>  <span class="c1"># (n_j, n_adj_dof)</span>
 
         <span class="c1"># solve for the adjoint vector at timestep n, batched along the size of the objective.</span>
-        <span class="k">def</span><span class="w"> </span><span class="nf">_solve_row</span><span class="p">(</span><span class="n">b_row</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_solve_row</span><span class="p">(</span><span class="n">b_row</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Array</span><span class="p">,</span> <span class="n">Array</span><span class="p">]:</span>
             <span class="c1"># noinspection PyTypeChecker</span>
-            <span class="n">x</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">scipy</span><span class="o">.</span><span class="n">sparse</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">gmres</span><span class="p">(</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">scipy</span><span class="o">.</span><span class="n">sparse</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">gmres</span><span class="p">(</span>
                 <span class="n">matvec_qn_t</span><span class="p">,</span>
                 <span class="n">b_row</span><span class="p">,</span>
                 <span class="n">tol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span>
@@ -27079,9 +27082,10 @@ None, AD is used.</p>
                 <span class="n">M</span><span class="o">=</span><span class="n">apply_precond</span><span class="p">,</span>
                 <span class="n">solve_method</span><span class="o">=</span><span class="s2">"batched"</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="k">return</span> <span class="n">x</span>
+            <span class="k">return</span> <span class="n">x</span><span class="p">,</span> <span class="n">info</span>
 
-        <span class="n">adj_n</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">_solve_row</span><span class="p">)(</span><span class="n">b_rhs</span><span class="p">)</span>  <span class="c1"># (n_j, n_adj_dof)</span>
+        <span class="n">adj_n</span><span class="p">,</span> <span class="n">gmres_info</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">_solve_row</span><span class="p">)(</span><span class="n">b_rhs</span><span class="p">)</span>  <span class="c1"># (n_j, n_adj_dof)</span>
+        <span class="n">solve_converged</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">gmres_info</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
 
         <span class="c1"># Design gradient accumulation via a separate VJP to obtain adj.T @ p_r_v_dot_n_p_dv.</span>
         <span class="k">def</span><span class="w"> </span><span class="nf">_residual_dv</span><span class="p">(</span><span class="n">dv_</span><span class="p">:</span> <span class="n">StructureDesignVariables</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
@@ -27138,6 +27142,7 @@ None, AD is used.</p>
         <span class="n">prev_adjoint</span> <span class="o">=</span> <span class="n">adj_</span><span class="p">[</span><span class="n">i_ts</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="k">if</span> <span class="n">save_adjoint</span> <span class="k">else</span> <span class="n">adj_</span>
         <span class="n">b</span><span class="p">:</span> <span class="n">Array</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">p_j_solve</span> <span class="o">+</span> <span class="n">prev_adjoint</span> <span class="o">@</span> <span class="n">p_r_np1_p_q_n</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
         <span class="n">adj_n</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">p_r_n_p_q_n</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">solve_converged</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">adj_n</span><span class="p">))</span>
 
         <span class="c1"># accumulate design derivative</span>
         <span class="n">n_solve</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">solve_dofs</span><span class="p">)</span>
@@ -27154,11 +27159,12 @@ None, AD is used.</p>
     <span class="k">if</span> <span class="n">save_adjoint</span><span class="p">:</span>
         <span class="n">adj_</span> <span class="o">=</span> <span class="n">adj_</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">i_ts</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">adj_n</span><span class="p">)</span>
 
-    <span class="c1"># print to console</span>
-    <span class="n">jax_print</span><span class="p">(</span>
-        <span class="s2">"Adjoint step: </span><span class="si">{i_ts}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="n">AdjointStatus</span><span class="o">.</span><span class="n">print_message</span><span class="p">(</span>
         <span class="n">i_ts</span><span class="o">=</span><span class="n">i_ts</span><span class="p">,</span>
-        <span class="n">verbose_level</span><span class="o">=</span><span class="s2">"normal"</span><span class="p">,</span>
+        <span class="n">t</span><span class="o">=</span><span class="n">structure</span><span class="o">.</span><span class="n">t</span><span class="p">[</span><span class="n">i_ts</span><span class="p">],</span>
+        <span class="n">converged</span><span class="o">=</span><span class="n">solve_converged</span><span class="p">,</span>
+        <span class="n">adj_norm</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">adj_n</span><span class="p">),</span>
+        <span class="n">grad_norm</span><span class="o">=</span><span class="n">d_j_d_x_</span><span class="o">.</span><span class="n">norm</span><span class="p">(),</span>
     <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">matrix_free</span><span class="p">:</span>
@@ -27407,10 +27413,7 @@ default), is auto-detected as the last time step at which <code>objective</code>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/structure/gradients/beam.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1108</span>
-<span class="normal">1109</span>
-<span class="normal">1110</span>
-<span class="normal">1111</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1111</span>
 <span class="normal">1112</span>
 <span class="normal">1113</span>
 <span class="normal">1114</span>
@@ -27604,7 +27607,14 @@ default), is auto-detected as the last time step at which <code>objective</code>
 <span class="normal">1302</span>
 <span class="normal">1303</span>
 <span class="normal">1304</span>
-<span class="normal">1305</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">dynamic_adjoint</span><span class="p">(</span>
+<span class="normal">1305</span>
+<span class="normal">1306</span>
+<span class="normal">1307</span>
+<span class="normal">1308</span>
+<span class="normal">1309</span>
+<span class="normal">1310</span>
+<span class="normal">1311</span>
+<span class="normal">1312</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">dynamic_adjoint</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">structure</span><span class="p">:</span> <span class="n">StructureCase</span><span class="p">,</span>
         <span class="n">objective</span><span class="p">:</span> <span class="n">StructureObjectiveFunction</span><span class="p">,</span>
@@ -27751,6 +27761,8 @@ default), is auto-detected as the last time step at which <code>objective</code>
         <span class="k">else</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_adj_dof</span><span class="p">,</span> <span class="n">n_adj_dof</span><span class="p">))</span>
     <span class="p">)</span>
 
+    <span class="n">AdjointStatus</span><span class="o">.</span><span class="n">print_header</span><span class="p">(</span><span class="n">matrix_free</span><span class="o">=</span><span class="n">solver_settings</span><span class="o">.</span><span class="n">matrix_free</span><span class="p">)</span>
+
     <span class="c1"># pass through time steps backwards to obtain adjoints</span>
     <span class="c1"># coupling0 is p_r1_p_q0 when matrix_free is False, and adj_1 @ p_r1_p_q0 when matrix_free is True</span>
     <span class="n">d_j_d_x</span><span class="p">,</span> <span class="n">adj</span><span class="p">,</span> <span class="n">coupling0</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">lax</span><span class="o">.</span><span class="n">fori_loop</span><span class="p">(</span>
@@ -27766,6 +27778,8 @@ default), is auto-detected as the last time step at which <code>objective</code>
             <span class="n">structure</span><span class="o">.</span><span class="n">get_minimal_states</span><span class="p">(</span><span class="n">i_ts_end_adj_</span><span class="p">),</span>
         <span class="p">),</span>
     <span class="p">)</span>
+
+    <span class="n">AdjointStatus</span><span class="o">.</span><span class="n">print_line</span><span class="p">()</span>
 
     <span class="c1"># solve initial timestep adjoint, as there is no r0. Skipped when the adjoint window truncates early time steps</span>
     <span class="k">if</span> <span class="n">i_ts_start_adj_</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
@@ -49836,7 +49850,10 @@ None, AD is used.</p>
 <span class="normal">1084</span>
 <span class="normal">1085</span>
 <span class="normal">1086</span>
-<span class="normal">1087</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">adjoint_time_loop</span><span class="p">(</span>
+<span class="normal">1087</span>
+<span class="normal">1088</span>
+<span class="normal">1089</span>
+<span class="normal">1090</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">adjoint_time_loop</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">rev_i_ts</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">d_j_d_x_</span><span class="p">:</span> <span class="n">StructureDesignVariables</span><span class="p">,</span>
@@ -49970,9 +49987,9 @@ None, AD is used.</p>
         <span class="n">b_rhs</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">p_j_solve</span> <span class="o">+</span> <span class="n">adj_t_p_r_np1_p_q_n</span><span class="p">)</span>  <span class="c1"># (n_j, n_adj_dof)</span>
 
         <span class="c1"># solve for the adjoint vector at timestep n, batched along the size of the objective.</span>
-        <span class="k">def</span><span class="w"> </span><span class="nf">_solve_row</span><span class="p">(</span><span class="n">b_row</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_solve_row</span><span class="p">(</span><span class="n">b_row</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Array</span><span class="p">,</span> <span class="n">Array</span><span class="p">]:</span>
             <span class="c1"># noinspection PyTypeChecker</span>
-            <span class="n">x</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">scipy</span><span class="o">.</span><span class="n">sparse</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">gmres</span><span class="p">(</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">scipy</span><span class="o">.</span><span class="n">sparse</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">gmres</span><span class="p">(</span>
                 <span class="n">matvec_qn_t</span><span class="p">,</span>
                 <span class="n">b_row</span><span class="p">,</span>
                 <span class="n">tol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span>
@@ -49981,9 +49998,10 @@ None, AD is used.</p>
                 <span class="n">M</span><span class="o">=</span><span class="n">apply_precond</span><span class="p">,</span>
                 <span class="n">solve_method</span><span class="o">=</span><span class="s2">"batched"</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="k">return</span> <span class="n">x</span>
+            <span class="k">return</span> <span class="n">x</span><span class="p">,</span> <span class="n">info</span>
 
-        <span class="n">adj_n</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">_solve_row</span><span class="p">)(</span><span class="n">b_rhs</span><span class="p">)</span>  <span class="c1"># (n_j, n_adj_dof)</span>
+        <span class="n">adj_n</span><span class="p">,</span> <span class="n">gmres_info</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">_solve_row</span><span class="p">)(</span><span class="n">b_rhs</span><span class="p">)</span>  <span class="c1"># (n_j, n_adj_dof)</span>
+        <span class="n">solve_converged</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">gmres_info</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
 
         <span class="c1"># Design gradient accumulation via a separate VJP to obtain adj.T @ p_r_v_dot_n_p_dv.</span>
         <span class="k">def</span><span class="w"> </span><span class="nf">_residual_dv</span><span class="p">(</span><span class="n">dv_</span><span class="p">:</span> <span class="n">StructureDesignVariables</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
@@ -50040,6 +50058,7 @@ None, AD is used.</p>
         <span class="n">prev_adjoint</span> <span class="o">=</span> <span class="n">adj_</span><span class="p">[</span><span class="n">i_ts</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="k">if</span> <span class="n">save_adjoint</span> <span class="k">else</span> <span class="n">adj_</span>
         <span class="n">b</span><span class="p">:</span> <span class="n">Array</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">p_j_solve</span> <span class="o">+</span> <span class="n">prev_adjoint</span> <span class="o">@</span> <span class="n">p_r_np1_p_q_n</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
         <span class="n">adj_n</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">p_r_n_p_q_n</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">solve_converged</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">adj_n</span><span class="p">))</span>
 
         <span class="c1"># accumulate design derivative</span>
         <span class="n">n_solve</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">solve_dofs</span><span class="p">)</span>
@@ -50056,11 +50075,12 @@ None, AD is used.</p>
     <span class="k">if</span> <span class="n">save_adjoint</span><span class="p">:</span>
         <span class="n">adj_</span> <span class="o">=</span> <span class="n">adj_</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">i_ts</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">adj_n</span><span class="p">)</span>
 
-    <span class="c1"># print to console</span>
-    <span class="n">jax_print</span><span class="p">(</span>
-        <span class="s2">"Adjoint step: </span><span class="si">{i_ts}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="n">AdjointStatus</span><span class="o">.</span><span class="n">print_message</span><span class="p">(</span>
         <span class="n">i_ts</span><span class="o">=</span><span class="n">i_ts</span><span class="p">,</span>
-        <span class="n">verbose_level</span><span class="o">=</span><span class="s2">"normal"</span><span class="p">,</span>
+        <span class="n">t</span><span class="o">=</span><span class="n">structure</span><span class="o">.</span><span class="n">t</span><span class="p">[</span><span class="n">i_ts</span><span class="p">],</span>
+        <span class="n">converged</span><span class="o">=</span><span class="n">solve_converged</span><span class="p">,</span>
+        <span class="n">adj_norm</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">adj_n</span><span class="p">),</span>
+        <span class="n">grad_norm</span><span class="o">=</span><span class="n">d_j_d_x_</span><span class="o">.</span><span class="n">norm</span><span class="p">(),</span>
     <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">matrix_free</span><span class="p">:</span>
@@ -50309,10 +50329,7 @@ default), is auto-detected as the last time step at which <code>objective</code>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/structure/gradients/beam.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1108</span>
-<span class="normal">1109</span>
-<span class="normal">1110</span>
-<span class="normal">1111</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1111</span>
 <span class="normal">1112</span>
 <span class="normal">1113</span>
 <span class="normal">1114</span>
@@ -50506,7 +50523,14 @@ default), is auto-detected as the last time step at which <code>objective</code>
 <span class="normal">1302</span>
 <span class="normal">1303</span>
 <span class="normal">1304</span>
-<span class="normal">1305</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">dynamic_adjoint</span><span class="p">(</span>
+<span class="normal">1305</span>
+<span class="normal">1306</span>
+<span class="normal">1307</span>
+<span class="normal">1308</span>
+<span class="normal">1309</span>
+<span class="normal">1310</span>
+<span class="normal">1311</span>
+<span class="normal">1312</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">dynamic_adjoint</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">structure</span><span class="p">:</span> <span class="n">StructureCase</span><span class="p">,</span>
         <span class="n">objective</span><span class="p">:</span> <span class="n">StructureObjectiveFunction</span><span class="p">,</span>
@@ -50653,6 +50677,8 @@ default), is auto-detected as the last time step at which <code>objective</code>
         <span class="k">else</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_adj_dof</span><span class="p">,</span> <span class="n">n_adj_dof</span><span class="p">))</span>
     <span class="p">)</span>
 
+    <span class="n">AdjointStatus</span><span class="o">.</span><span class="n">print_header</span><span class="p">(</span><span class="n">matrix_free</span><span class="o">=</span><span class="n">solver_settings</span><span class="o">.</span><span class="n">matrix_free</span><span class="p">)</span>
+
     <span class="c1"># pass through time steps backwards to obtain adjoints</span>
     <span class="c1"># coupling0 is p_r1_p_q0 when matrix_free is False, and adj_1 @ p_r1_p_q0 when matrix_free is True</span>
     <span class="n">d_j_d_x</span><span class="p">,</span> <span class="n">adj</span><span class="p">,</span> <span class="n">coupling0</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">lax</span><span class="o">.</span><span class="n">fori_loop</span><span class="p">(</span>
@@ -50668,6 +50694,8 @@ default), is auto-detected as the last time step at which <code>objective</code>
             <span class="n">structure</span><span class="o">.</span><span class="n">get_minimal_states</span><span class="p">(</span><span class="n">i_ts_end_adj_</span><span class="p">),</span>
         <span class="p">),</span>
     <span class="p">)</span>
+
+    <span class="n">AdjointStatus</span><span class="o">.</span><span class="n">print_line</span><span class="p">()</span>
 
     <span class="c1"># solve initial timestep adjoint, as there is no r0. Skipped when the adjoint window truncates early time steps</span>
     <span class="k">if</span> <span class="n">i_ts_start_adj_</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
