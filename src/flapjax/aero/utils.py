@@ -519,14 +519,23 @@ def strip_alpha(
             v_ref = v_ref - strip_mid_value(zd_surf)
         v_mag2 = jnp.sum(v_ref * v_ref, axis=-1)
 
-        e_l = jnp.cross(v_ref, e_s)  # vector in lift direction
-        e_l /= jnp.linalg.norm(e_l, axis=-1, keepdims=True)  # make unit vector
+        # Guarded for a strip with no flow over it, which returns zero incidence
+        e_l_vec = jnp.cross(v_ref, e_s)  # vector in lift direction
+        e_l_mag = jnp.linalg.norm(e_l_vec, axis=-1, keepdims=True)
+        e_l_ok = e_l_mag > EPSILON
+        e_l = jnp.where(e_l_ok, e_l_vec / jnp.where(e_l_ok, e_l_mag, 1.0), 0.0)
 
         f_strip = strip_sum(f_surf)
         q = 0.5 * rho * v_mag2
 
         # correct from 2 pi / beta lift slope to custom input
-        cl_uvlm = jnp.sum(f_strip * e_l, axis=-1) / (q * c_len * b_len)
+        denom = q * c_len * b_len
+        denom_ok = jnp.abs(denom) > EPSILON
+        cl_uvlm = jnp.where(
+            denom_ok,
+            jnp.sum(f_strip * e_l, axis=-1) / jnp.where(denom_ok, denom, 1.0),
+            0.0,
+        )
         alphas.append(cl_uvlm * beta / (2.0 * jnp.pi))
     return alphas
 
@@ -562,7 +571,8 @@ def apply_polar_correction(
     :param polar_function: Per-surface function mapping ``(alpha, polar_data) -> (cl, cd, cm)`` about the
         quarter-chord, length ``n_surf``,  where it expects database of the same type as the corresponding entry in
         ``polar_data``. Set to ``None`` for surfaces with no polar correction. Any individual coefficient may also
-        be returned as ``None``, in which case the UVLM's own value for that component is kept.
+        be returned as ``None``, keeping the UVLM's own value for that component. A kept ``cm`` is scaled by
+        ``cl / cl_uvlm`` so the moment matches the lift applied; a kept ``cd`` is not.
     :param alpha: Optional precomputed per-strip angle of attack, ``(n_surf, )(n_strip,)``. If
         ``None``, computed internally.
     :param zeta_b_dot: Optional bound grid vertex velocities, ``(n_surf, )(zeta_m, zeta_n, 3)``, used to reference
@@ -636,13 +646,19 @@ def apply_polar_correction(
         v_mag = jnp.sqrt(v_mag2)
         q = 0.5 * rho * v_mag2
 
-        e_l = jnp.cross(v_ref, e_s)
-        e_l /= jnp.linalg.norm(
-            e_l, axis=-1, keepdims=True
-        )  # unit vector in flow direction, (n, 3)
-        e_d = v_ref / v_mag[:, None]
+        # Guarded, a strip with no flow over it otherwise divides by zero
+        e_l_vec = jnp.cross(v_ref, e_s)
+        e_l_mag = jnp.linalg.norm(e_l_vec, axis=-1, keepdims=True)
+        e_l_ok = e_l_mag > EPSILON
+        e_l = jnp.where(e_l_ok, e_l_vec / jnp.where(e_l_ok, e_l_mag, 1.0), 0.0)
 
+        v_ok = v_mag[:, None] > EPSILON
+        e_d = jnp.where(v_ok, v_ref / jnp.where(v_ok, v_mag[:, None], 1.0), 0.0)
+
+        # A zero-q strip carries no force, so we guard
         qcb = q * c_len * b_len
+        qcb_ok = jnp.abs(qcb) > EPSILON
+        qcb_safe = jnp.where(qcb_ok, qcb, 1.0)
 
         # sample the polar database via this surface's evaluation function
         assert func is not None
@@ -651,12 +667,15 @@ def apply_polar_correction(
         cl_uvlm = 2.0 * jnp.pi * alpha_surf / beta
         if cl_p is None:
             cl_p = cl_uvlm
+        cm_passthrough = cm_p is None
         if cd_p is None or cm_p is None:
             # the UVLM's own strip resultants, attributed with the edge columns at full weight
             f_chord = strip_distribute(f_surf)  # (zeta_m, n, 3)
             if cd_p is None:
                 # streamwise component, which is where the UVLM's induced drag lives
-                cd_p = jnp.sum(f_chord.sum(axis=0) * e_d, axis=-1) / qcb
+                cd_p = jnp.where(
+                    qcb_ok, jnp.sum(f_chord.sum(axis=0) * e_d, axis=-1) / qcb_safe, 0.0
+                )
             if cm_p is None:
                 # pitching moment about the quarter chord, resolved about the spanwise axis, which
                 # is the axis the forcing couple below acts about. The spanwise offset between a
@@ -664,10 +683,16 @@ def apply_polar_correction(
                 r_chord = neighbour_average(zeta_surf, axes=1)  # (zeta_m, n, 3)
                 qc_point = le_j + 0.25 * chord_vec  # (n, 3)
                 m_strip = jnp.cross(r_chord - qc_point[None, :, :], f_chord).sum(axis=0)
-                cm_p = jnp.sum(m_strip * e_s, axis=-1) / (qcb * c_len)
+                cm_p = jnp.where(
+                    qcb_ok, jnp.sum(m_strip * e_s, axis=-1) / (qcb_safe * c_len), 0.0
+                )
 
         # lift scale factor cl_polar / cl_uvlm with cl_uvlm = 2 pi alpha / beta
         lift_scale = jnp.where(jnp.abs(cl_uvlm) > EPSILON, cl_p / cl_uvlm, 1.0)
+
+        if cm_passthrough:
+            cm_p *= lift_scale
+
         lift_scale_out.append(lift_scale)
         cl_out.append(cl_p)
         cd_out.append(cd_p)

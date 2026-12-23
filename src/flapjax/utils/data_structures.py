@@ -372,6 +372,57 @@ class ConvergenceStatus:
         print_table_line(inner_width=104 if dynamic else 81)
 
 
+class AdjointStatus:
+    r"""
+    Console table for the backward sweep of the time-domain discrete adjoint.
+    """
+
+    _INNER_WIDTH: ClassVar[int] = 54
+
+    @classmethod
+    def print_header(cls, matrix_free: bool) -> None:
+        print_table_title(
+            title=f"Dynamic Adjoint ({'GMRES' if matrix_free else 'Direct'})",
+            inner_width=cls._INNER_WIDTH,
+        )
+        jax_print(
+            "| Timestep |   Time    | Conv  | Adj Norm  | Grad Norm |",
+            verbose_level="normal",
+        )
+        cls.print_line()
+
+    @staticmethod
+    def print_message(
+            i_ts: int | Array,
+            t: Array,
+            converged: Array,
+            adj_norm: Array,
+            grad_norm: Array,
+    ) -> None:
+        r"""
+        Print one row of the adjoint sweep.
+        :param i_ts: Time step index, which decrements along the sweep.
+        :param t: Time at ``i_ts``.
+        :param converged: Exit status of the adjoint linear solve: GMRES convergence when matrix-free,
+        otherwise that the direct solve returned a finite adjoint.
+        :param adj_norm: Norm of the adjoint vector at this time step.
+        :param grad_norm: Norm of the design gradient accumulated so far.
+        """
+        jax_print(
+            "| {i_ts:<8} | {t:.03e} | {conv!s:<5} | {adj_norm:.03e} | {grad_norm:.03e} |",
+            i_ts=i_ts,
+            t=t,
+            conv=converged,
+            adj_norm=adj_norm,
+            grad_norm=grad_norm,
+            verbose_level="normal",
+        )
+
+    @classmethod
+    def print_line(cls) -> None:
+        print_table_line(inner_width=cls._INNER_WIDTH)
+
+
 type DesignVariableEntries = dict[str, Any]
 
 
@@ -492,6 +543,12 @@ class DesignVariables:
 
     def reshape(self, *args: int) -> Array:
         return self.ravel().reshape(*args)
+
+    def norm(self) -> Array:
+        """Euclidean norm over every populated entry, or zero when none are populated."""
+        if all(var is None for var in self.to_dict().values()):
+            return jnp.zeros(())
+        return jnp.linalg.norm(self.ravel())
 
     def from_adjoint(
             self, f_shape: tuple[int, ...], df_dx: Array

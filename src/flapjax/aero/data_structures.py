@@ -339,6 +339,8 @@ class AeroCase:
                 gamma_w=self.gamma_w.index_all(i_ts, ...),
                 gamma_b_dot=self.gamma_b_dot.index_all(i_ts, ...),
                 zeta_w=self.zeta_w.index_all(i_ts, ...),
+                # the solve already stored this, so the forward path reads it
+                alpha=None if self.alpha is None else self.alpha.index_all(i_ts, ...),
             )
         assert self.gamma_b_dot is not None and self.zeta_w is not None
         return AeroFullStates(
@@ -346,6 +348,7 @@ class AeroCase:
             gamma_w=self.gamma_w,
             gamma_b_dot=self.gamma_b_dot,
             zeta_w=self.zeta_w,
+            alpha=self.alpha,
         )
 
     def gamma_full(self, i_ts: int | None = None) -> ArrayList:

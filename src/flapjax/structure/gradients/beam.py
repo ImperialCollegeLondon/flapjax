@@ -31,8 +31,8 @@ from flapjax.structure.utils import get_solve_dofs, transform_nodal_vect
 from flapjax.utils.data_structures import (
     DEFAULT_STRUCT_ADJOINT_SOLVER_SETTINGS,
     AdjointSolverSettings,
+    AdjointStatus,
 )
-from flapjax.utils.print_utils import jax_print
 from flapjax.utils.utils import dv_or, make_pytree, pytree_clone
 
 type StructureObjectiveFunction = Callable[
@@ -986,9 +986,9 @@ class BeamStructure(BaseBeamStructure):
             b_rhs = -(p_j_solve + adj_t_p_r_np1_p_q_n)  # (n_j, n_adj_dof)
 
             # solve for the adjoint vector at timestep n, batched along the size of the objective.
-            def _solve_row(b_row: Array) -> Array:
+            def _solve_row(b_row: Array) -> tuple[Array, Array]:
                 # noinspection PyTypeChecker
-                x, _ = jax.scipy.sparse.linalg.gmres(
+                x, info = jax.scipy.sparse.linalg.gmres(
                     matvec_qn_t,
                     b_row,
                     tol=1e-10,
@@ -997,9 +997,10 @@ class BeamStructure(BaseBeamStructure):
                     M=apply_precond,
                     solve_method="batched",
                 )
-                return x
+                return x, info
 
-            adj_n = jax.vmap(_solve_row)(b_rhs)  # (n_j, n_adj_dof)
+            adj_n, gmres_info = jax.vmap(_solve_row)(b_rhs)  # (n_j, n_adj_dof)
+            solve_converged = jnp.max(gmres_info) == 0
 
             # Design gradient accumulation via a separate VJP to obtain adj.T @ p_r_v_dot_n_p_dv.
             def _residual_dv(dv_: StructureDesignVariables) -> Array:
@@ -1056,6 +1057,7 @@ class BeamStructure(BaseBeamStructure):
             prev_adjoint = adj_[i_ts + 1, ...] if save_adjoint else adj_
             b: Array = -(p_j_solve + prev_adjoint @ p_r_np1_p_q_n).T
             adj_n = jnp.linalg.solve(p_r_n_p_q_n.T, b).T
+            solve_converged = jnp.all(jnp.isfinite(adj_n))
 
             # accumulate design derivative
             n_solve = len(solve_dofs)
@@ -1072,11 +1074,12 @@ class BeamStructure(BaseBeamStructure):
         if save_adjoint:
             adj_ = adj_.at[i_ts, ...].set(adj_n)
 
-        # print to console
-        jax_print(
-            "Adjoint step: {i_ts}",
+        AdjointStatus.print_message(
             i_ts=i_ts,
-            verbose_level="normal",
+            t=structure.t[i_ts],
+            converged=solve_converged,
+            adj_norm=jnp.linalg.norm(adj_n),
+            grad_norm=d_j_d_x_.norm(),
         )
 
         if matrix_free:
@@ -1252,6 +1255,8 @@ class BeamStructure(BaseBeamStructure):
             else jnp.zeros((n_adj_dof, n_adj_dof))
         )
 
+        AdjointStatus.print_header(matrix_free=solver_settings.matrix_free)
+
         # pass through time steps backwards to obtain adjoints
         # coupling0 is p_r1_p_q0 when matrix_free is False, and adj_1 @ p_r1_p_q0 when matrix_free is True
         d_j_d_x, adj, coupling0, _ = jax.lax.fori_loop(
@@ -1267,6 +1272,8 @@ class BeamStructure(BaseBeamStructure):
                 structure.get_minimal_states(i_ts_end_adj_),
             ),
         )
+
+        AdjointStatus.print_line()
 
         # solve initial timestep adjoint, as there is no r0. Skipped when the adjoint window truncates early time steps
         if i_ts_start_adj_ <= 1:

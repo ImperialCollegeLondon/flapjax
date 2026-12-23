@@ -52,17 +52,21 @@ class AeroFullStates:
             gamma_w: ArrayList,
             gamma_b_dot: ArrayList,
             zeta_w: ArrayList,
+            alpha: ArrayList | None = None,
     ) -> None:
         r"""
         :param gamma_b: Bound panel circulation strengths. ``(n_surf, )(m, n)``
         :param gamma_w: Wake panel circulation strengths. ``(n_surf, )(m_star, n)``
         :param gamma_b_dot: Bound grid circulation time derivatives. ``(n_surf, )(m, n)``
         :param zeta_w: Wake grid coordinates. ``(n_surf, )(m_star + 1, n + 1, 3)``
+        :param alpha: Per-strip effective angle of attack, ``(n_surf, )(n, )``
         """
         self.gamma_b: ArrayList = gamma_b
         self.gamma_w: ArrayList = gamma_w
         self.gamma_b_dot: ArrayList = gamma_b_dot
         self.zeta_w: ArrayList = zeta_w
+        # Deliberately absent from `shapes`, `ravel` and `n_states`
+        self.alpha: ArrayList | None = alpha
 
     def shapes(self) -> OrderedDict[str, tuple[int, ...] | ArrayListShape | None]:
         r"""

@@ -105,6 +105,7 @@ class UVLM:
         "batch_size",
         "polar_function",
         "polar_circulation_scale",
+        "derive_strip_alpha",
     )
 
     # design variables that must be set (via set_design_variables) before they can be read
@@ -175,8 +176,8 @@ class UVLM:
         input value to ``None`` to apply no polar correction for any surface.
         :param polar_circulation_scale: Factor in ``[0, 1]`` controlling how much of the per-strip lift
         correction factor ``cl_polar / cl_uvlm`` is applied to the bound circulation before it is stored and convected
-        into the wake. A valud of 0 does not correct the circulation, whereas 1 fully rescales it so the shed vortex
-        strength matches the polar-corrected lift.
+        into the wake. A value of 0 does not correct the circulation, whereas 1 fully rescales it so the shed vortex
+        strength matches the polar-corrected lift. Applied after the AIC solve, so the stored circulation does not satisfy the bare no-penetration condition.
         :param dt: Time step length. Supplying this together with ``flowfield``, ``zeta_b0`` and ``hg0`` sets the
         design variables during construction, so that the returned object is immediately usable; otherwise call
         :meth:`set_design_variables` before solving.
@@ -307,6 +308,10 @@ class UVLM:
                 f"polar_circulation_scale must be in [0, 1], got {polar_circulation_scale}."
             )
         self.polar_circulation_scale: float = float(polar_circulation_scale)
+
+        # Whether `minimal_states_to_full_states` derives the per-strip angle of attack onto
+        # `AeroFullStates.alpha`. it costs a steady-forcing solve per objective evaluation
+        self.derive_strip_alpha: bool = False
 
         # mirror definitions
         if (mirror_point is None) != (mirror_normal is None):
@@ -1639,46 +1644,40 @@ class UVLM:
             Path(directory).resolve(), plot_wake=plot_wake
         )
 
-    def gamma_b_res_func(
+    def _gamma_b_raw(
             self,
             i_ts: int | Array,
             t_n: Array,
             varphi_n: Array,
             v_n: Array,
-            gamma_b_n: Array,
             gamma_w_n: Array,
             zeta_w_n: Array,
             dv: AeroelasticDesignVariables,
             dv_full: AeroelasticDesignVariables,
             struct_obj: BeamStructure,
-    ) -> Array:
-        # noinspection GrazieStyle
+    ) -> tuple[ArrayList, ArrayList | None]:
         r"""
-                Bound circulation residual used for adjoint computations.
+        Bound circulation from the no-penetration solve, and the polar rescale the primal applies
+        to it afterwards.
 
-                :math:`\mathbf{r}_{\Gamma_b} = \left(\boldsymbol{\mathcal{A}}_{b, n} \cdot \mathbf{n}_n\right)^{-1} \left[\left(
-                \boldsymbol{\mathcal{A}}_{w, n} \boldsymbol{\Gamma}_{w, n} +\mathbf{v}_{bc, n} - \dot{\boldsymbol{\zeta}}_c\right)
-                \cdot \mathbf{n}_n\right] + \boldsymbol{\Gamma}_{b, n}`
+        Split out of :meth:`gamma_b_res_func` because :meth:`f_aero_res_func` needs the
+        pre-rescale circulation, which is what the primal builds its forcing from.
 
-                :param i_ts: Time step index.
-                :param t_n: Time at step n.
-                :param varphi_n: varphi vector at timestep n.
-                :param v_n: Beam velocity vector at timestep n.
-                :param gamma_b_n: Bound circulation vector at timestep n.
-                :param gamma_w_n: Wake circulation vector at timestep n.
-                :param zeta_w_n: Wake grid vector at timestep n.
-                :param dv: Aeroelastic design variables.
-                :param dv_full: Aeroelastic design variables without omissions for the variables where gradients aren't requested.
-                :param struct_obj: Beam structure.
-                :return: Bound circulation residual.
-                """
+        :param i_ts: Time step index.
+        :param t_n: Time at step n.
+        :param varphi_n: varphi vector at timestep n.
+        :param v_n: Beam velocity vector at timestep n.
+        :param gamma_w_n: Wake circulation vector at timestep n.
+        :param zeta_w_n: Wake grid vector at timestep n.
+        :param dv: Aeroelastic design variables.
+        :param dv_full: Aeroelastic design variables without omissions for the variables where gradients aren't requested.
+        :param struct_obj: Beam structure.
+        :return: Pre-rescale bound circulation, and the per-strip factor the primal multiplies it
+            by, or ``None`` when no rescale applies.
+        """
 
         varphi_n = varphi_n.reshape(-1, 6)
         v_n = v_n.reshape(-1, 6)
-        gamma_b_n_ = ArrayList.from_vector(
-            vect=gamma_b_n,
-            shapes=ArrayListShape([(gd.m, gd.n) for gd in self.grid_disc]),
-        )
         gamma_w_n_ = ArrayList.from_vector(
             vect=gamma_w_n,
             shapes=ArrayListShape([(gd.m_star, gd.n) for gd in self.grid_disc]),
@@ -1771,7 +1770,116 @@ class UVLM:
             [g / beta ** 2 for g in self._vec_to_gamma_b_list(gamma_b_bar_vec_n)]
         )
 
-        return (gamma_b_nm1_update - gamma_b_n_).ravel()
+        # Mirrors the post-solve rescale in `base_solve_from_grid`
+        if self.polar_circulation_scale != 0.0 and any(
+                fn is not None for fn in self.polar_function
+        ):
+            def v_total_raw(x_: Array) -> Array:
+                return inner_case.flowfield.vmap_call(x=x_, t=t_n) + compute_v_ind(
+                    cs=x_,
+                    zetas=ArrayList([*zeta_b_n, *zeta_w_n_]),
+                    gammas=ArrayList([*gamma_b_nm1_update, *gamma_w_n_]),
+                    kernels=[*inner_case.kernels_b, *inner_case.kernels_w],
+                    exclude_edges=[
+                        *((False, False),) * self.n_surf,
+                        *inner_case.exclude_edge,
+                    ],
+                    batch_size=self.batch_size,
+                    mirror_normal=inner_case.mirror_normal,
+                    mirror_point=inner_case.mirror_point,
+                )
+
+            f_steady_raw = compute_steady_forcing(
+                zeta_b=zeta_b_n,
+                zeta_dot_b=zeta_b_dot_n,
+                gamma_b=gamma_b_nm1_update,
+                gamma_w=gamma_w_n_,
+                rho=inner_case.flowfield.rho,
+                v_func=v_total_raw,
+                v_inputs=None,
+                mirror_point=inner_case.mirror_point,
+                mirror_normal=inner_case.mirror_normal,
+                mirror_edge_low=inner_case.mirror_edge_low,
+                mirror_edge_high=inner_case.mirror_edge_high,
+            )
+
+            def v_freestream_func(x_: Array) -> Array:
+                return inner_case.flowfield.vmap_call(x=x_, t=t_n)
+
+            lift_scale = apply_polar_correction(
+                zeta_b=zeta_b_n,
+                f_steady=f_steady_raw,
+                v_func=v_freestream_func,
+                rho=inner_case.flowfield.rho,
+                beta=beta,
+                polar_data=inner_case.polar_data,
+                polar_function=inner_case.polar_function,
+                zeta_b_dot=zeta_b_dot_n,
+            )[1]
+
+            s = self.polar_circulation_scale
+            scale = ArrayList([1.0 + s * (ls[None, :] - 1.0) for ls in lift_scale])
+            return gamma_b_nm1_update, scale
+
+        return gamma_b_nm1_update, None
+
+    def gamma_b_res_func(
+            self,
+            i_ts: int | Array,
+            t_n: Array,
+            varphi_n: Array,
+            v_n: Array,
+            gamma_b_n: Array,
+            gamma_w_n: Array,
+            zeta_w_n: Array,
+            dv: AeroelasticDesignVariables,
+            dv_full: AeroelasticDesignVariables,
+            struct_obj: BeamStructure,
+    ) -> Array:
+        # noinspection GrazieStyle
+        r"""
+                Bound circulation residual used for adjoint computations.
+
+                :math:`\mathbf{r}_{\Gamma_b} = \left(\boldsymbol{\mathcal{A}}_{b, n} \cdot \mathbf{n}_n\right)^{-1} \left[\left(
+                \boldsymbol{\mathcal{A}}_{w, n} \boldsymbol{\Gamma}_{w, n} +\mathbf{v}_{bc, n} - \dot{\boldsymbol{\zeta}}_c\right)
+                \cdot \mathbf{n}_n\right] + \boldsymbol{\Gamma}_{b, n}`
+
+                With ``polar_circulation_scale`` non-zero the solve above is followed by the same per-strip lift
+                rescale the primal applies, since that is what the compared state holds.
+
+                :param i_ts: Time step index.
+                :param t_n: Time at step n.
+                :param varphi_n: varphi vector at timestep n.
+                :param v_n: Beam velocity vector at timestep n.
+                :param gamma_b_n: Bound circulation vector at timestep n.
+                :param gamma_w_n: Wake circulation vector at timestep n.
+                :param zeta_w_n: Wake grid vector at timestep n.
+                :param dv: Aeroelastic design variables.
+                :param dv_full: Aeroelastic design variables without omissions for the variables where gradients aren't requested.
+                :param struct_obj: Beam structure.
+                :return: Bound circulation residual.
+                """
+        gamma_b_n_ = ArrayList.from_vector(
+            vect=gamma_b_n,
+            shapes=ArrayListShape([(gd.m, gd.n) for gd in self.grid_disc]),
+        )
+        gamma_b_raw, scale = self._gamma_b_raw(
+            i_ts=i_ts,
+            t_n=t_n,
+            varphi_n=varphi_n,
+            v_n=v_n,
+            gamma_w_n=gamma_w_n,
+            zeta_w_n=zeta_w_n,
+            dv=dv,
+            dv_full=dv_full,
+            struct_obj=struct_obj,
+        )
+        gamma_b_stored = (
+            gamma_b_raw
+            if scale is None
+            else ArrayList([g * k for g, k in zip(gamma_b_raw, scale)])
+        )
+        return (gamma_b_stored - gamma_b_n_).ravel()
 
     def wake_prop_res_func(
             self,
@@ -1934,6 +2042,81 @@ class UVLM:
                 - gamma_b_dot_n_
         ).ravel()
 
+    def strip_alpha_from_states(
+            self,
+            t_n: Array,
+            hg_n: Array,
+            hg_dot_n: Array,
+            gamma_b_n: ArrayList,
+            gamma_w_n: ArrayList,
+            zeta_w_n: ArrayList,
+            cs_ang_n: dict[str, Array],
+            cs_vel_n: dict[str, Array],
+    ) -> ArrayList:
+        r"""
+        Per-strip effective angle of attack, derived from the solved states.
+
+        Same chain as :meth:`f_aero_res_func` uses to build its forcing, so the angle reported
+        here is the one the solver's own strip forcing implies. Lets ``alpha`` be carried on
+        :class:`AeroFullStates` as a derived quantity rather than an unknown, which keeps it out
+        of the adjoint's state vector while still giving an objective correct sensitivities.
+
+        :param t_n: Time at timestep n, for sampling the flow field.
+        :param hg_n: Nodal frames, ``(n_nodes, 4, 4)``.
+        :param hg_dot_n: Nodal frame rates, ``(n_nodes, 4, 4)``.
+        :param gamma_b_n: Bound circulation, ``(n_surf, )(m, n)``.
+        :param gamma_w_n: Wake circulation, ``(n_surf, )(m_star, n)``.
+        :param zeta_w_n: Wake grid, ``(n_surf, )(m_star + 1, n + 1, 3)``.
+        :param cs_ang_n: Control surface angles at timestep n.
+        :param cs_vel_n: Control surface rates at timestep n.
+        :return: Effective angle of attack per strip, ``(n_surf, )(n, )``, in radians.
+        """
+        zeta_b_n = self.hg_to_zeta_b(hg_n=hg_n, cs_ang_n=cs_ang_n)
+        zeta_b_dot_n = self.hg_dot_to_zeta_b_dot(
+            hg_n=hg_n, hg_dot_n=hg_dot_n, cs_ang_n=cs_ang_n, cs_vel_n=cs_vel_n
+        )
+
+        def v_total_func(x_: Array) -> Array:
+            return self.flowfield.vmap_call(x=x_, t=t_n) + compute_v_ind(
+                cs=x_,
+                zetas=ArrayList([*zeta_b_n, *zeta_w_n]),
+                gammas=ArrayList([*gamma_b_n, *gamma_w_n]),
+                kernels=[*self.kernels_b, *self.kernels_w],
+                exclude_edges=[
+                    *((False, False),) * self.n_surf,
+                    *self.exclude_edge,
+                ],
+                batch_size=self.batch_size,
+                mirror_normal=self.mirror_normal,
+                mirror_point=self.mirror_point,
+            )
+
+        f_steady = compute_steady_forcing(
+            zeta_b=zeta_b_n,
+            zeta_dot_b=zeta_b_dot_n,
+            gamma_b=gamma_b_n,
+            gamma_w=gamma_w_n,
+            rho=self.flowfield.rho,
+            v_func=v_total_func,
+            v_inputs=None,
+            mirror_point=self.mirror_point,
+            mirror_normal=self.mirror_normal,
+            mirror_edge_low=self.mirror_edge_low,
+            mirror_edge_high=self.mirror_edge_high,
+        )
+
+        def v_freestream_func(x_: Array) -> Array:
+            return self.flowfield.vmap_call(x=x_, t=t_n)
+
+        return strip_alpha(
+            zeta_b=zeta_b_n,
+            f_steady=f_steady,
+            v_func=v_freestream_func,
+            rho=self.flowfield.rho,
+            beta=self.flowfield.beta,
+            zeta_b_dot=zeta_b_dot_n,
+        )
+
     def f_aero_res_func(
             self,
             i_ts: int | Array,
@@ -2002,6 +2185,23 @@ class UVLM:
 
         f_aero_beam_n = f_aero_beam_n.reshape(-1, 6)
 
+        # The primal builds its forcing from the AIC solution and only then overwrites the
+        # stored circulation with the rescaled one
+        if self.polar_circulation_scale != 0.0 and any(
+                fn is not None for fn in self.polar_function
+        ):
+            gamma_b_n_ = self._gamma_b_raw(
+                i_ts=i_ts,
+                t_n=t_n,
+                varphi_n=varphi_n,
+                v_n=v_n,
+                gamma_w_n=gamma_w_n,
+                zeta_w_n=zeta_w_n,
+                dv=dv,
+                dv_full=dv_full,
+                struct_obj=struct_obj,
+            )[0]
+
         inner_struct = struct_obj.case_from_dv(dv=dv.structure)
         hg_n = inner_struct.compute_hg_from_varphi(varphi=varphi_n)
         hg_dot_n = inner_struct.make_hg_dot(hg=hg_n, v=v_n)
@@ -2050,6 +2250,22 @@ class UVLM:
             mirror_edge_low=inner_case.mirror_edge_low,
             mirror_edge_high=inner_case.mirror_edge_high,
         )
+
+        # Mirrors the correction `base_solve_from_grid` applies to the primal
+        if any(fn is not None for fn in self.polar_function):
+            def v_freestream_func(x_: Array) -> Array:
+                return inner_case.flowfield.vmap_call(x=x_, t=t_n)
+
+            f_steady = apply_polar_correction(
+                zeta_b=zeta_b_n,
+                f_steady=f_steady,
+                v_func=v_freestream_func,
+                rho=inner_case.flowfield.rho,
+                beta=inner_case.flowfield.beta,
+                polar_data=inner_case.polar_data,
+                polar_function=inner_case.polar_function,
+                zeta_b_dot=zeta_b_dot_n,
+            )[0]
 
         if self.include_unsteady_force:
             f_unsteady: ArrayList = ArrayList(

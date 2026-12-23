@@ -50,6 +50,7 @@ from flapjax.utils.data_structures import (
     DEFAULT_ADJOINT_SOLVER_SETTINGS,
     DEFAULT_TRIM_SOLVER_SETTINGS,
     AdjointSolverSettings,
+    AdjointStatus,
     TrimSolverSettings,
 )
 from flapjax.utils.print_utils import (
@@ -209,13 +210,59 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             q: AeroelasticMinimalStates,
             dv: AeroelasticDesignVariables,
             dv_full: AeroelasticDesignVariables,
+            t: Array | None = None,
     ) -> AeroelasticFullStates:
-        return AeroelasticFullStates(
-            structure=self.structure.minimal_states_to_full_states(
-                i_ts=i_ts, q=q.structure, dv=dv.structure, dv_full=dv_full.structure
-            ),
-            aero=q.aero,
+        r"""
+        Build the full states an objective sees from the solved minimal states.
+
+        :param i_ts: Time step index.
+        :param q: Minimal states at this step.
+        :param dv: Design variables, entries for unrequested gradients set to None.
+        :param dv_full: Design variables without omissions.
+        :param t: Time at this step, for sampling the flow field when
+            ``aero.derive_strip_alpha`` is set. Defaults to ``i_ts * dt``, which is correct for
+            a solve started at ``t_init = 0`` and for any time-invariant flow field.
+        :return: Full aeroelastic states.
+        """
+        struct_states = self.structure.minimal_states_to_full_states(
+            i_ts=i_ts, q=q.structure, dv=dv.structure, dv_full=dv_full.structure
         )
+        aero_states = q.aero
+        if self.aero.derive_strip_alpha:
+            inner_aero = self.aero.case_from_dv(dv=dv.aero)
+
+            def _cs_at(src: dict[str, Array] | None,
+                       fallback: dict[str, Array] | None) -> dict[str, Array]:
+                entries = src if src is not None else fallback
+                assert entries is not None
+                return {
+                    k: (v if jnp.ndim(v) == 0 else v[i_ts, ...]) for k, v in entries.items()
+                }
+
+            cs_ang_n = _cs_at(dv.aero.cs_ang_t, dv_full.aero.cs_ang_t)
+            cs_vel_n = _cs_at(dv.aero.cs_vel_t, dv_full.aero.cs_vel_t)
+            t_n = jnp.asarray(i_ts * self.aero.dt) if t is None else jnp.asarray(t)
+            hg_n = struct_states.hg
+            hg_dot_n = self.structure.case_from_dv(dv.structure).make_hg_dot(
+                hg=hg_n, v=q.structure.v.reshape(-1, 6)
+            )
+            aero_states = AeroFullStates(
+                gamma_b=q.aero.gamma_b,
+                gamma_w=q.aero.gamma_w,
+                gamma_b_dot=q.aero.gamma_b_dot,
+                zeta_w=q.aero.zeta_w,
+                alpha=inner_aero.strip_alpha_from_states(
+                    t_n=t_n,
+                    hg_n=hg_n,
+                    hg_dot_n=hg_dot_n,
+                    gamma_b_n=q.aero.gamma_b,
+                    gamma_w_n=q.aero.gamma_w,
+                    zeta_w_n=q.aero.zeta_w,
+                    cs_ang_n=cs_ang_n,
+                    cs_vel_n=cs_vel_n,
+                ),
+            )
+        return AeroelasticFullStates(structure=struct_states, aero=aero_states)
 
     @jax.jit(static_argnums=(1, 2, 3, 4, 5, 6))
     def static_adjoint(
@@ -915,11 +962,16 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             release_velocity,
             solver_settings,
         )
+        AdjointStatus.print_header(matrix_free=solver_settings.matrix_free)
+
         if not isinstance(i_ts_end_adj, int):
             # auto-detected end is traced, so it cannot be held static; the enclosing trace already covers this call
-            return pytree_clone(self)._dynamic_adjoint_impl(*args)
+            out = pytree_clone(self)._dynamic_adjoint_impl(*args)
+        else:
+            out = self._dynamic_adjoint_jit(*args)
 
-        return self._dynamic_adjoint_jit(*args)
+        AdjointStatus.print_line()
+        return out
 
     @jax.jit(static_argnums=(2, 3, 5, 6, 7, 8, 9))
     def _dynamic_adjoint_jit(
@@ -1298,7 +1350,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
                 def s_t_matvec(x: Array) -> Array:
                     if map_verbosity_level(get_verbosity()) >= map_verbosity_level(
-                            "normal"
+                            "verbose"
                     ):
                         def _print_gmres_dot() -> None:
                             sys.stdout.write(".")
@@ -1350,12 +1402,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                 lambda_s, gmres_info = jax.vmap(_solve_row)(
                     rhs, adj_np1[:, : 4 * n_solve]
                 )
-                jax_print(
-                    "\nSolved adjoint for timestep {i_ts} (GMRES converged={converged})",
-                    i_ts=i_ts,
-                    converged=jnp.max(gmres_info) == 0,
-                    verbose_level="normal",
-                )
+                solve_converged = jnp.max(gmres_info) == 0
             else:
                 d_f_d_varphi, d_f_d_v = jax.jacrev(_forward_chain_f, argnums=(0, 1))(
                     varphi_n, v_n
@@ -1374,12 +1421,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                         p_struct_res_p_q_struct_n + e_full @ d_f_d_qs
                 )  # (4n_solve, 4n_solve)
                 lambda_s = jnp.linalg.solve(s_mat.T, rhs.T).T  # (n_j, 4*n_solve)
-
-                jax_print(
-                    "Solved adjoint for timestep {i_ts}",
-                    i_ts=i_ts,
-                    verbose_level="normal",
-                )
+                solve_converged = jnp.all(jnp.isfinite(lambda_s))
 
             e_t_lambda_s_vdot = lambda_s[:, 2 * n_solve: 3 * n_solve] @ e_block
             c_a = b_a.at[:, -n_solve:].add(-e_t_lambda_s_vdot)
@@ -1398,6 +1440,14 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
             d_j_d_x_ += dv_grads
             d_j_d_x_ += p_j_n_p_x
+
+            AdjointStatus.print_message(
+                i_ts=i_ts,
+                t=t_n,
+                converged=solve_converged,
+                adj_norm=jnp.linalg.norm(adj_n),
+                grad_norm=d_j_d_x_.norm(),
+            )
 
             if save_adjoint:
                 adj_full_ = adj_full_.at[i_ts].set(adj_n)
