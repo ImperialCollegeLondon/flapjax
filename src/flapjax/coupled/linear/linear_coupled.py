@@ -57,6 +57,28 @@ from flapjax.utils.utils import make_pytree
 if TYPE_CHECKING:
     from flapjax.coupled.coupled import BaseCoupledAeroelastic
 
+FRF_BATCH_BYTES: int = 256 * 1024 ** 2
+
+
+def resolve_freq_batch_size(
+        batch_size: int | None, n_freq: int, n_states: int, itemsize: int
+) -> int | None:
+    """
+    Resolve the batch size handed to ``jax.lax.map`` for a frequency sweep.
+
+    An explicit ``batch_size`` is passed through untouched. ``None`` means "auto": size the batch
+    so the resolvent matrices it materialises stay within :data:`FRF_BATCH_BYTES`.
+    :param batch_size: Requested batch size, or None to size it automatically.
+    :param n_freq: Number of frequencies the map runs over.
+    :param n_states: System order, i.e. the side length of each resolvent matrix.
+    :param itemsize: Bytes per complex entry.
+    :return: Batch size for ``jax.lax.map``.
+    """
+    if batch_size is not None:
+        return batch_size
+    bytes_per_freq = 2 * n_states ** 2 * itemsize  # the resolvent plus its factorisation
+    return min(n_freq, max(1, FRF_BATCH_BYTES // bytes_per_freq))
+
 
 def gust_penetration_vector(
         omega: Array,
@@ -849,8 +871,8 @@ class LinearCoupled(
         """
         res_args, jac_options_exp = self.compute_jacobians()
         jac_options_total: dict[str, JacOptions] = (
-                                                                                 jac_options if jac_options is not None else {}
-                                                                             ) | jac_options_exp
+                                                       jac_options if jac_options is not None else {}
+                                                   ) | jac_options_exp
 
         jacobians: dict[str, dict[str, Array]] = {}
 
@@ -1003,7 +1025,6 @@ class LinearCoupled(
 
         # local import to defer vtk
         from flapjax.plotting.modal import plot_modes_vtu
-
 
         evals_d, evecs = jnp.linalg.eig(self.sys.a)
         evals = jnp.log(evals_d) / self.dt  # convert to continuous time
@@ -1272,15 +1293,17 @@ class LinearCoupled(
             self,
             omega: Array,
             flowfield: FrequencyFlowField | None,
+            freq_batch_size: int | None = None,
     ) -> AeroelasticOutputUnflattened:
         r"""
         Compute the frequency response function for a gust input.
         :param omega: Frequencies in rad/s, ``(n_freq,)``.
         :param flowfield: Frequency-domain turbulence spectrum. If ``None``,
             the raw transfer function is returned.
+        :param freq_batch_size: Frequencies evaluated at once, or None to size it automatically.
         :return: Gust FRF with ``q`` and ``q_dot`` fields, each ``(n_freq, n_dof)``.
         """
-        h = self.frf_base(omega, flowfield)
+        h = self.frf_base(omega, flowfield, freq_batch_size=freq_batch_size)
         n_out = self.n_beam_output_dof
         return AeroelasticOutputUnflattened(q=h[:, :n_out], q_dot=h[:, n_out:])
 
@@ -1288,12 +1311,16 @@ class LinearCoupled(
             self,
             omega: Array,
             flowfield: FrequencyFlowField | None,
+            freq_batch_size: int | None = None,
     ) -> Array:
         r"""
         Compute the gust FRF as a flat vector.
         :param omega: Frequencies in rad/s, ``(n_freq,)``.
         :param flowfield: Frequency-domain turbulence spectrum. If ``None``,
             the raw transfer function is returned.
+        :param freq_batch_size: Frequencies evaluated at once, or None to size it automatically.
+            The resolvent is dense and ``(n_states, n_states)``, so evaluating the whole sweep in
+            one batch is what makes this routine's memory scale with ``n_freq``.
         :return: Complex FRF, ``(n_freq, n_outputs)``.
         """
         u_inf = (
@@ -1331,15 +1358,22 @@ class LinearCoupled(
             _, bg_im = jax.jvp(_step_nu_b, (nu_b_zero,), (g_k.imag,))
             return bg_re + 1j * bg_im
 
-        b_g = jax.vmap(_b_g_single)(g)
-
         z = jnp.exp(1j * omega * self.dt)
+        batch_size = resolve_freq_batch_size(
+            freq_batch_size,
+            n_freq=omega.shape[0],
+            n_states=n_states,
+            itemsize=z.dtype.itemsize,
+        )
+
+        b_g = jax.lax.map(_b_g_single, g, batch_size=batch_size)
+
         eye = jnp.eye(n_states)
 
         def _solve_single(z_k: Array, bg_k: Array) -> Array:
             return z_k * c @ jnp.linalg.solve(z_k * eye - a, bg_k)
 
-        h = jax.vmap(_solve_single)(z, b_g)
+        h = jax.lax.map(lambda args: _solve_single(*args), (z, b_g), batch_size=batch_size)
 
         if flowfield is not None:
             # scale with flowfield PSD if available

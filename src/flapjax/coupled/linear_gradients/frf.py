@@ -26,14 +26,15 @@ type FRFObjective = Callable[
 
 
 def _compute_gust_frf_base(
-    system: CoupledAeroelastic,
-    dv: AeroelasticDesignVariables,
-    varphi: Array,
-    case: AeroelasticCase,
-    omega: Array,
-    frf_flowfield: FrequencyFlowField | None = None,
-    batch_size: int | None = 4,
-    n_struct_modes: int | None = None,
+        system: CoupledAeroelastic,
+        dv: AeroelasticDesignVariables,
+        varphi: Array,
+        case: AeroelasticCase,
+        omega: Array,
+        frf_flowfield: FrequencyFlowField | None = None,
+        batch_size: int | None = 4,
+        n_struct_modes: int | None = None,
+        freq_batch_size: int | None = None,
 ) -> Array:
     ref, inner = build_reference_case(system, dv, varphi, case)
     linear = inner.linearise(
@@ -42,18 +43,21 @@ def _compute_gust_frf_base(
         batch_size=batch_size,
         n_struct_modes=n_struct_modes,
     )
-    return linear.frf_base(omega=omega, flowfield=frf_flowfield)
+    return linear.frf_base(
+        omega=omega, flowfield=frf_flowfield, freq_batch_size=freq_batch_size
+    )
 
 
 def compute_gust_frf(
-    system: CoupledAeroelastic,
-    dv: AeroelasticDesignVariables,
-    varphi: Array,
-    case: AeroelasticCase,
-    omega: Array,
-    frf_flowfield: FrequencyFlowField | None = None,
-    batch_size: int | None = 4,
-    n_struct_modes: int | None = None,
+        system: CoupledAeroelastic,
+        dv: AeroelasticDesignVariables,
+        varphi: Array,
+        case: AeroelasticCase,
+        omega: Array,
+        frf_flowfield: FrequencyFlowField | None = None,
+        batch_size: int | None = 4,
+        n_struct_modes: int | None = None,
+        freq_batch_size: int | None = None,
 ) -> AeroelasticOutputUnflattened:
     r"""
     Compute the gust frequency response function using JVP through the coupled step.
@@ -72,6 +76,7 @@ def compute_gust_frf(
     :param batch_size: Batch size for Jacobian materialisation of the A matrix.
     :param n_struct_modes: Number of structural modes to retain in the linearised system.
         ``None`` (the default) keeps the full nodal DOFs.
+    :param freq_batch_size: Frequencies evaluated at once, or None to size it automatically.
     :return: Gust FRF with ``q`` and ``q_dot`` fields.
     """
     ref, inner = build_reference_case(system, dv, varphi, case)
@@ -81,17 +86,20 @@ def compute_gust_frf(
         batch_size=batch_size,
         n_struct_modes=n_struct_modes,
     )
-    return linear.frf(omega=omega, flowfield=frf_flowfield)
+    return linear.frf(
+        omega=omega, flowfield=frf_flowfield, freq_batch_size=freq_batch_size
+    )
 
 
 def gust_frf_adjoint(
-    system: CoupledAeroelastic,
-    case: AeroelasticCase,
-    omega: Array,
-    objective: FRFObjective,
-    frf_flowfield: FrequencyFlowField | None = None,
-    grads_to_compute: AeroelasticGradsToCompute | None = None,
-    batch_size: int = 32,
+        system: CoupledAeroelastic,
+        case: AeroelasticCase,
+        omega: Array,
+        objective: FRFObjective,
+        frf_flowfield: FrequencyFlowField | None = None,
+        grads_to_compute: AeroelasticGradsToCompute | None = None,
+        batch_size: int = 32,
+        freq_batch_size: int | None = None,
 ) -> tuple[Array, AeroelasticDesignVariables]:
     r"""
     Compute sensitivities of an objective that depends on the gust FRF with
@@ -105,6 +113,7 @@ def gust_frf_adjoint(
         the raw transfer function is passed to the objective.
     :param grads_to_compute: Which design variable gradients to request.
     :param batch_size: Batch size for Jacobian materialisation.
+    :param freq_batch_size: Frequencies evaluated at once, or None to size it automatically.
     :return: Primal objective value and its gradient w.r.t. design variables.
     """
     if grads_to_compute is None:
@@ -122,7 +131,8 @@ def gust_frf_adjoint(
 
     # compute primal gust FRF
     h_gust = _compute_gust_frf_base(
-        system, dv_ref, varphi_eq, case, omega, frf_flowfield
+        system, dv_ref, varphi_eq, case, omega, frf_flowfield,
+        freq_batch_size=freq_batch_size,
     )
 
     n_out = h_gust.shape[1] // 2
@@ -131,7 +141,7 @@ def gust_frf_adjoint(
         return AeroelasticOutputUnflattened(q=h_[:, :n_out], q_dot=h_[:, n_out:])
 
     def _objective_of_dv_h_varphi(
-        dv_: AeroelasticDesignVariables, h_: Array, varphi_flat_: Array
+            dv_: AeroelasticDesignVariables, h_: Array, varphi_flat_: Array
     ) -> Array:
         # differentiable object w.r.t. its arguments
         states_, _ = system.aeroelastic_states_res_from_dv_varphi(
@@ -154,7 +164,10 @@ def gust_frf_adjoint(
 
     def _gust_frf_fn(dv_: AeroelasticDesignVariables, varphi_: Array) -> Array:
         # differentiate through FRF computation
-        return _compute_gust_frf_base(system, dv_, varphi_, case, omega, frf_flowfield)
+        return _compute_gust_frf_base(
+            system, dv_, varphi_, case, omega, frf_flowfield,
+            freq_batch_size=freq_batch_size,
+        )
 
     _, vjp_gust = jax.vjp(_gust_frf_fn, dv_ref, varphi_eq)
     dv_bar_gust_b, varphi_bar_gust_b = jax.vmap(vjp_gust)(d_j_d_h_b)
