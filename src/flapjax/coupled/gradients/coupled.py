@@ -67,6 +67,12 @@ from flapjax.utils.utils import dv_or_keep, make_pytree, pytree_clone
 if TYPE_CHECKING:
     from flapjax.coupled.coupled import AeroelasticCase
 
+
+def _add_cot(a: Array, b: Array) -> Array:
+    # integer leaves carry cotangents which do not support addition
+    return a if a.dtype == jax.dtypes.float0 else a + b
+
+
 type AeroelasticObjectiveFunction = Callable[
     [AeroelasticFullStates, AeroelasticDesignVariables, Any], Array
 ]
@@ -1054,7 +1060,6 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
         full_states_init = case.get_full_states(i_ts=0)
         minimal_states_init = case.get_minimal_states(i_ts=0)
-        aero_shapes = minimal_states_init.aero.shapes()
         n_aero_states: int = minimal_states_init.aero.n_states
 
         j_properties = jax.eval_shape(
@@ -1138,120 +1143,118 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
             p_j_n_p_q_n, p_j_n_p_x = objective_jacobians(i_ts=i_ts, q_n=q_n)
 
-            # shared VJP through the full combined residual, used only for previous timestep unknowns (q_nm1) and design
-            # variables (dv)
-            def _residual_all(
-                    q_n_: AeroelasticMinimalStates,
-                    q_nm1_: AeroelasticMinimalStates,
-                    dv_: AeroelasticDesignVariables,
+            # structural residual, VJP for previous timestep unknowns (q_nm1) and design variables (dv)
+            def _struct_res(
+                    q_nm1_: StructureMinimalStates, dv_: StructureDesignVariables
             ) -> Array:
-                return self.timestep_residual(
+                return self.structure.timestep_residual(
                     i_ts=i_ts,
-                    t=t_n,
                     q_nm1=q_nm1_,
-                    q_n=q_n_,
+                    q_n=q_n.structure,
                     dv_=dv_,
-                    dv_full=dv_full,
                     thrust_t=case.structure.thrust,
                     solve_dofs=solve_dofs,
                     approx_grads=approx_grads,
                 )
 
-            _, pull_all = jax.vjp(_residual_all, q_n, q_nm1, dv)
+            _, pull_struct = jax.vjp(_struct_res, q_nm1.structure, dv.structure)
 
             varphi_n = q_n.structure.varphi.ravel()
             v_n = q_n.structure.v.ravel()
+            f_ext_aero_n = q_n.structure.f_ext_aero
+            n_gb, n_gw = q_n.aero.gamma_b.size, q_n.aero.gamma_w.size
 
-            # aero residual, VJP for current step unknowns (q_a) and (varphi_n, v_n)
-            @jax.checkpoint
-            def _aero_res_qa(
-                    qa_vec: Array, f_full: Array, varphi_n_: Array, v_n_: Array
+            # Explicit forward substitution through the aero chain, linearised about the stored states
+            def _aero_chain(
+                    eps: Array,
+                    varphi_n_: Array,
+                    v_n_: Array,
+                    q_nm1_: AeroelasticMinimalStates,
+                    dv_: AeroelasticDesignVariables,
             ) -> Array:
-                q_n_aero = AeroFullStates.from_vector(qa_vec, aero_shapes)
-                zeta_w_res, gamma_w_res = self.aero.wake_prop_res_func(
+                e_gb, e_gw, e_gbd, e_zw, e_f = jnp.split(
+                    eps,
+                    (n_gb, n_gb + n_gw, 2 * n_gb + n_gw, n_aero_states),
+                )
+
+                def _state(val: Array, stored: Array, e: Array) -> Array:
+                    return stored + (val - jax.lax.stop_gradient(val)) + e
+
+                gb_n, gw_n = q_n.aero.gamma_b.ravel(), q_n.aero.gamma_w.ravel()
+                gbd_n, zw_n = q_n.aero.gamma_b_dot.ravel(), q_n.aero.zeta_w.ravel()
+
+                zw, gw = self.aero.wake_prop_res_func(
                     i_ts=i_ts,
                     t_n=t_n,
-                    varphi_nm1=q_nm1.structure.varphi.ravel(),
+                    varphi_nm1=q_nm1_.structure.varphi.ravel(),
                     varphi_n=varphi_n_,
-                    gamma_b_nm1=q_nm1.aero.gamma_b.ravel(),
-                    gamma_w_nm1=q_nm1.aero.gamma_w.ravel(),
-                    gamma_w_n=q_n_aero.gamma_w.ravel(),
-                    zeta_w_nm1=q_nm1.aero.zeta_w.ravel(),
-                    zeta_w_n=q_n_aero.zeta_w.ravel(),
-                    dv=dv,
+                    gamma_b_nm1=q_nm1_.aero.gamma_b.ravel(),
+                    gamma_w_nm1=q_nm1_.aero.gamma_w.ravel(),
+                    gamma_w_n=jnp.zeros_like(gw_n),
+                    zeta_w_nm1=q_nm1_.aero.zeta_w.ravel(),
+                    zeta_w_n=jnp.zeros_like(zw_n),
+                    dv=dv_,
                     dv_full=dv_full,
                     struct_obj=self.structure,
                 )
-                gamma_b_res = self.aero.gamma_b_res_func(
-                    i_ts=i_ts,
-                    t_n=t_n,
-                    varphi_n=varphi_n_,
-                    v_n=v_n_,
-                    gamma_b_n=q_n_aero.gamma_b.ravel(),
-                    gamma_w_n=q_n_aero.gamma_w.ravel(),
-                    zeta_w_n=q_n_aero.zeta_w.ravel(),
-                    dv=dv,
-                    dv_full=dv_full,
-                    struct_obj=self.structure,
-                )
-                gamma_b_dot_res = self.aero.gamma_b_dot_res_func(
-                    gamma_b_nm1=q_nm1.aero.gamma_b.ravel(),
-                    gamma_b_n=q_n_aero.gamma_b.ravel(),
-                    gamma_b_dot_nm1=q_nm1.aero.gamma_b_dot.ravel(),
-                    gamma_b_dot_n=q_n_aero.gamma_b_dot.ravel(),
-                    dv=dv,
-                )
-                f_aero_res = self.aero.f_aero_res_func(
+                zw, gw = _state(zw, zw_n, e_zw), _state(gw, gw_n, e_gw)
+                gb = self.aero.gamma_b_res_func(
                     i_ts=i_ts,
                     t_n=t_n,
                     varphi_n=varphi_n_,
                     v_n=v_n_,
-                    gamma_b_n=q_n_aero.gamma_b.ravel(),
-                    gamma_w_n=q_n_aero.gamma_w.ravel(),
-                    gamma_b_dot_n=q_n_aero.gamma_b_dot.ravel(),
-                    zeta_w_n=q_n_aero.zeta_w.ravel(),
-                    dv=dv,
+                    gamma_b_n=jnp.zeros_like(gb_n),
+                    gamma_w_n=gw,
+                    zeta_w_n=zw,
+                    dv=dv_,
                     dv_full=dv_full,
                     struct_obj=self.structure,
-                    f_aero_beam_n=f_full,
+                )
+                gb = _state(gb, gb_n, e_gb)
+                gbd = self.aero.gamma_b_dot_res_func(
+                    gamma_b_nm1=q_nm1_.aero.gamma_b.ravel(),
+                    gamma_b_n=gb,
+                    gamma_b_dot_nm1=q_nm1_.aero.gamma_b_dot.ravel(),
+                    gamma_b_dot_n=jnp.zeros_like(gbd_n),
+                    dv=dv_,
+                )
+                gbd = _state(gbd, gbd_n, e_gbd)
+                f_n = self.aero.f_aero_res_func(
+                    i_ts=i_ts,
+                    t_n=t_n,
+                    varphi_n=varphi_n_,
+                    v_n=v_n_,
+                    gamma_b_n=gb,
+                    gamma_w_n=gw,
+                    gamma_b_dot_n=gbd,
+                    zeta_w_n=zw,
+                    dv=dv_,
+                    dv_full=dv_full,
+                    struct_obj=self.structure,
+                    f_aero_beam_n=jnp.zeros_like(f_ext_aero_n),
                     block_grid_gradients=approx_grads,
                     solve_dofs=solve_dofs,
                 )
-                return jnp.concatenate(
-                    (gamma_b_res, gamma_w_res, gamma_b_dot_res, zeta_w_res, f_aero_res)
-                )
+                return jnp.concatenate((gb, gw, gbd, zw, f_n + e_f))
 
-            _, vjp_qa = jax.vjp(
-                _aero_res_qa,
-                q_n.aero.ravel(),
-                q_n.structure.f_ext_aero,
+            _, pull_chain = jax.vjp(
+                _aero_chain,
+                jnp.zeros(n_aero_states + n_solve),
                 varphi_n,
                 v_n,
+                q_nm1,
+                dv,
             )
 
-            def jaa_t_matvec(x: Array) -> Array:
-                # J_aa^T @ x, obtained from the (q_a, f_aero) cotangents
-                d_qa, d_f_full, _, _ = vjp_qa(x)
-                return jnp.concatenate((d_qa, d_f_full.ravel()[solve_dofs_arr]))
-
-            def jas_t_matvec(x: Array) -> Array:
-                # J_as^T @ x, zero-padded into the 4*n_solve-wide q_s layout (varphi, v, v_dot, a)
-                _, _, d_varphi, d_v = vjp_qa(x)
+            def _chain_struct_cot(c: Array) -> Array:
+                # cotangent of the structural states, zero-padded into the 4*n_solve-wide q_s layout
+                _, d_varphi, d_v, _, _ = pull_chain(c)
                 return jnp.concatenate(
                     (
                         d_varphi[solve_dofs_arr],
                         d_v[solve_dofs_arr],
-                        jnp.zeros(n_solve),
-                        jnp.zeros(n_solve),
+                        jnp.zeros(2 * n_solve),
                     )
-                )
-
-            def solve_jaa_t(c: Array) -> Array:
-                return jax.lax.fori_loop(
-                    lower=0,
-                    upper=4,
-                    body_fun=lambda _, x: x + jaa_t_matvec(x) - c,
-                    init_val=jnp.zeros_like(c),
                 )
 
             # structure-only Jacobian and the aero-forcing coupling block
@@ -1277,62 +1280,6 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             assert p_v_dot_res_p_f_ext_n is not None
             e_block = p_v_dot_res_p_f_ext_n[:, solve_dofs_arr]  # (n_solve, n_solve)
 
-            f_ext_aero_n = q_n.structure.f_ext_aero
-            assert f_ext_aero_n is not None, "Coupled case has no aerodynamic forcing"
-
-            # explicit forward substitution through the aero chain and its reverse-mode Jacobian
-            @jax.checkpoint
-            def _forward_chain_f(varphi_n_: Array, v_n_: Array) -> Array:
-                zeta_w_n, gamma_w_n = self.aero.wake_prop_res_func(
-                    i_ts=i_ts,
-                    t_n=t_n,
-                    varphi_nm1=q_nm1.structure.varphi.ravel(),
-                    varphi_n=varphi_n_,
-                    gamma_b_nm1=q_nm1.aero.gamma_b.ravel(),
-                    gamma_w_nm1=q_nm1.aero.gamma_w.ravel(),
-                    gamma_w_n=jnp.zeros_like(q_nm1.aero.gamma_w.ravel()),
-                    zeta_w_nm1=q_nm1.aero.zeta_w.ravel(),
-                    zeta_w_n=jnp.zeros_like(q_nm1.aero.zeta_w.ravel()),
-                    dv=dv,
-                    dv_full=dv_full,
-                    struct_obj=self.structure,
-                )
-                gamma_b_n = self.aero.gamma_b_res_func(
-                    i_ts=i_ts,
-                    t_n=t_n,
-                    varphi_n=varphi_n_,
-                    v_n=v_n_,
-                    gamma_b_n=jnp.zeros_like(q_nm1.aero.gamma_b.ravel()),
-                    gamma_w_n=gamma_w_n,
-                    zeta_w_n=zeta_w_n,
-                    dv=dv,
-                    dv_full=dv_full,
-                    struct_obj=self.structure,
-                )
-                gamma_b_dot_n = self.aero.gamma_b_dot_res_func(
-                    gamma_b_nm1=q_nm1.aero.gamma_b.ravel(),
-                    gamma_b_n=gamma_b_n,
-                    gamma_b_dot_nm1=q_nm1.aero.gamma_b_dot.ravel(),
-                    gamma_b_dot_n=jnp.zeros_like(q_nm1.aero.gamma_b_dot.ravel()),
-                    dv=dv,
-                )
-                return self.aero.f_aero_res_func(
-                    i_ts=i_ts,
-                    t_n=t_n,
-                    varphi_n=varphi_n_,
-                    v_n=v_n_,
-                    gamma_b_n=gamma_b_n,
-                    gamma_w_n=gamma_w_n,
-                    gamma_b_dot_n=gamma_b_dot_n,
-                    zeta_w_n=zeta_w_n,
-                    dv=dv,
-                    dv_full=dv_full,
-                    struct_obj=self.structure,
-                    f_aero_beam_n=jnp.zeros_like(f_ext_aero_n),
-                    block_grid_gradients=approx_grads,
-                    solve_dofs=solve_dofs,
-                )
-
             # assemble RHS
             b_rhs = -(
                     p_j_n_p_q_n.reshape(n_j, -1) + adj_t_p_r_np1_p_q_n
@@ -1340,14 +1287,10 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             b_s = b_rhs[:, : 4 * n_solve]
             b_a = b_rhs[:, 4 * n_solve:]
 
-            mu = jax.vmap(solve_jaa_t)(b_a)  # (n_j, n_aero_states + n_solve)
-            jas_t_mu = jax.vmap(jas_t_matvec)(mu)  # (n_j, 4*n_solve)
-            rhs = b_s - jas_t_mu
+            rhs = b_s + jax.vmap(_chain_struct_cot)(b_a)
 
             if solver_settings.matrix_free:
                 # solve system with GMRES using a matrix-free matvec
-                _, vjp_forward_chain_f = jax.vjp(_forward_chain_f, varphi_n, v_n)
-
                 def s_t_matvec(x: Array) -> Array:
                     if map_verbosity_level(get_verbosity()) >= map_verbosity_level(
                             "verbose"
@@ -1361,13 +1304,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                     j_ss_t_x = p_struct_res_p_q_struct_n.T @ x
                     x_vdot = x[2 * n_solve: 3 * n_solve]
                     cot = e_block.T @ x_vdot
-                    d_varphi, d_v = vjp_forward_chain_f(cot)
-                    correction = (
-                        jnp.zeros(4 * n_solve)
-                        .at[:n_solve]
-                        .set(d_varphi[solve_dofs_arr])
-                        .at[n_solve: 2 * n_solve]
-                        .set(d_v[solve_dofs_arr])
+                    correction = _chain_struct_cot(
+                        jnp.concatenate((jnp.zeros(n_aero_states), cot))
                     )
                     return j_ss_t_x + correction
 
@@ -1404,15 +1342,9 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                 )
                 solve_converged = jnp.max(gmres_info) == 0
             else:
-                d_f_d_varphi, d_f_d_v = jax.jacrev(_forward_chain_f, argnums=(0, 1))(
-                    varphi_n, v_n
-                )  # each (n_solve, n_dof)
-
-                d_f_d_qs = jnp.zeros((n_solve, 4 * n_solve))
-                d_f_d_qs = d_f_d_qs.at[:, :n_solve].set(d_f_d_varphi[:, solve_dofs_arr])
-                d_f_d_qs = d_f_d_qs.at[:, n_solve: 2 * n_solve].set(
-                    d_f_d_v[:, solve_dofs_arr]
-                )
+                d_f_d_qs = jax.vmap(_chain_struct_cot)(
+                    jnp.eye(n_solve, n_aero_states + n_solve, k=n_aero_states)
+                )  # (n_solve, 4*n_solve)
 
                 e_full = jnp.zeros((4 * n_solve, n_solve))
                 e_full = e_full.at[2 * n_solve: 3 * n_solve, :].set(e_block)
@@ -1425,18 +1357,27 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
 
             e_t_lambda_s_vdot = lambda_s[:, 2 * n_solve: 3 * n_solve] @ e_block
             c_a = b_a.at[:, -n_solve:].add(-e_t_lambda_s_vdot)
-            lambda_a = jax.vmap(solve_jaa_t)(c_a)
-
-            adj_n = jnp.concatenate((lambda_s, lambda_a), axis=-1)  # (n_j, n_adj_dof)
 
             def _pull_row(
-                    a: Array,
-            ) -> tuple[Array, AeroelasticDesignVariables]:
+                    lam_s: Array, c: Array
+            ) -> tuple[Array, Array, AeroelasticDesignVariables]:
                 q_nm1_cot: AeroelasticMinimalStates
-                _, q_nm1_cot, dv_cot = pull_all(a)
-                return q_nm1_cot.to_free_dofs(solve_dofs_arr=solve_dofs_arr), dv_cot
+                lam_a, _, _, q_nm1_cot, dv_cot = pull_chain(-c)
+                q_struct_cot, dv_struct_cot = pull_struct(lam_s)
+                q_nm1_cot.structure = jax.tree.map(
+                    _add_cot, q_nm1_cot.structure, q_struct_cot
+                )
+                dv_cot.structure = jax.tree.map(
+                    _add_cot, dv_cot.structure, dv_struct_cot
+                )
+                return (
+                    lam_a,
+                    q_nm1_cot.to_free_dofs(solve_dofs_arr=solve_dofs_arr),
+                    dv_cot,
+                )
 
-            adj_t_p_r_n_p_q_nm1, dv_grads = jax.vmap(_pull_row)(adj_n)
+            lambda_a, adj_t_p_r_n_p_q_nm1, dv_grads = jax.vmap(_pull_row)(lambda_s, c_a)
+            adj_n = jnp.concatenate((lambda_s, lambda_a), axis=-1)  # (n_j, n_adj_dof)
 
             d_j_d_x_ += dv_grads
             d_j_d_x_ += p_j_n_p_x

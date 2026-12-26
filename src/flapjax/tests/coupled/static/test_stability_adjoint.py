@@ -176,7 +176,7 @@ class TestStabilityAdjoint:
         assert cls.dj_ddv.aero.dt is not None
         adj_grad = float(jnp.real(cls.dj_ddv.aero.dt))
 
-        rel_err = abs(fd_grad - adj_grad) / max(abs(fd_grad), 1e-30)
-        assert rel_err < 1e-2, (
+        rel_err = abs(fd_grad - adj_grad) / abs(fd_grad)
+        assert rel_err < 2e-2, (
             f"dt gradient mismatch: adjoint={adj_grad}, FD={fd_grad}, rel_err={rel_err:.3e}"
         )

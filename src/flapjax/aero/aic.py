@@ -1,14 +1,20 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
 import jax
 from jax import Array, vmap
 from jax import numpy as jnp
 
-from flapjax.aero.utils import KernelFunction, mirror_grid
+from flapjax.aero.utils import (
+    KernelFunction,
+    biot_savart_epsilon,
+    biot_savart_epsilon_batched,
+    mirror_grid,
+)
 from flapjax.algebra.array_utils import ArrayList, block_axis
 
 # Budget, in bytes, for the influence block one mapped batch is allowed to materialise
-AIC_BATCH_BYTES: int = 256 * 1024 ** 2
+AIC_BATCH_BYTES: int = 32 * 1024 ** 2
 
 
 def resolve_batch_size(
@@ -31,72 +37,6 @@ def resolve_batch_size(
         return None
     bytes_per_target = n_sources * 3 * 8  # (3, ) float64 influence per source filament
     return min(n_targets, max(1, AIC_BATCH_BYTES // bytes_per_target))
-
-
-def compute_aic_grid(
-        c: Array,
-        n: Array | None,
-        zeta: Array,
-        kernel: KernelFunction,
-        batch_size: int | None,
-        exclude_edge: tuple[bool, bool] = (False, False),
-) -> Array:
-    """
-    Compute the aerodynamic influence coefficient (AIC) across grids of points. When normal is provided, fuses the dot
-    product inside each map step so the trailing 3-component axis is never accumulated, saving memory.
-    :param c: Collocation points, ``(c_m, c_n, 3)``.
-    :param n: Normal vectors at collocation points, ``(c_m, c_n, 3)``, or None.
-    :param zeta: Grid vertices, ``(zeta_m, zeta_n, 3)``.
-    :param kernel: Kernel function to compute the influence.
-    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
-    :param exclude_edge: ``(low, high)`` flags; where True, drops the source grid's ``n=0``/``n=-1`` streamwise
-        filament in the m-direction.
-    :return: ``(c_m, c_n, zeta_m, zeta_n, 3)`` if normal is None, else ``(c_m, c_n, zeta_m, zeta_n)``.
-    """
-    c_m, c_n = c.shape[:2]
-    m_panels, n_panels = zeta.shape[0] - 1, zeta.shape[1] - 1
-
-    m_vect_flat = jnp.stack((zeta[:-1, :, :], zeta[1:, :, :]), axis=-2).reshape(
-        -1, 2, 3
-    )
-    n_vect_flat = jnp.stack((zeta[:, :-1, :], zeta[:, 1:, :]), axis=-2).reshape(
-        -1, 2, 3
-    )
-
-    # account for the degenerate case where there are no source panels to prevent division by zero
-    if not c_m or not c_n or not m_panels or not n_panels:
-        return jnp.zeros((c_m, c_n, m_panels, n_panels))
-
-    @jax.checkpoint
-    def row(args: tuple) -> Array:
-        # compute the influence of all spanwise (m) and chordwise (n) filaments before combining. This prevents any
-        # duplicate computations.
-        ci, ni = args
-        m_influence = vmap(kernel, (None, 0), 0)(ci, m_vect_flat)
-        m_influence_ni = jnp.dot(m_influence, ni).reshape(
-            m_panels, n_panels + 1
-        )  # [m, n+1]
-        if exclude_edge[0]:
-            m_influence_ni = m_influence_ni.at[:, 0].set(0.0)
-        if exclude_edge[1]:
-            m_influence_ni = m_influence_ni.at[:, -1].set(0.0)
-        n_influence = vmap(kernel, (None, 0), 0)(ci, n_vect_flat)
-        n_influence_ni = jnp.dot(n_influence, ni).reshape(
-            m_panels + 1, n_panels
-        )  # [m+1, n]
-        return -jnp.diff(m_influence_ni, axis=1) + jnp.diff(
-            n_influence_ni, axis=0
-        )  # [m, n]
-
-    return jax.lax.map(
-        row,
-        (c.reshape(-1, 3), n.reshape(-1, 3) if n is not None else None),
-        batch_size=resolve_batch_size(
-            batch_size,
-            n_targets=c_m * c_n,
-            n_sources=m_vect_flat.shape[0] + n_vect_flat.shape[0],
-        ),
-    ).reshape(c_m, c_n, m_panels, n_panels)
 
 
 def compute_aic_sys(
@@ -127,38 +67,174 @@ def compute_aic_sys(
     exclude_edges_ = (
         exclude_edges if exclude_edges is not None else [(False, False)] * len(zetas)
     )
+    if not len(cs):
+        return []
+    project = all(n is not None for n in ns)
+    tail = () if project else (3,)
 
-    aic_mats = []
-    for c, n in zip(cs, ns):
-        aic_mats.append([])
-        for zeta, kernel, exclude_edge in zip(zetas, kernels, exclude_edges_):
-            # compute the AIC matrix, [n_cx, n_cy, n_ex, n_ey, 3]
-            aic_ = compute_aic_grid(
-                c=c,
-                n=n,
-                zeta=zeta,
-                kernel=kernel,
-                batch_size=batch_size,
-                exclude_edge=exclude_edge,
+    # every target and every source filament is evaluated in one Biot-Savart pass per kernel, rather than one per
+    # (target, source) pair, which keeps the number of compiled kernels independent of the number of surfaces
+    pts = jnp.concatenate([c.reshape(-1, 3) for c in cs])
+    nrm = jnp.concatenate([n.reshape(-1, 3) for n in ns]) if project else None
+    n_pts = pts.shape[0]
+
+    aic_src = [
+        jnp.zeros((n_pts, zeta.shape[0] - 1, zeta.shape[1] - 1, *tail), dtype=pts.dtype)
+        for zeta in zetas
+    ]
+
+    groups = _group_sources(zetas, kernels, mirror_point, mirror_normal)
+    for kernel, entries in groups:
+        if not n_pts:
+            break
+        fils = jnp.concatenate([f for e in entries for f in (e.m_fil, e.n_fil)])
+        infl = _influence_rows(pts, nrm, fils, kernel, batch_size)  # (n_pts, n_fil[, 3])
+
+        offset = 0
+        for e in entries:
+            m_panels, n_panels = e.shape
+            n_m = m_panels * (n_panels + 1)
+            n_n = (m_panels + 1) * n_panels
+            m_infl = infl[:, offset: offset + n_m].reshape(n_pts, m_panels, n_panels + 1, *tail)
+            n_infl = infl[:, offset + n_m: offset + n_m + n_n].reshape(
+                n_pts, m_panels + 1, n_panels, *tail
+            )
+            offset += n_m + n_n
+            low, high = exclude_edges_[e.i_src]
+            if low:
+                m_infl = m_infl.at[:, :, 0].set(0.0)
+            if high:
+                m_infl = m_infl.at[:, :, -1].set(0.0)
+            aic_src[e.i_src] += e.sign * (
+                    -jnp.diff(m_infl, axis=2) + jnp.diff(n_infl, axis=1)
             )
 
-            if mirror_point is not None and mirror_normal is not None:
-                # add influence from mirrored grid, if specified
-                zeta_mirror = mirror_grid(
-                    zeta=zeta,
-                    mirror_point=mirror_point,
-                    mirror_normal=mirror_normal,
-                )
-                aic_ -= compute_aic_grid(
-                    c=c,
-                    n=n,
-                    zeta=zeta_mirror,
-                    kernel=kernel,
-                    batch_size=batch_size,
-                    exclude_edge=exclude_edge,
-                )
-            aic_mats[-1].append(aic_)
+    aic_mats = []
+    start = 0
+    for c in cs:
+        c_m, c_n = c.shape[:2]
+        aic_mats.append(
+            [
+                a[start: start + c_m * c_n].reshape(c_m, c_n, *a.shape[1:])
+                for a in aic_src
+            ]
+        )
+        start += c_m * c_n
     return aic_mats
+
+
+class _SourceEntry(NamedTuple):
+    i_src: int
+    sign: float
+    shape: tuple[int, int]
+    m_fil: Array
+    n_fil: Array
+
+
+def _group_sources(
+        zetas: Sequence[Array],
+        kernels: Sequence[KernelFunction],
+        mirror_point: Array | None,
+        mirror_normal: Array | None,
+) -> list[tuple[KernelFunction, list[_SourceEntry]]]:
+    r"""
+    Split each source grid into its m- and n-direction filaments, including any mirror image (with a sign of -1), and
+    group them by kernel.
+    :param zetas: Source grids, ``(n_source,)(zeta_m, zeta_n, 3)``.
+    :param kernels: Kernel per source grid, ``(n_source, )``.
+    :param mirror_point: Point on mirror plane, ``(3, )``, or None.
+    :param mirror_normal: Mirror plane normal, ``(3, )``, or None.
+    :return: ``(kernel, entries)`` pairs, in first-appearance order of each kernel.
+    """
+    groups: dict[KernelFunction, list[_SourceEntry]] = {}
+    for i_src, (zeta, kernel) in enumerate(zip(zetas, kernels)):
+        m_panels, n_panels = zeta.shape[0] - 1, zeta.shape[1] - 1
+        if m_panels <= 0 or n_panels <= 0:
+            continue
+        images = [(zeta, 1.0)]
+        if mirror_point is not None and mirror_normal is not None:
+            images.append(
+                (mirror_grid(zeta=zeta, mirror_point=mirror_point, mirror_normal=mirror_normal), -1.0)
+            )
+        for zeta_i, sign in images:
+            groups.setdefault(kernel, []).append(
+                _SourceEntry(
+                    i_src=i_src,
+                    sign=sign,
+                    shape=(m_panels, n_panels),
+                    m_fil=jnp.stack((zeta_i[:-1, :, :], zeta_i[1:, :, :]), axis=-2).reshape(-1, 2, 3),
+                    n_fil=jnp.stack((zeta_i[:, :-1, :], zeta_i[:, 1:, :]), axis=-2).reshape(-1, 2, 3),
+                )
+            )
+    return list(groups.items())
+
+
+def _kernel_block(
+        x: Array, fils: Array, kernel: KernelFunction
+) -> tuple[Array, Array, Array]:
+    r"""
+    Influence components of every filament on a block of target points.
+    :param x: Target points, ``(n_x, 3)``.
+    :param fils: Filament end points, ``(n_fil, 2, 3)``.
+    :param kernel: Kernel function.
+    :return: Influence components, ``(3, )(n_x, n_fil)``.
+    """
+    if kernel is biot_savart_epsilon:
+        return biot_savart_epsilon_batched(x, fils)
+    infl = vmap(vmap(kernel, (None, 0)), (0, None))(x, fils)
+    return infl[..., 0], infl[..., 1], infl[..., 2]
+
+
+def _map_blocks(func: Callable, xs: tuple, n_x: int, block: int | None) -> Array:
+    r"""
+    Evaluate ``func`` over blocks of targets, rematerialising each block when differentiated.
+    :param func: Function of target arrays with leading axis ``n_block``.
+    :param xs: Target arrays, each with leading axis ``n_x``.
+    :param n_x: Number of targets.
+    :param block: Block size, or None for a single block.
+    :return: Concatenated results, with leading axis ``n_x``.
+    """
+    func = jax.checkpoint(func)
+    if block is None or block >= n_x:
+        return func(xs)
+    n_full = n_x // block
+    head = jax.tree.map(
+        lambda a: a[: n_full * block].reshape(n_full, block, *a.shape[1:]), xs
+    )
+    out = jax.lax.map(func, head)
+    out = out.reshape(n_full * block, *out.shape[2:])
+    if n_full * block == n_x:
+        return out
+    return jnp.concatenate((out, func(jax.tree.map(lambda a: a[n_full * block:], xs))))
+
+
+def _influence_rows(
+        x: Array, n: Array | None, fils: Array, kernel: KernelFunction, batch_size: int | None
+) -> Array:
+    r"""
+    Influence of every filament on every target point.
+    :param x: Target points, ``(n_x, 3)``.
+    :param n: Normals at the target points, ``(n_x, 3)``, or None for no projection.
+    :param fils: Filament end points, ``(n_fil, 2, 3)``.
+    :param kernel: Kernel function.
+    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
+    :return: ``(n_x, n_fil)``, or ``(n_x, n_fil, 3)`` if ``n`` is None.
+    """
+
+    def block(args: tuple) -> Array:
+        xb, nb = args
+        v = _kernel_block(xb, fils, kernel)
+        if nb is None:
+            return jnp.stack(v, axis=-1)
+        return v[0] * nb[:, 0, None] + v[1] * nb[:, 1, None] + v[2] * nb[:, 2, None]
+
+    n_x = x.shape[0]
+    return _map_blocks(
+        block,
+        (x, n),
+        n_x,
+        resolve_batch_size(batch_size, n_targets=n_x, n_sources=fils.shape[0]),
+    )
 
 
 def reshape_aic_sys(aic_mat: Array) -> Array:
@@ -258,52 +334,6 @@ def add_wake_influence(
     return aic_bs
 
 
-def v_ind_vmap(
-        c: Array,
-        zeta: Array,
-        gamma: Array,
-        kernel: KernelFunction,
-        batch_size: int | None,
-) -> Array:
-    """
-    Compute the induced velocity by the aerodynamic elements at some points in space for a single source-target panel
-    system. This is done without materialising the full AIC matrix, instead directly computing its contraction with the
-    circulation strength.
-    :param c: Points at which to sample the velocity, ``(c_m, c_n, 3)``.
-    :param zeta: Filament grid, ``(zeta_m, zeta_n, 2, 3)``.
-    :param gamma: Circulation strengths, ``(zeta_m, zeta_n)``.
-    :param kernel: Kernel function.
-    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
-    :return: Induced velocity, ``(c_m, c_n, 3)``.
-    """
-    c_m, c_n = c.shape[:2]
-    c_flat = c.reshape(-1, 3)
-    zeta_flat = zeta.reshape(-1, 2, 3)
-    gamma_flat = gamma.ravel()  # [zeta_m * zeta_n]
-
-    # account for case where zeta is empty
-    if zeta.size == 0:
-        return jnp.zeros_like(c)
-
-    @jax.checkpoint
-    def row(ci: Array) -> Array:
-        influence = vmap(kernel, (None, 0), 0)(ci, zeta_flat)  # [zeta_m * zeta_n, 3]
-
-        if influence.shape[0] != gamma_flat.shape[0]:
-            pass
-
-        return jnp.einsum("lm,l->m", influence, gamma_flat)  # [3]
-
-    result = jax.lax.map(
-        row,
-        c_flat,
-        batch_size=resolve_batch_size(
-            batch_size, n_targets=c_m * c_n, n_sources=zeta_flat.shape[0]
-        ),
-    )  # [c_m * c_n, 3]
-    return result.reshape(c_m, c_n, 3)
-
-
 def compute_v_ind[T: Array | ArrayList](
         cs: T,
         zetas: ArrayList,
@@ -330,52 +360,66 @@ def compute_v_ind[T: Array | ArrayList](
 
     # convert cs to an ArrayList. If it is an Array, we will convert back before returning.
     cs_: ArrayList = ArrayList([cs]) if isinstance(cs, Array) else cs
+    if not len(cs_):
+        return cs
 
     exclude_edges_ = (
         exclude_edges if exclude_edges is not None else [(False, False)] * len(zetas)
     )
 
-    v = ArrayList([])
-    for c in cs_:
-        v.append(jnp.zeros_like(c))
-        for zeta, gamma, kernel, exclude_edge in zip(
-                zetas, gammas, kernels, exclude_edges_
-        ):
-            m_vect = jnp.stack(
-                (zeta[:-1, :, :], zeta[1:, :, :]), axis=-2
-            )  # [m, n+1, 2, 3]
-            n_vect = jnp.stack(
-                (zeta[:, :-1, :], zeta[:, 1:, :]), axis=-2
-            )  # [m+1, n, 2, 3]
-
+    # all targets against all sources in one pass per kernel, see compute_aic_sys
+    pts = jnp.concatenate([c.reshape(-1, 3) for c in cs_])
+    v_flat = jnp.zeros_like(pts)
+    groups = _group_sources(zetas, kernels, mirror_point, mirror_normal)
+    for kernel, entries in groups:
+        if not pts.shape[0]:
+            break
+        fils, gams = [], []
+        for e in entries:
+            gamma = gammas[e.i_src]
             gamma_eff_m = jnp.diff(jnp.pad(gamma, ((0, 0), (1, 1))), axis=1)  # [m, n+1]
-            if exclude_edge[0]:
+            low, high = exclude_edges_[e.i_src]
+            if low:
                 gamma_eff_m = gamma_eff_m.at[:, 0].set(0.0)
-            if exclude_edge[1]:
+            if high:
                 gamma_eff_m = gamma_eff_m.at[:, -1].set(0.0)
-            gamma_eff_n = -jnp.diff(
-                jnp.pad(gamma, ((1, 1), (0, 0))), axis=0
-            )  # [m+1, n]
+            gamma_eff_n = -jnp.diff(jnp.pad(gamma, ((1, 1), (0, 0))), axis=0)  # [m+1, n]
+            fils += [e.m_fil, e.n_fil]
+            gams += [e.sign * gamma_eff_m.ravel(), e.sign * gamma_eff_n.ravel()]
+        v_flat += _v_ind_rows(
+            pts, jnp.concatenate(fils), jnp.concatenate(gams), kernel, batch_size
+        )
 
-            v[-1] += v_ind_vmap(
-                c, m_vect, gamma_eff_m, kernel, batch_size
-            ) + v_ind_vmap(c, n_vect, gamma_eff_n, kernel, batch_size)
-
-            if mirror_point is not None and mirror_normal is not None:
-                zeta_mirror = mirror_grid(
-                    zeta=zeta,
-                    mirror_point=mirror_point,
-                    mirror_normal=mirror_normal,
-                )
-                m_vect_mirror = jnp.stack(
-                    (zeta_mirror[:-1, :, :], zeta_mirror[1:, :, :]), axis=-2
-                )  # [m, n+1, 2, 3]
-                n_vect_mirror = jnp.stack(
-                    (zeta_mirror[:, :-1, :], zeta_mirror[:, 1:, :]), axis=-2
-                )  # [m+1, n, 2, 3]
-
-                v[-1] -= v_ind_vmap(
-                    c, m_vect_mirror, gamma_eff_m, kernel, batch_size
-                ) + v_ind_vmap(c, n_vect_mirror, gamma_eff_n, kernel, batch_size)
+    v = ArrayList([])
+    start = 0
+    for c in cs_:
+        n_c = c.size // 3
+        v.append(v_flat[start: start + n_c].reshape(c.shape))
+        start += n_c
 
     return v[0] if isinstance(cs, Array) else v
+
+
+def _v_ind_rows(
+        x: Array, fils: Array, gammas: Array, kernel: KernelFunction, batch_size: int | None
+) -> Array:
+    r"""
+    Velocity induced at each target point by a set of filaments, without materialising the AIC.
+    :param x: Target points, ``(n_pts, 3)``.
+    :param fils: Filament end points, ``(n_fil, 2, 3)``.
+    :param gammas: Filament circulations, ``(n_fil, )``.
+    :param kernel: Kernel function.
+    :param batch_size: Batch size for vectorising AIC computations, or None to size it automatically.
+    :return: Induced velocity, ``(n_pts, 3)``.
+    """
+
+    def block(xb: Array) -> Array:
+        return jnp.stack([v @ gammas for v in _kernel_block(xb, fils, kernel)], axis=-1)
+
+    n_x = x.shape[0]
+    return _map_blocks(
+        block,
+        x,
+        n_x,
+        resolve_batch_size(batch_size, n_targets=n_x, n_sources=fils.shape[0]),
+    )

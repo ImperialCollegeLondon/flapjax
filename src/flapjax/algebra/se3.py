@@ -15,7 +15,11 @@ from flapjax.algebra.so3 import (
     t_so3,
     vec_to_skew,
 )
-from flapjax.utils.constants import BASE_SUMMATION_ORDER, SMALL_ANG_THRESH
+from flapjax.utils.constants import (
+    BASE_SUMMATION_ORDER,
+    SMALL_ANG_SUMMATION_ORDER,
+    SMALL_ANG_THRESH,
+)
 
 
 def bracket_se3(a_vec: Array, b_vec: Array) -> Array:
@@ -31,6 +35,7 @@ def bracket_se3(a_vec: Array, b_vec: Array) -> Array:
     return mat1 @ mat2 - mat2 @ mat1
 
 
+@jax.jit
 def t_u_omega_plus(ha: Array) -> Array:
     r"""
     Computes the :math:`\mathbf{T}_{U \omega+}` matrix, used for computing the tangent application for SE(3). Formulation
@@ -69,6 +74,7 @@ def t_u_omega_plus(ha: Array) -> Array:
     )
 
 
+@jax.jit
 def t_u_omega_minus(ha: Array) -> Array:
     r"""
     Computes the :math:`\mathbf{T}_{U \omega-}` matrix, used for computing the inverse tangent application for se(3).
@@ -83,6 +89,7 @@ def t_u_omega_minus(ha: Array) -> Array:
     return -t_inv_ @ t_u_omega_plus(ha) @ t_inv_
 
 
+@jax.jit
 def t_se3(ha: Array) -> Array:
     r"""
     Computes the tangent operator for se(3). Formulation from Geometrically exact beam finite element formulated on the
@@ -96,12 +103,13 @@ def t_se3(ha: Array) -> Array:
         return jnp.block([[t_, t_u_omega_plus(ha)], [jnp.zeros((3, 3)), t_]])
 
     def t_se3_small_angle() -> Array:
-        return t_sum(ha_to_ha_hat(ha), BASE_SUMMATION_ORDER)
+        return t_sum(ha_to_ha_hat(ha), SMALL_ANG_SUMMATION_ORDER)
 
     ang_mag2 = jnp.inner(ha[3:], ha[3:])
     return cond(ang_mag2 > SMALL_ANG_THRESH, t_se3_full, t_se3_small_angle)
 
 
+@jax.jit
 def t_inv_se3(ha: Array) -> Array:
     r"""
     Computes the inverse tangent operator for se(3). Formulation from Geometrically exact beam finite element formulated
@@ -115,12 +123,13 @@ def t_inv_se3(ha: Array) -> Array:
         return jnp.block([[t_, t_u_omega_minus(ha)], [jnp.zeros((3, 3)), t_]])
 
     def t_inv_se3_small_angle() -> Array:
-        return t_inv_sum(ha_to_ha_hat(ha), BASE_SUMMATION_ORDER)
+        return t_inv_sum(ha_to_ha_hat(ha), SMALL_ANG_SUMMATION_ORDER)
 
     ang_mag2 = jnp.inner(ha[3:], ha[3:])
     return cond(ang_mag2 > SMALL_ANG_THRESH, t_inv_se3_full, t_inv_se3_small_angle)
 
 
+@jax.jit
 def log_se3(hg: Array) -> Array:
     r"""
     Computes the logarithm map from SE(3) to se(3). Formulation from Geometrically exact beam finite element formulated
@@ -141,6 +150,7 @@ def log_se3(hg: Array) -> Array:
     return cond(ang_mag2 > SMALL_ANG_THRESH, log_se3_full, log_se3_small_angle)
 
 
+@jax.jit
 def exp_se3(ha: Array) -> Array:
     r"""
     Computes the exponential map from se(3) to SE(3). Formulation from Geometrically exact beam finite element formulated
@@ -158,7 +168,7 @@ def exp_se3(ha: Array) -> Array:
         )
 
     def exp_se3_small_angle() -> Array:
-        return exp_sum(ha_to_ha_tilde(ha), BASE_SUMMATION_ORDER)
+        return exp_sum(ha_to_ha_tilde(ha), SMALL_ANG_SUMMATION_ORDER)
 
     ang_mag2 = jnp.inner(ha[3:], ha[3:])
     return cond(ang_mag2 > SMALL_ANG_THRESH, exp_se3_full, exp_se3_small_angle)
@@ -305,6 +315,7 @@ def hg_to_d(hg1: Array, hg2: Array) -> Array:
     return log_se3(hg_inv(hg1) @ hg2)
 
 
+@jax.jit
 def p(
         d: Array,
         ad_inv: Array,
@@ -323,6 +334,7 @@ def p(
     return jnp.concatenate((-t_inv_neg @ ad_inv, t_inv_pos @ ad_inv), axis=1)
 
 
+@jax.jit
 def t_star(s_l: Array, d: Array) -> Array:
     r"""
     Matrix which described perturbations in the algebra element along an element with respect to the algebra elements at
@@ -336,6 +348,7 @@ def t_star(s_l: Array, d: Array) -> Array:
     return s_l * t_se3(s_l * d) @ t_inv_se3(d)
 
 
+@jax.jit
 def q(s_l: Array, d: Array, ad_inv: Array) -> Array:
     r"""
     Matrix which described perturbations in the algebra element along an element with respect to the algebra elements at
@@ -352,6 +365,7 @@ def q(s_l: Array, d: Array, ad_inv: Array) -> Array:
     return jnp.concatenate(((jnp.eye(6) - t_star_) @ ad_inv, t_star_ @ ad_inv), axis=1)
 
 
+@jax.jit
 def q_dot(s_l: Array, d: Array, d_dot: Array, ad_inv: Array) -> Array:
     r"""
     Time derivative of the matrix which described perturbations in the algebra element along an element with respect to

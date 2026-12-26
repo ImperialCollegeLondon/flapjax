@@ -9,6 +9,11 @@ SMALL_ANG_THRESH = 1e-6
 # summation order for computing se(3)/so(3) operators from infinite series
 BASE_SUMMATION_ORDER = 15
 
+# series order for the se(3) exp and tangent small-angle branches, where higher terms are below round-off
+# the log series converges more slowly and keeps BASE_SUMMATION_ORDER
+# each extra order adds compile size
+SMALL_ANG_SUMMATION_ORDER = 8
+
 # length of horseshoe wake, in meters
 HORSESHOE_LENGTH = 1e3
 

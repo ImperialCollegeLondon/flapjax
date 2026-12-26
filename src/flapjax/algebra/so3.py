@@ -1,3 +1,4 @@
+import jax
 from jax import Array
 from jax import numpy as jnp
 from jax.lax import cond
@@ -111,6 +112,7 @@ def bracket_neg_so3(vec1: Array, vec2: Array) -> Array:
     return mat1 @ mat2 + mat2 @ mat1
 
 
+@jax.jit
 def t_so3(ha_omega: Array) -> Array:
     r"""
     Computes the tangent operator for SO(3) given a rotation vector. Includes a small angle approximation as the
@@ -136,6 +138,7 @@ def t_so3(ha_omega: Array) -> Array:
     return cond(ang_mag2 > SMALL_ANG_THRESH, t_so3_full, t_so3_small_angle)
 
 
+@jax.jit
 def t_inv_so3(ha_omega: Array) -> Array:
     r"""
     Computes the inverse tangent operator for SO(3) given a rotation vector. Includes a small angle approximation as the
@@ -161,6 +164,7 @@ def t_inv_so3(ha_omega: Array) -> Array:
     return cond(ang_mag2 > SMALL_ANG_THRESH, t_inv_so3_full, t_inv_so3_small_angle)
 
 
+@jax.jit
 def exp_so3(ha_omega: Array) -> Array:
     r"""
     Computes the exponential map from so(3) to SO(3) given a rotation vector.
@@ -174,6 +178,7 @@ def exp_so3(ha_omega: Array) -> Array:
     )
 
 
+@jax.jit
 def log_so3(rmat: Array) -> Array:
     r"""
     Computes the logarithmic map from SO(3) to so(3) given a rotation matrix. Includes a small angle approximation as

@@ -258,6 +258,36 @@ def _mirror_ghost_force(
     return 0.5 * rho * gamma_spanwise_edge[:, None] * jnp.cross(v_rel_ghost, r_ghost)
 
 
+def eval_points_batched(
+        v_func: Callable[[Array], Array], xs: Sequence[Array]
+) -> list[Array]:
+    r"""
+    Evaluate a velocity function once over several point arrays, rather than once per array, so that its compiled
+    kernels are not duplicated per surface.
+    :param v_func: Velocity as a function of position, ``(..., 3) -> (..., 3)``.
+    :param xs: Point arrays, each ``(..., 3)``.
+    :return: Velocities, with the shapes of ``xs``.
+    """
+    if not len(xs):
+        return []
+    v = v_func(jnp.concatenate([x.reshape(-1, 3) for x in xs])[None])[0]
+    out, start = [], 0
+    for x in xs:
+        n = x.size // 3
+        out.append(v[start: start + n].reshape(x.shape))
+        start += n
+    return out
+
+
+def _strip_mid(zeta_surf: Array) -> Array:
+    # mid-chord point of each spanwise strip, (n, 3)
+    zeta_le = zeta_surf[0, :, :]
+    zeta_te = zeta_surf[-1, :, :]
+    le_j = 0.5 * (zeta_le[:-1, :] + zeta_le[1:, :])
+    te_j = 0.5 * (zeta_te[:-1, :] + zeta_te[1:, :])
+    return 0.5 * (le_j + te_j)
+
+
 def compute_steady_forcing(
         zeta_b: ArrayList,
         zeta_dot_b: ArrayList | None,
@@ -312,7 +342,15 @@ def compute_steady_forcing(
         mirror_edge_high if mirror_edge_high is not None else [None] * len(zeta_b)
     )
 
-    for (
+    # midpoints of every surface, (gamma_m, gamma_n+1, 3) chordwise and (gamma_m+1, gamma_n, 3) spanwise
+    mps = [
+        mp
+        for z in zeta_b
+        for mp in (neighbour_average(z, axes=0), neighbour_average(z, axes=1))
+    ]
+    v_mps = eval_points_batched(v_func, mps)
+
+    for i_surf, (
             zeta_b_surf,
             zeta_dot_b_surf,
             gamma_b_surf,
@@ -320,19 +358,17 @@ def compute_steady_forcing(
             v_input_surf,
             on_plane_low,
             on_plane_high,
-    ) in zip(
-        zeta_b,
-        zeta_dot_bs_,
-        gamma_b,
-        gamma_w,
-        v_inputs_,
-        mirror_edge_low_,
-        mirror_edge_high_,
+    ) in enumerate(
+        zip(
+            zeta_b,
+            zeta_dot_bs_,
+            gamma_b,
+            gamma_w,
+            v_inputs_,
+            mirror_edge_low_,
+            mirror_edge_high_,
+        )
     ):
-        # compute midpoints
-        mp_chordwise = neighbour_average(zeta_b_surf, axes=0)  # (gamma_m, gamma_n+1, 3)
-        mp_spanwise = neighbour_average(zeta_b_surf, axes=1)  # (gamma_m+1, gamma_n, 3)
-
         assert zeta_dot_b_surf is not None
 
         mp_dot_chordwise = neighbour_average(
@@ -344,10 +380,10 @@ def compute_steady_forcing(
 
         # relative flow velocities at midpoints
         v_rel_chordwise = (
-                v_func(mp_chordwise) - mp_dot_chordwise
+                v_mps[2 * i_surf] - mp_dot_chordwise
         )  # (gamma_m, gamma_n+1, 3)
         v_rel_spanwise = (
-                v_func(mp_spanwise) - mp_dot_spanwise
+                v_mps[2 * i_surf + 1] - mp_dot_spanwise
         )  # (gamma_m+1, gamma_n, 3)
 
         # add any input_ velocities
@@ -496,7 +532,10 @@ def strip_alpha(
     """
     alphas = ArrayList([])
     zeta_b_dot_ = zeta_b_dot if zeta_b_dot is not None else [None] * len(zeta_b)
-    for zeta_surf, f_surf, zd_surf in zip(zeta_b, f_steady, zeta_b_dot_):
+    v_refs = eval_points_batched(v_func, [_strip_mid(z) for z in zeta_b])
+    for zeta_surf, f_surf, zd_surf, v_ref_surf in zip(
+            zeta_b, f_steady, zeta_b_dot_, v_refs
+    ):
         # find mid-panel chord length
         zeta_le = zeta_surf[0, :, :]
         zeta_te = zeta_surf[-1, :, :]
@@ -512,11 +551,10 @@ def strip_alpha(
         b_len = jnp.linalg.norm(span_vec, axis=-1)  # (n)
         e_s = span_vec / b_len[:, None]  # unit vector in span direction
 
-        strip_mid = 0.5 * (le_j + te_j)  # centre of strip
         # air velocity relative to the surface at mid-strip
-        v_ref = v_func(strip_mid)
+        v_ref = v_ref_surf
         if zd_surf is not None:
-            v_ref = v_ref - strip_mid_value(zd_surf)
+            v_ref -= strip_mid_value(zd_surf)
         v_mag2 = jnp.sum(v_ref * v_ref, axis=-1)
 
         # Guarded for a strip with no flow over it, which returns zero incidence
@@ -598,6 +636,10 @@ def apply_polar_correction(
     cl_out = ArrayList([])
     cd_out = ArrayList([])
     cm_out = ArrayList([])
+    i_corrected = [i for i, d in enumerate(polar_data) if d is not None]
+    v_refs = dict(
+        zip(i_corrected, eval_points_batched(v_func, [_strip_mid(zeta_b[i]) for i in i_corrected]))
+    )
     for i_surf, (zeta_surf, f_surf, database, func, alpha_surf, zd_surf) in enumerate(
             zip(zeta_b, f_steady, polar_data, polar_function, alpha, zeta_b_dot_)
     ):
@@ -636,10 +678,8 @@ def apply_polar_correction(
             e_n, axis=-1, keepdims=True
         )  # unit vector in normal direction, (n, 3)
 
-        # compute dynamic pressure at centroid of strip
-        strip_mid = 0.5 * (le_j + te_j)
         # air velocity relative to the surface at mid-strip
-        v_ref = v_func(strip_mid)
+        v_ref = v_refs[i_surf]
         if zd_surf is not None:
             v_ref -= strip_mid_value(zd_surf)
         v_mag2 = jnp.sum(v_ref * v_ref, axis=-1)
@@ -884,6 +924,15 @@ def propagate_wake(
     zeta_w_n: ArrayList | None = ArrayList([]) if not frozen_wake else None
     gamma_w_n = ArrayList([])
 
+    # convection velocity of every surface's wake in one evaluation, at the same points propagate_surf_wake samples
+    v_bases = eval_points_batched(
+        v_func,
+        [
+            zeta_w_nm1[i] if delta_w[i] is not None else zeta_w_nm1[i][:-1, ...]
+            for i in range(n_surf)
+        ],
+    )
+
     for i_surf in range(n_surf):
         surf_zeta_w, surf_gamma_w = propagate_surf_wake(
             gamma_b_nm1=gamma_b_nm1[i_surf],
@@ -891,7 +940,7 @@ def propagate_wake(
             zeta_b_n=zeta_b_n[i_surf],
             zeta_w_nm1=zeta_w_nm1[i_surf],
             delta_w=delta_w[i_surf],
-            v_func=v_func,
+            v_func=lambda _x, v_=v_bases[i_surf]: v_,
             dt=dt,
             frozen_wake=frozen_wake,
             linearise_variable_wake=linearise_variable_wake,
@@ -947,6 +996,36 @@ def biot_savart_epsilon(x: Array, y: Array) -> Array:
     r0_sq = jnp.sum(r0 * r0)
     denom = jnp.sum(r1_x_r2 * r1_x_r2) + EPSILON * r0_sq * r0_sq
     return r1_x_r2 * (jnp.dot(r0, diff_r) / (4.0 * jnp.pi * denom))
+
+
+def biot_savart_epsilon_batched(x: Array, y: Array) -> tuple[Array, Array, Array]:
+    r"""
+    :func:`biot_savart_epsilon` for every target-filament pair, held as separate components so that the compiled loops
+    vectorise.
+    :param x: Target points, ``(n_x, 3)``.
+    :param y: Filament endpoints, ``(n_fil, 2, 3)``.
+    :return: Influence components, ``(3, )(n_x, n_fil)``.
+    """
+    x0, x1, x2 = (x[:, None, i] for i in range(3))
+    a0, a1, a2 = (y[:, 0, i] for i in range(3))
+    b0, b1, b2 = (y[:, 1, i] for i in range(3))
+    l0, l1, l2 = b0 - a0, b1 - a1, b2 - a2
+    p0, p1, p2 = x0 - a0, x1 - a1, x2 - a2
+    q0, q1, q2 = x0 - b0, x1 - b1, x2 - b2
+    inv_p = jax.lax.rsqrt(p0 * p0 + p1 * p1 + p2 * p2 + EPSILON * EPSILON)
+    inv_q = jax.lax.rsqrt(q0 * q0 + q1 * q1 + q2 * q2 + EPSILON * EPSILON)
+    c0 = p1 * q2 - p2 * q1
+    c1 = p2 * q0 - p0 * q2
+    c2 = p0 * q1 - p1 * q0
+    l_sq = l0 * l0 + l1 * l1 + l2 * l2
+    denom = c0 * c0 + c1 * c1 + c2 * c2 + EPSILON * l_sq * l_sq
+    dot = (
+            l0 * (p0 * inv_p - q0 * inv_q)
+            + l1 * (p1 * inv_p - q1 * inv_q)
+            + l2 * (p2 * inv_p - q2 * inv_q)
+    )
+    s = dot / (4.0 * jnp.pi * denom)
+    return c0 * s, c1 * s, c2 * s
 
 
 def biot_savart_cutoff(x: Array, y: Array) -> Array:

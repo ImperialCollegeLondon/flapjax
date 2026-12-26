@@ -80,7 +80,16 @@ class FlowField:
         :param t: Time, ()
         :return: Flow field values at the specified coordinates, ``(n_surf, )(..., 3)``
         """
-        return ArrayList([self.vmap_call(x, t) for x in xs])
+        # one evaluation over every surface's points, so the compiled kernels are not duplicated per surface
+        if not len(xs):
+            return ArrayList([])
+        v = self.vmap_call(jnp.concatenate([x.reshape(-1, 3) for x in xs]), t)
+        out, start = [], 0
+        for x in xs:
+            n = x.size // 3
+            out.append(v[start: start + n].reshape(x.shape))
+            start += n
+        return ArrayList(out)
 
     def to_design_variables(self) -> dict[str, Array]:
         r"""

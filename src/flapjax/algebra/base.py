@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from math import factorial
+from fractions import Fraction
+from functools import cache
+from math import comb, factorial
 from typing import Any, Literal
 
 import jax
@@ -9,7 +11,6 @@ from jax import Array, jacfwd, jacrev
 from jax import numpy as jnp
 from jax.flatten_util import ravel_pytree
 from jax.lax import cond
-from jax.scipy.special import bernoulli
 
 from flapjax.utils.constants import BASE_SUMMATION_ORDER
 
@@ -92,6 +93,39 @@ def finite_difference(
     )
 
 
+@cache
+def _bernoulli(n: int) -> tuple[float, ...]:
+    r"""
+    Bernoulli numbers :math:`B_0 \dots B_n` with :math:`B_1 = -1/2`, matching ``scipy.special.bernoulli``.
+    :param n: Highest index.
+    :return: Bernoulli numbers, length ``n + 1``.
+    """
+    b = [Fraction(1)]
+    for m in range(1, n + 1):
+        b.append(-sum(comb(m + 1, k) * b[k] for k in range(m)) / (m + 1))
+    return tuple(float(b_) for b_ in b)
+
+
+def _power_series(a: Array, coeffs: Sequence[float]) -> Array:
+    r"""
+    Evaluates :math:`\sum_i c_i \mathbf{A}^i`, building each power from the previous one.
+    :param a: Square matrix, ``(n, n)``.
+    :param coeffs: Coefficients :math:`c_0 \dots c_N`.
+    :return: Series sum, ``(n, n)``.
+    """
+    if a.ndim != 2 or a.shape[0] != a.shape[1]:
+        raise ValueError("Input must be a square matrix")
+
+    result = coeffs[0] * jnp.eye(a.shape[0], dtype=a.dtype)
+    a_pow = a
+    for i, c in enumerate(coeffs[1:], start=1):
+        if i > 1:
+            a_pow = a_pow @ a
+        if c != 0.0:
+            result += c * a_pow
+    return result
+
+
 def exp_sum(a: Array, order: int = BASE_SUMMATION_ORDER) -> Array:
     r"""
     Computes the matrix exponential using truncated summation.
@@ -99,14 +133,7 @@ def exp_sum(a: Array, order: int = BASE_SUMMATION_ORDER) -> Array:
     :param order: Order of summation.
     :return: Exponential of matrix, ``(n, n)``
     """
-
-    if a.ndim != 2 or a.shape[0] != a.shape[1]:
-        raise ValueError("Input must be a square matrix")
-
-    result = jnp.eye(a.shape[0])
-    for i in range(1, order + 1):
-        result += jnp.linalg.matrix_power(a, i) / factorial(i)
-    return result
+    return _power_series(a, [1.0 / factorial(i) for i in range(order + 1)])
 
 
 def log_sum(g: Array, order: int = BASE_SUMMATION_ORDER) -> Array:
@@ -116,16 +143,13 @@ def log_sum(g: Array, order: int = BASE_SUMMATION_ORDER) -> Array:
     :param order: Order of summation.
     :return: Logarithm of matrix, ``(n, n)``
     """
-
     if g.ndim != 2 or g.shape[0] != g.shape[1]:
         raise ValueError("Input must be a square matrix")
 
-    g_e = g - jnp.eye(g.shape[0])
-    result = g_e
-
-    for i in range(2, order + 1):
-        result += (-1.0) ** (i + 1) * jnp.linalg.matrix_power(g_e, i) / i
-    return result
+    return _power_series(
+        g - jnp.eye(g.shape[0]),
+        [0.0] + [(-1.0) ** (i + 1) / i for i in range(1, order + 1)],
+    )
 
 
 def t_sum(a: Array, order: int = BASE_SUMMATION_ORDER) -> Array:
@@ -135,14 +159,7 @@ def t_sum(a: Array, order: int = BASE_SUMMATION_ORDER) -> Array:
     :param order: Order of summation.
     :return: Tangent operator, ``(n, n)``
     """
-
-    if a.ndim != 2 or a.shape[0] != a.shape[1]:
-        raise ValueError("Input must be a square matrix")
-
-    result = jnp.eye(a.shape[0])
-    for i in range(1, order + 1):
-        result += (-1.0) ** i * jnp.linalg.matrix_power(a, i) / factorial(i + 1)
-    return result
+    return _power_series(a, [(-1.0) ** i / factorial(i + 1) for i in range(order + 1)])
 
 
 def t_inv_sum(a: Array, order: int = BASE_SUMMATION_ORDER) -> Array:
@@ -152,16 +169,8 @@ def t_inv_sum(a: Array, order: int = BASE_SUMMATION_ORDER) -> Array:
     :param order: Order of summation.
     :return: Inverse tangent operator, ``(n, n)``
     """
-
-    if a.ndim != 2 or a.shape[0] != a.shape[1]:
-        raise ValueError("Input must be a square matrix")
-
-    b = bernoulli(order)
-
-    result = jnp.eye(a.shape[0])
-    for i in range(1, order + 1):
-        result += (-1.0) ** i * b[i] * jnp.linalg.matrix_power(a, i) / factorial(i)
-    return result
+    b = _bernoulli(order)
+    return _power_series(a, [(-1.0) ** i * b[i] / factorial(i) for i in range(order + 1)])
 
 
 def jacrev_kwargs(
