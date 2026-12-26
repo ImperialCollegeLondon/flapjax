@@ -2908,8 +2908,8 @@ os.environ["XLA_FLAGS"] = (
     <span class="n">ConvergenceSettings</span><span class="p">,</span>
     <span class="n">OneMinusCosineFlowField</span><span class="p">,</span>
     <span class="n">StructureGradsToCompute</span><span class="p">,</span>
+    <span class="n">TrimCondition</span><span class="p">,</span>
     <span class="n">TrimSolverSettings</span><span class="p">,</span>
-    <span class="n">get_solve_dofs</span><span class="p">,</span>
     <span class="n">set_verbosity</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.simple_hale.simple_hale</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_simple_hale</span>
@@ -2937,8 +2937,8 @@ from flapjax import (
     ConvergenceSettings,
     OneMinusCosineFlowField,
     StructureGradsToCompute,
+    TrimCondition,
     TrimSolverSettings,
-    get_solve_dofs,
     set_verbosity,
 )
 from flapjax.models.simple_hale.simple_hale import generate_simple_hale
@@ -3314,15 +3314,14 @@ GRADS = AeroelasticGradsToCompute(
         <span class="n">y_elem</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">x0</span><span class="p">[</span><span class="n">conn</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">wing</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">x0</span><span class="p">[</span><span class="n">conn</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">wing</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="mi">1</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">eta</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y_elem</span><span class="p">)</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">y_elem</span><span class="p">))</span>
 
-        <span class="c1"># p_varphi_p_x is given by the solver only for the solved-for dofs</span>
-        <span class="c1"># the trim's free rows have to be scattered into them</span>
-        <span class="n">n_dof</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">n_dof</span>
-        <span class="n">sd_trim</span> <span class="o">=</span> <span class="n">get_solve_dofs</span><span class="p">(</span><span class="n">n_dof</span><span class="o">=</span><span class="n">n_dof</span><span class="p">,</span> <span class="n">prescribed_dofs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">prescribed_trim</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">solve_dofs_dyn</span> <span class="o">=</span> <span class="n">get_solve_dofs</span><span class="p">(</span>
-            <span class="n">n_dof</span><span class="o">=</span><span class="n">n_dof</span><span class="p">,</span> <span class="n">prescribed_dofs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">prescribed_dynamic</span><span class="p">)</span>
+        <span class="c1"># the trim each gust is released from, which the adjoint propagates back through</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trim_condition</span> <span class="o">=</span> <span class="n">TrimCondition</span><span class="p">(</span>
+            <span class="n">prescribed_dofs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">prescribed_trim</span><span class="p">,</span>
+            <span class="n">zero_force_dofs</span><span class="o">=</span><span class="n">ZERO_FORCE_DOFS</span><span class="p">,</span>
+            <span class="n">trim_cs</span><span class="o">=</span><span class="n">TRIM_CS</span><span class="p">,</span>
+            <span class="n">thrust_nodes</span><span class="o">=</span><span class="n">THRUST_NODES</span><span class="p">,</span>
+            <span class="n">trim_orientation</span><span class="o">=</span><span class="n">TRIM_ORIENTATION</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">_pos</span> <span class="o">=</span> <span class="p">{</span><span class="n">d</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">solve_dofs_dyn</span><span class="p">)}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">trim_rows</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">_pos</span><span class="p">[</span><span class="n">d</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">sd_trim</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="c1"># adjoint window, shared by every gust and pinned at the first evaluation</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_window</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -3506,24 +3505,14 @@ GRADS = AeroelasticGradsToCompute(
         <span class="n">saved</span> <span class="o">=</span> <span class="p">(</span><span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">optional_jacobians</span><span class="p">),</span>
                  <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">gust</span><span class="p">[</span><span class="s2">"hale"</span><span class="p">]</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">optional_jacobians</span><span class="p">))</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="c1"># how the released initial state moves with the design variables, through the trim</span>
-            <span class="k">if</span> <span class="n">L</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"p_varphi_p_x"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">pv</span> <span class="o">=</span> <span class="n">L</span><span class="p">[</span><span class="s2">"flying"</span><span class="p">]</span><span class="o">.</span><span class="n">initial_state_sensitivity</span><span class="p">(</span>
-                    <span class="n">case</span><span class="o">=</span><span class="n">L</span><span class="p">[</span><span class="s2">"static_sol"</span><span class="p">],</span> <span class="n">trim_variables</span><span class="o">=</span><span class="n">L</span><span class="p">[</span><span class="s2">"trim_vars"</span><span class="p">],</span>
-                    <span class="n">zero_force_dofs</span><span class="o">=</span><span class="n">ZERO_FORCE_DOFS</span><span class="p">,</span> <span class="n">trim_cs</span><span class="o">=</span><span class="n">TRIM_CS</span><span class="p">,</span>
-                    <span class="n">thrust_nodes</span><span class="o">=</span><span class="n">THRUST_NODES</span><span class="p">,</span> <span class="n">trim_orientation</span><span class="o">=</span><span class="n">TRIM_ORIENTATION</span><span class="p">,</span>
-                    <span class="n">grads_to_compute</span><span class="o">=</span><span class="n">GRADS</span><span class="p">,</span>
-                <span class="p">)</span>
-                <span class="n">L</span><span class="p">[</span><span class="s2">"p_varphi_p_x"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">solve_dofs_dyn</span><span class="p">),</span> <span class="n">pv</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
-                    <span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">trim_rows</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">pv</span><span class="p">)</span>
-                <span class="p">)</span>
             <span class="c1"># `i_ts_adjoint_range` must be concrete ints</span>
             <span class="n">grad</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span> <span class="o">=</span> <span class="n">gust</span><span class="p">[</span><span class="s2">"hale"</span><span class="p">]</span><span class="o">.</span><span class="n">dynamic_adjoint</span><span class="p">(</span>
                 <span class="n">case</span><span class="o">=</span><span class="n">gust</span><span class="p">[</span><span class="s2">"dyn_sol"</span><span class="p">],</span>
                 <span class="n">objective</span><span class="o">=</span><span class="n">SoftMaxWrbmObjective</span><span class="p">(</span><span class="n">p</span><span class="o">=</span><span class="n">SOFTMAX_P</span><span class="p">,</span> <span class="n">w_ref</span><span class="o">=</span><span class="n">LOAD_CAP</span><span class="p">),</span>
-                <span class="n">p_varphi_p_x</span><span class="o">=</span><span class="n">L</span><span class="p">[</span><span class="s2">"p_varphi_p_x"</span><span class="p">],</span> <span class="n">grads_to_compute</span><span class="o">=</span><span class="n">GRADS</span><span class="p">,</span>
+                <span class="n">grads_to_compute</span><span class="o">=</span><span class="n">GRADS</span><span class="p">,</span>
+                <span class="n">approx_grads</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                 <span class="n">i_ts_adjoint_range</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_window</span><span class="p">)),</span>
+                <span class="n">initial_trim</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">trim_condition</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">finally</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">optional_jacobians</span> <span class="o">=</span> <span class="n">saved</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -3594,15 +3583,14 @@ GRADS = AeroelasticGradsToCompute(
         y_elem = -0.5 * (x0[conn[self.wing, 0], 1] + x0[conn[self.wing, 1], 1])
         self.eta = np.asarray(y_elem) / float(np.max(y_elem))
 
-        # p_varphi_p_x is given by the solver only for the solved-for dofs
-        # the trim's free rows have to be scattered into them
-        n_dof = self.hale.structure.n_dof
-        sd_trim = get_solve_dofs(n_dof=n_dof, prescribed_dofs=tuple(self.prescribed_trim))
-        self.solve_dofs_dyn = get_solve_dofs(
-            n_dof=n_dof, prescribed_dofs=tuple(self.prescribed_dynamic)
+        # the trim each gust is released from, which the adjoint propagates back through
+        self.trim_condition = TrimCondition(
+            prescribed_dofs=self.prescribed_trim,
+            zero_force_dofs=ZERO_FORCE_DOFS,
+            trim_cs=TRIM_CS,
+            thrust_nodes=THRUST_NODES,
+            trim_orientation=TRIM_ORIENTATION,
         )
-        _pos = {d: i for i, d in enumerate(self.solve_dofs_dyn)}
-        self.trim_rows = jnp.array([_pos[d] for d in sd_trim])
         self._last: dict | None = None
         # adjoint window, shared by every gust and pinned at the first evaluation
         self._window: int | None = None
@@ -3786,24 +3774,14 @@ GRADS = AeroelasticGradsToCompute(
         saved = (copy.deepcopy(self.hale.structure.optional_jacobians),
                  copy.deepcopy(gust["hale"].structure.optional_jacobians))
         try:
-            # how the released initial state moves with the design variables, through the trim
-            if L.get("p_varphi_p_x") is None:
-                pv = L["flying"].initial_state_sensitivity(
-                    case=L["static_sol"], trim_variables=L["trim_vars"],
-                    zero_force_dofs=ZERO_FORCE_DOFS, trim_cs=TRIM_CS,
-                    thrust_nodes=THRUST_NODES, trim_orientation=TRIM_ORIENTATION,
-                    grads_to_compute=GRADS,
-                )
-                L["p_varphi_p_x"] = (
-                    jnp.zeros((len(self.solve_dofs_dyn), pv.shape[1]))
-                    .at[self.trim_rows, :].set(pv)
-                )
             # `i_ts_adjoint_range` must be concrete ints
             grad, *_ = gust["hale"].dynamic_adjoint(
                 case=gust["dyn_sol"],
                 objective=SoftMaxWrbmObjective(p=SOFTMAX_P, w_ref=LOAD_CAP),
-                p_varphi_p_x=L["p_varphi_p_x"], grads_to_compute=GRADS,
+                grads_to_compute=GRADS,
+                approx_grads=False,
                 i_ts_adjoint_range=(1, int(self._window)),
+                initial_trim=self.trim_condition,
             )
         finally:
             self.hale.structure.optional_jacobians = saved[0]

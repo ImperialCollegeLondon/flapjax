@@ -1005,17 +1005,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#initial-state-sensitivity" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Initial-state sensitivity
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#dynamic-adjoint" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2544,17 +2533,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#initial-state-sensitivity" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Initial-state sensitivity
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#dynamic-adjoint" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2830,14 +2808,10 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 free-flying body, and computes the sensitivity of the <strong>maximum wing-root bending moment</strong>
 (WRBM) during the gust encounter with respect to the aircraft's structural design variables
 (the spanwise stiffness and mass distribution, and the payload mass).</p>
-<p>The sensitivity is obtained from the adjoint method: <code>initial_state_sensitivity</code> propagates how
-the trim condition (angle of attack, elevator deflection, thrust) shifts with each design
-variable through to the initial state of the gust encounter, and <code>dynamic_adjoint</code> propagates
-that, plus the design variables' direct effect on the dynamics, through to the peak WRBM. This
-combines two adjoint solves - one static, which assembles the trimmed equilibrium's Jacobians
-once and shares them between the deformation sensitivity and the trim implicit-function-theorem
-solve, and one dynamic adjoint for the gust response - into a single gradient, verified against
-finite differences in the course of developing this tutorial.</p>
+<p>The sensitivity is obtained in reverse mode with a single call to <code>dynamic_adjoint</code>. This
+propagates the peak WRBM back through the gust response, and then through the trim: how the trim
+condition (angle of attack, elevator deflection, thrust) shifts with each design variable affects
+both the initial state of the gust encounter and the loads throughout it.</p>
 </div>
 </div>
 </div>
@@ -2881,7 +2855,7 @@ finite differences in the course of developing this tutorial.</p>
     <span class="n">ConvergenceSettings</span><span class="p">,</span>
     <span class="n">OneMinusCosineFlowField</span><span class="p">,</span>
     <span class="n">StructureGradsToCompute</span><span class="p">,</span>
-    <span class="n">get_solve_dofs</span><span class="p">,</span>
+    <span class="n">TrimCondition</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flapjax.models.simple_hale.simple_hale</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_simple_hale</span>
 </pre></div>
@@ -2894,7 +2868,7 @@ from flapjax import (
     ConvergenceSettings,
     OneMinusCosineFlowField,
     StructureGradsToCompute,
-    get_solve_dofs,
+    TrimCondition,
 )
 from flapjax.models.simple_hale.simple_hale import generate_simple_hale</div>
 </div>
@@ -3358,9 +3332,8 @@ plt.show()</div>
 <h2 id="design-variables">Design variables<a class="anchor-link" href="#design-variables">¶</a></h2><p>Sensitivities are computed for the structural design variables: the per-element cross-sectional
 stiffness (<code>k_cs</code>) and mass (<code>m_cs</code>), and the payload point mass (<code>m_lumped</code>). Reference geometry
 (<code>x0</code>), the trim orientation angle, and the trim control inputs (elevator deflection, thrust) are
-excluded here - those are flight-condition/trim outcomes rather than design parameters, and are
-already accounted for through <code>trim_sensitivity</code>'s propagation of how the trim itself shifts with
-the design variables below.</p>
+excluded here - those are flight-condition/trim outcomes rather than design parameters, and
+their shift with the design variables is accounted for by the adjoint below.</p>
 </div>
 </div>
 </div>
@@ -3451,15 +3424,13 @@ out a single timestep's value is done by returning zero everywhere else.</p>
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="initial-state-sensitivity">Initial-state sensitivity<a class="anchor-link" href="#initial-state-sensitivity">¶</a></h2><p><code>initial_state_sensitivity</code> gives <span class="arithmatex">\(\mathrm{d}(\varphi_0)/\mathrm{d}(\text{design variable})\)</span> at
-the trimmed equilibrium, including the trim unknowns' own indirect sensitivity (via an
-implicit-function-theorem propagation of how the trim point itself moves with the design
-variables, the same one <code>trim_sensitivity</code> exposes on its own). It's sized for the trim's own
-(clamped) solve-dof count, one row per structural degree of freedom that was free during the
-trim - six fewer than the released, free-flying dynamic case has, since the clamp's own six
-degrees of freedom become free upon release. Those six rows are zero-padded in below: a clamped
-degree of freedom's twist is pinned at its reference value throughout the static trim, for any
-design variable, so its sensitivity is exactly (not approximately) zero.</p>
+<h2 id="dynamic-adjoint">Dynamic adjoint<a class="anchor-link" href="#dynamic-adjoint">¶</a></h2><p><code>dynamic_adjoint</code> gives the sensitivity of the (signed, fixed-timestep) peak WRBM. Passing the
+definition of the trim as <code>initial_trim</code> includes the shift of the trimmed state with the design
+variables. It takes the same arguments as <code>trim</code>. <code>release_velocity</code> doesn't need to be set
+explicitly here - it's auto-detected from <code>dynamic_sol</code>'s own record of having been produced by
+<code>initialise_dynamic</code> (releasing a clamped trim into free flight gives the aircraft a non-zero
+initial velocity that depends on the design variables through the trimmed shape, which this
+accounts for). <code>approx_grads=False</code> keeps the small structural terms dropped by default.</p>
 </div>
 </div>
 </div>
@@ -3483,94 +3454,32 @@ design variable, so its sensitivity is exactly (not approximately) zero.</p>
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="n">p_varphi_p_x</span> <span class="o">=</span> <span class="n">hale</span><span class="o">.</span><span class="n">initial_state_sensitivity</span><span class="p">(</span>
-    <span class="n">case</span><span class="o">=</span><span class="n">static_sol</span><span class="p">,</span>
-    <span class="n">trim_variables</span><span class="o">=</span><span class="n">trim_vars</span><span class="p">,</span>
-    <span class="n">zero_force_dofs</span><span class="o">=</span><span class="n">zero_force_dofs</span><span class="p">,</span>
-    <span class="n">trim_cs</span><span class="o">=</span><span class="n">trim_cs</span><span class="p">,</span>
-    <span class="n">thrust_nodes</span><span class="o">=</span><span class="n">thrust_nodes</span><span class="p">,</span>
-    <span class="n">trim_orientation</span><span class="o">=</span><span class="n">trim_orientation</span><span class="p">,</span>
-    <span class="n">grads_to_compute</span><span class="o">=</span><span class="n">grads_to_compute</span><span class="p">,</span>
-<span class="p">)</span>
-
-<span class="n">n_dof</span> <span class="o">=</span> <span class="n">hale</span><span class="o">.</span><span class="n">structure</span><span class="o">.</span><span class="n">n_dof</span>
-<span class="n">solve_dofs_trim</span> <span class="o">=</span> <span class="n">get_solve_dofs</span><span class="p">(</span>
-    <span class="n">n_dof</span><span class="o">=</span><span class="n">n_dof</span><span class="p">,</span>
-    <span class="n">prescribed_dofs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">prescribed_dofs_trim</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span>
-<span class="p">)</span>
-<span class="n">p_varphi_p_x_full</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_dof</span><span class="p">,</span> <span class="n">p_varphi_p_x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
-<span class="n">p_varphi_p_x_full</span> <span class="o">=</span> <span class="n">p_varphi_p_x_full</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">solve_dofs_trim</span><span class="p">),</span> <span class="p">:]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">p_varphi_p_x</span><span class="p">)</span>
-</pre></div>
-<div class="clipboard-copy-txt" id="cell-11">p_varphi_p_x = hale.initial_state_sensitivity(
-    case=static_sol,
-    trim_variables=trim_vars,
-    zero_force_dofs=zero_force_dofs,
-    trim_cs=trim_cs,
-    thrust_nodes=thrust_nodes,
-    trim_orientation=trim_orientation,
-    grads_to_compute=grads_to_compute,
-)
-
-n_dof = hale.structure.n_dof
-solve_dofs_trim = get_solve_dofs(
-    n_dof=n_dof,
-    prescribed_dofs=tuple(int(d) for d in prescribed_dofs_trim.tolist()),
-)
-p_varphi_p_x_full = jnp.zeros((n_dof, p_varphi_p_x.shape[1]))
-p_varphi_p_x_full = p_varphi_p_x_full.at[jnp.array(solve_dofs_trim), :].set(p_varphi_p_x)</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="dynamic-adjoint">Dynamic adjoint<a class="anchor-link" href="#dynamic-adjoint">¶</a></h2><p><code>dynamic_adjoint</code> propagates <code>p_varphi_p_x_full</code> through the gust response, together with the
-design variables' direct effect on the dynamics, to give the sensitivity of the (signed, fixed-
-timestep) peak WRBM. <code>release_velocity</code> doesn't need to be set explicitly here - it's
-auto-detected from <code>dynamic_sol</code>'s own record of having been produced by <code>initialise_dynamic</code>
-(releasing a clamped trim into free flight gives the aircraft a non-zero initial velocity that
-depends on the design variables through the trimmed shape, which this accounts for).</p>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="CodeMirror cm-s-jupyter">
-<div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-12">
-<div>
-<span class="notice" hidden="">Copied!</span>
-<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
-<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-</svg>
-</div>
-</clipboard-copy>
-</div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="n">grad</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span> <span class="o">=</span> <span class="n">hale</span><span class="o">.</span><span class="n">dynamic_adjoint</span><span class="p">(</span>
     <span class="n">case</span><span class="o">=</span><span class="n">dynamic_sol</span><span class="p">,</span>
     <span class="n">objective</span><span class="o">=</span><span class="n">objective</span><span class="p">,</span>
-    <span class="n">p_varphi_p_x</span><span class="o">=</span><span class="n">p_varphi_p_x_full</span><span class="p">,</span>
     <span class="n">grads_to_compute</span><span class="o">=</span><span class="n">grads_to_compute</span><span class="p">,</span>
+    <span class="n">approx_grads</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">initial_trim</span><span class="o">=</span><span class="n">TrimCondition</span><span class="p">(</span>
+        <span class="n">prescribed_dofs</span><span class="o">=</span><span class="n">prescribed_dofs_trim</span><span class="p">,</span>
+        <span class="n">zero_force_dofs</span><span class="o">=</span><span class="n">zero_force_dofs</span><span class="p">,</span>
+        <span class="n">trim_cs</span><span class="o">=</span><span class="n">trim_cs</span><span class="p">,</span>
+        <span class="n">thrust_nodes</span><span class="o">=</span><span class="n">thrust_nodes</span><span class="p">,</span>
+        <span class="n">trim_orientation</span><span class="o">=</span><span class="n">trim_orientation</span><span class="p">,</span>
+    <span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-12">grad, *_ = hale.dynamic_adjoint(
+<div class="clipboard-copy-txt" id="cell-11">grad, *_ = hale.dynamic_adjoint(
     case=dynamic_sol,
     objective=objective,
-    p_varphi_p_x=p_varphi_p_x_full,
     grads_to_compute=grads_to_compute,
+    approx_grads=False,
+    initial_trim=TrimCondition(
+        prescribed_dofs=prescribed_dofs_trim,
+        zero_force_dofs=zero_force_dofs,
+        trim_cs=trim_cs,
+        thrust_nodes=thrust_nodes,
+        trim_orientation=trim_orientation,
+    ),
 )</div>
 </div>
 </div>
@@ -3606,7 +3515,7 @@ the largest entry, and is a direct check on the adjoint rather than a property o
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-13">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-12">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -3654,7 +3563,7 @@ the largest entry, and is a direct check on the adjoint rather than a property o
 <span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-13">k_cs_grad, m_cs_grad, m_lumped_grad = (
+<div class="clipboard-copy-txt" id="cell-12">k_cs_grad, m_cs_grad, m_lumped_grad = (
     grad.structure.k_cs,
     grad.structure.m_cs,
     grad.structure.m_lumped,

@@ -1089,10 +1089,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#static-and-dynamic-adjoint-solves" class="md-nav__link">
+  <a href="#dynamic-adjoint-solve" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Static and dynamic adjoint solves
+        Dynamic adjoint solve
       
     </span>
   </a>
@@ -2544,10 +2544,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#static-and-dynamic-adjoint-solves" class="md-nav__link">
+  <a href="#dynamic-adjoint-solve" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Static and dynamic adjoint solves
+        Dynamic adjoint solve
       
     </span>
   </a>
@@ -3459,7 +3459,7 @@ plt.show()</div>
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="static-and-dynamic-adjoint-solves">Static and dynamic adjoint solves<a class="anchor-link" href="#static-and-dynamic-adjoint-solves">¶</a></h2><p>The variable <code>static_grad</code> is here zero, as the maximum loads are not observed at the initial equilibrium, and therefore this step has zero objective contribution. We instead use the static adjoint to find the equilibrium state sensitivities, used to initialise the dynamic solution</p>
+<h2 id="dynamic-adjoint-solve">Dynamic adjoint solve<a class="anchor-link" href="#dynamic-adjoint-solve">¶</a></h2><p>The dynamic solution starts from the static equilibrium, which itself depends on the design variables. <code>dynamic_adjoint</code> accounts for this automatically, by propagating the gradient with respect to the initial state back through the static residual in reverse mode.</p>
 </div>
 </div>
 </div>
@@ -3483,57 +3483,20 @@ plt.show()</div>
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># static_grad is the gradient of the objective with respect to the design variables</span>
-<span class="c1"># static_adj is the adjoint state corresponding to the static solution</span>
-<span class="n">static_grad</span><span class="p">,</span> <span class="n">static_adj</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">static_adjoint</span><span class="p">(</span>
-    <span class="n">case</span><span class="o">=</span><span class="n">static_sol</span><span class="p">,</span> <span class="n">objective</span><span class="o">=</span><span class="n">objective</span><span class="p">,</span> <span class="n">ad_mode</span><span class="o">=</span><span class="s2">"forward"</span>
-<span class="p">)</span>
-</pre></div>
-<div class="clipboard-copy-txt" id="cell-10"># static_grad is the gradient of the objective with respect to the design variables
-# static_adj is the adjoint state corresponding to the static solution
-static_grad, static_adj = wing.static_adjoint(
-    case=static_sol, objective=objective, ad_mode="forward"
-)</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=21">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="CodeMirror cm-s-jupyter">
-<div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-11">
-<div>
-<span class="notice" hidden="">Copied!</span>
-<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
-<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-</svg>
-</div>
-</clipboard-copy>
-</div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># compute dynamic adjoint with the static adjoint as input to account for initial degree of freedom gradients.</span>
-<span class="c1"># objective_val is the value of the objective function over the time history.</span>
-<span class="c1"># dynamic_grad is the gradient of the objective with respect to the design variables (only passed when save_adjoint=True, as removing it saves memory)</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># objective_val is the value of the objective function over the time history.</span>
+<span class="c1"># dynamic_grad is the gradient of the objective with respect to the design variables</span>
+<span class="c1"># dynamic_adj is the adjoint time history (only returned when save_adjoint=True, as removing it saves memory)</span>
 <span class="n">dynamic_grad</span><span class="p">,</span> <span class="n">objective_val</span><span class="p">,</span> <span class="n">dynamic_adj</span> <span class="o">=</span> <span class="n">wing</span><span class="o">.</span><span class="n">dynamic_adjoint</span><span class="p">(</span>
     <span class="n">case</span><span class="o">=</span><span class="n">dynamic_sol</span><span class="p">,</span>
     <span class="n">objective</span><span class="o">=</span><span class="n">objective</span><span class="p">,</span>
-    <span class="n">p_varphi_p_x</span><span class="o">=-</span><span class="n">static_adj</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-11"># compute dynamic adjoint with the static adjoint as input to account for initial degree of freedom gradients.
-# objective_val is the value of the objective function over the time history.
-# dynamic_grad is the gradient of the objective with respect to the design variables (only passed when save_adjoint=True, as removing it saves memory)
+<div class="clipboard-copy-txt" id="cell-10"># objective_val is the value of the objective function over the time history.
+# dynamic_grad is the gradient of the objective with respect to the design variables
+# dynamic_adj is the adjoint time history (only returned when save_adjoint=True, as removing it saves memory)
 dynamic_grad, objective_val, dynamic_adj = wing.dynamic_adjoint(
     case=dynamic_sol,
     objective=objective,
-    p_varphi_p_x=-static_adj,
 )</div>
 </div>
 </div>
@@ -3541,7 +3504,7 @@ dynamic_grad, objective_val, dynamic_adj = wing.dynamic_adjoint(
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=22">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=21">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -3554,7 +3517,7 @@ gradients come back as <code>(1, n_elem, 6, 6)</code> and can be plotted against
 </div>
 </div>
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=23">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=22">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -3562,7 +3525,7 @@ gradients come back as <code>(1, n_elem, 6, 6)</code> and can be plotted against
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-12">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-11">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -3600,7 +3563,7 @@ gradients come back as <code>(1, n_elem, 6, 6)</code> and can be plotted against
 <span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-12">k_cs_grad = dynamic_grad.structure.k_cs
+<div class="clipboard-copy-txt" id="cell-11">k_cs_grad = dynamic_grad.structure.k_cs
 m_cs_grad = dynamic_grad.structure.m_cs
 assert k_cs_grad is not None and m_cs_grad is not None
 
@@ -3633,7 +3596,7 @@ plt.show()</div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=24">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=23">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -3645,7 +3608,7 @@ plt.show()</div>
 </div>
 </div>
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=25">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=24">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -3653,7 +3616,7 @@ plt.show()</div>
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-13">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-12">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -3672,7 +3635,7 @@ plt.show()</div>
 <span class="c1">#     i_ts=0,</span>
 <span class="c1"># )</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-13"># uncomment to include
+<div class="clipboard-copy-txt" id="cell-12"># uncomment to include
 # this plots the sensitivity vectors of coordinate design variables (aerodynamic grid coordinates and beam coordinates)
 
 # dynamic_grad.plot(

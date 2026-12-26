@@ -2504,12 +2504,14 @@ Newton iteration drove to convergence — for the coupled problem, the full aero
 structural one alone. Every partial derivative above is obtained by automatic differentiation of the residual and
 objective functions, so adding a new design variable or a new objective requires no new hand-derived Jacobians.</p>
 <p>Two modes are available through the <code>ad_mode</code> argument. Reverse mode solves the system above, costing <span class="arithmatex">\(n_f\)</span> linear
-solves for <span class="arithmatex">\(n_f\)</span> objective components and nothing per design variable — the usual adjoint. Forward mode instead solves
+solves for <span class="arithmatex">\(n_f\)</span> objective components and nothing per design variable — the usual adjoint. For the coupled problem these
+solves use GMRES by default, preconditioned with the structural tangent, so
+that <span class="arithmatex">\(\partial \mathbf{r} / \partial \mathbf{u}\)</span>
+is never assembled; pass <code>solver_settings=AdjointSolverSettings(matrix_free=False)</code> for a direct solve. Forward mode
+instead solves
 <span class="arithmatex">\(\partial \mathbf{r} / \partial \mathbf{u} \, (d\mathbf{u}/d\mathbf{x}) = -\partial \mathbf{r}/\partial \mathbf{x}\)</span> for
-the full sensitivity field, costing <span class="arithmatex">\(n_x\)</span> solves. Forward mode is generally more expensive, but is required when the
-static sensitivities are to be fed into a subsequent dynamic adjoint, since what that needs is <span class="arithmatex">\(d\mathbf{u}/d\mathbf{x}\)</span>
-itself rather than its contraction against one
-objective.</p>
+the full sensitivity field, costing <span class="arithmatex">\(n_x\)</span> solves, and is only worthwhile when <span class="arithmatex">\(d\mathbf{u}/d\mathbf{x}\)</span> itself is of
+interest or there are more objective components than design variables. Reverse mode is the default.</p>
 <h2 id="dynamic-adjoint">Dynamic adjoint<a class="headerlink" href="#dynamic-adjoint" title="Permanent link">&para;</a></h2>
 <p>A time-domain solve is a sequence of coupled steps, each of which converged its own residual</p>
 <div class="arithmatex">\[
@@ -2532,15 +2534,36 @@ intermediates are rematerialised on demand rather than all held at once.</p>
 typically insensitive to everything after the peak, so <code>dynamic_adjoint</code> detects the last step at which the objective
 has a non-zero gradient and starts there, and <code>i_ts_adjoint_range</code> allows the window to be set explicitly.</p>
 <h2 id="chaining-trim-and-initial-conditions">Chaining trim and initial conditions<a class="headerlink" href="#chaining-trim-and-initial-conditions" title="Permanent link">&para;</a></h2>
-<p>A common solver sequence for a free-flying aircraft is a trim, which determines thrust,
-control-surface deflections and hinge angles; a static equilibrium at those settings; and then the dynamic solve
-initialised from that equilibrium. A design variable perturbs all three, so the sensitivity of the final objective has
-to be propagated through the whole chain.</p>
-<p>Two helpers close this. <code>trim_sensitivity</code> differentiates the trim condition; by the implicit function theorem,
-since the trim solver drives a residual to zero in exactly the same way the structural solve does, to give the
-sensitivity of the trim variables to the design variables. <code>initial_state_sensitivity</code> then gives the sensitivity of
-the dynamic initial condition to the design variables, which enters the dynamic adjoint as the <span class="arithmatex">\(\mathbf{q}_0\)</span> term
-of the backward recursion.</p>
+<p>When a dynamic solve starts from a static equilibrium with the same prescribed degrees of freedom, such as a clamped
+wing
+in a gust, nothing extra is needed. <code>dynamic_adjoint</code> carries the cotangent of <span class="arithmatex">\(\mathbf{q}_0\)</span> back through the static
+residual with one reverse-mode solve per objective component, so <span class="arithmatex">\(d\mathbf{u}/d\mathbf{x}\)</span> is never formed.</p>
+<p>A common solver sequence for a free-flying aircraft is a trim, which determines thrust, control-surface deflections and
+orientation; and then a dynamic solve released from that equilibrium. A design variable perturbs both, so the
+sensitivity
+of the final objective has to be propagated through the whole chain. Passing <code>initial_trim=TrimCondition(...)</code> to
+<code>dynamic_adjoint</code>, with the arguments given to <code>trim</code>, does this in reverse mode.</p>
+<p>Let <span class="arithmatex">\(\mathbf{y}\)</span> be the trim unknowns, and let the trim drive the clamp forces <span class="arithmatex">\(\mathbf{r}_c\)</span> to zero while the free
+degrees
+of freedom satisfy <span class="arithmatex">\(\mathbf{r}_s = \mathbf{0}\)</span>. The dynamic sweep supplies the
+cotangents <span class="arithmatex">\(\partial J / \partial \mathbf{u}\)</span> of
+the initial deformation and <span class="arithmatex">\(\partial J / \partial \mathbf{y}\)</span> of the trim unknowns, the latter including their action
+throughout the response. Eliminating both residuals gives</p>
+<div class="arithmatex">\[
+\frac{d J}{d \mathbf{x}} = \frac{\partial J}{\partial \mathbf{x}} - \pmb{\lambda}^{\top} \frac{\partial \mathbf{r}_s}{\partial \mathbf{x}} - \pmb{\mu}^{\top} \frac{d \mathbf{r}_c}{d \mathbf{x}}, \qquad
+\pmb{\mu}^{\top} = \left (\frac{\partial J}{\partial \mathbf{y}} - \pmb{\lambda}^{\top} \frac{\partial \mathbf{r}_s}{\partial \mathbf{y}}\right) \left (\frac{d \mathbf{r}_c}{d \mathbf{y}}\right)^{+},
+\]</div>
+<p>where <span class="arithmatex">\(\pmb{\lambda}\)</span> is the static adjoint of <span class="arithmatex">\(\partial J / \partial \mathbf{u}\)</span>, and <span class="arithmatex">\(d \mathbf{r}_c\)</span> includes the
+response of the free
+degrees of freedom. This costs one static adjoint solve per objective component and per trimmed force, regardless of the
+number of design variables.</p>
+<p>The sensitivities themselves are available from <code>trim_sensitivity</code> and <code>initial_state_sensitivity</code>, which use the
+implicit
+function theorem in forward mode. Passing the latter to <code>dynamic_adjoint</code> as <code>p_varphi_p_x</code> accounts for the initial
+deformation only, and omits the direct effect of the trim unknowns on the response.</p>
+<p>By default <code>dynamic_adjoint</code> drops some small terms in the structural Jacobians; pass <code>approx_grads=False</code> where
+accuracy
+matters more than cost.</p>
 <h2 id="adjoints-of-the-linearised-system">Adjoints of the linearised system<a class="headerlink" href="#adjoints-of-the-linearised-system" title="Permanent link">&para;</a></h2>
 <p>The quantities obtained from a <a href="../linear/">linearised system</a> have their own adjoints, which follow the same pattern
 of differentiating the converged equations rather than the solver.</p>

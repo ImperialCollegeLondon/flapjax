@@ -2311,7 +2311,7 @@ write <code>.vtu</code> and <code>.pvd</code> files to disk, which can be visual
   gust response,
   but utilises batching to efficiently parallelise for multiple gust cases at once.</li>
 <li><a href="simple_hale_gust_sensitivity/">Simple HALE gust load sensitivity</a> - Trims the aircraft, flies it through
-  a gust, and uses <code>trim_sensitivity</code>, <code>initial_state_sensitivity</code>, and <code>dynamic_adjoint</code> together to compute the
+  a gust, and uses <code>dynamic_adjoint</code> to propagate back through both the gust response and the trim, giving the
   sensitivity of the peak wing-root bending moment to the structural design variables (stiffness, mass, payload).</li>
 <li><a href="simple_hale_hinged_gust/">Simple HALE hinged wingtip gust response</a> - Variant of the above with
   free-hinging wingtips, using <code>MultibodyHinge</code> constraints. Demonstrates trimming a multibody aircraft, where
@@ -2320,10 +2320,10 @@ write <code>.vtu</code> and <code>.pvd</code> files to disk, which can be visual
 <li><a href="simple_hale_bend_twist_optimisation/">Simple HALE bend/twist coupling optimisation</a> - Aeroelastic
   tailoring of the same aircraft. Minimises the mass that bend/twist coupling costs, subject to a cap on the peak
   wing-root bending moment in five gusts and on the trimmed angle of attack, with one coupling ratio per wing
-  element. Constraint gradients come from <code>trim_sensitivity</code>, <code>initial_state_sensitivity</code> and <code>dynamic_adjoint</code>,
+  element. Constraint gradients come from <code>trim_sensitivity</code> and <code>dynamic_adjoint</code>,
   driving an SLSQP solve.</li>
 <li><a href="cantilever_wing_adjoint/">Cantilever wing adjoint</a> — Cantilever wing subject to a one-minus-cosine
-  gust, using the coupled <code>static_adjoint()</code> and <code>dynamic_adjoint()</code> routines to compute the gradient of
+  gust, using the coupled <code>dynamic_adjoint()</code> routine to compute the gradient of
   the peak wing root bending moment with respect to structural and aerodynamic design variables.</li>
 <li><a href="cantilever_wing_polar_correction/">Cantilever wing polar corrections</a> — Rectangular cantilever wing with
   tabulated airfoil polars correcting the UVLM sectional forcing, comparing a coupled static angle-of-attack
