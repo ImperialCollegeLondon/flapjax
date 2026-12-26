@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+import numpy as np
 from jax import Array
 from jax import numpy as jnp
 
 from flapjax.aero.gradients.data_structures import AeroGradsToCompute
+from flapjax.coupled.gradients.utils import check_unique_members, parse_groups
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
 from flapjax.utils.print_utils import jax_print, print_table_line
 from flapjax.utils.utils import make_pytree
@@ -18,6 +21,41 @@ class AeroelasticGradsToCompute:
         default_factory=StructureGradsToCompute
     )
     aero: AeroGradsToCompute = field(default_factory=AeroGradsToCompute)
+
+
+@dataclass(frozen=True)
+class TrimCondition:
+    r"""
+    Definition of a trim problem, with the arguments passed to :meth:`CoupledAeroelastic.trim`. Entries are normalised to
+    tuples so that instances are hashable. Hinge trim is not supported.
+
+    :param prescribed_dofs: Degrees of freedom clamped during the trim.
+    :param zero_force_dofs: Clamped degrees of freedom whose force was driven to zero.
+    :param trim_cs: Control surface trim groups.
+    :param thrust_nodes: Thrust trim groups.
+    :param trim_orientation: Trimmed orientation axes.
+    """
+
+    prescribed_dofs: Sequence[int] | Array
+    zero_force_dofs: Sequence[int] | Array
+    trim_cs: Sequence[str | Sequence[str]] | str | None = None
+    thrust_nodes: Sequence[str | Sequence[str]] | str | None = None
+    trim_orientation: Sequence[str] | str | None = "x"
+
+    def __post_init__(self) -> None:
+        for name in ("prescribed_dofs", "zero_force_dofs"):
+            dofs = tuple(int(i) for i in np.ravel(getattr(self, name)))
+            object.__setattr__(self, name, dofs)
+        for name in ("trim_cs", "thrust_nodes"):
+            groups = parse_groups(getattr(self, name), name)
+            check_unique_members(groups, name)
+            object.__setattr__(self, name, tuple(groups))
+        object.__setattr__(self, "trim_orientation", tuple(self.trim_orientation or ()))
+
+        if not set(self.zero_force_dofs) <= set(self.prescribed_dofs):
+            raise ValueError("zero_force_dofs must be a subset of prescribed_dofs")
+        if not (self.trim_cs or self.thrust_nodes or self.trim_orientation):
+            raise ValueError("At least one trim unknown is required")
 
 
 @make_pytree

@@ -128,7 +128,7 @@ DEFAULT_MODAL_OUTPUT = ModalOutputSettings()
 @dataclass(frozen=True)
 class AdjointSolverSettings:
     r"""
-    Linear-solver settings for the time-domain discrete adjoint.
+    Linear-solver settings for the time-domain and coupled static discrete adjoints.
     Frozen so that instances are hashable and can be passed as a static argument to ``jax.jit``.
 
     :param matrix_free: If True, solve the reduced structural adjoint system with GMRES using a
@@ -136,12 +136,14 @@ class AdjointSolverSettings:
         it directly via a dense factorisation.
     :param gmres_mode: If ``matrix_free``, sets the solve method for GMRES.
     :param gmres_warm_start: If True, use the previous timestep's structural adjoint vector as the
-        first guess for the current value. Otherwise, initialise with the zero vector.
+        first guess for the current value. Otherwise, initialise with the zero vector. Unused by the
+        static adjoint.
     :param gmres_precond: If True and ``preconditioner`` is None, precondition the GMRES solve with
         the LU factorisation of the current step's structure-only Jacobian.
     :param gmres_restart: Number of times to restart the GMRES algorithm.
     :param preconditioner: Optional preconditioner callable operating on the reduced structural
-        adjoint vector (size ``4 * n_solve``: ``varphi``, ``v``, ``v_dot``, ``a``), used in place of
+        adjoint vector (size ``4 * n_solve``: ``varphi``, ``v``, ``v_dot``, ``a``; or ``n_solve`` for
+        the static adjoint), used in place of
         the default structure-Jacobian preconditioner. Intended for profiling.
     :param include_initial_state_grad: If False, skip the initial-equilibrium sensitivity
         contribution. Intended for profiling only.

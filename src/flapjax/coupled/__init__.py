@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from flapjax.coupled.gradients.coupled import CoupledAeroelastic
     from flapjax.coupled.gradients.data_structures import (
         AeroelasticGradsToCompute,
+        TrimCondition,
         TrimVariables,
     )
     from flapjax.coupled.linear.data_structures import (
@@ -44,6 +45,7 @@ _EXPORTS: dict[str, str] = {
     "AeroelasticFullStates": "flapjax.coupled.data_structures",
     "CoupledAeroelastic": "flapjax.coupled.gradients.coupled",
     "AeroelasticGradsToCompute": "flapjax.coupled.gradients.data_structures",
+    "TrimCondition": "flapjax.coupled.gradients.data_structures",
     "TrimVariables": "flapjax.coupled.gradients.data_structures",
     "AeroelasticInputUnflattened": "flapjax.coupled.linear.data_structures",
     "AeroelasticLinearResult": "flapjax.coupled.linear.data_structures",
@@ -76,6 +78,7 @@ __all__ = [
     "LinearCoupled",
     "NonlinearBeamLinearAero",
     "StabilityObjective",
+    "TrimCondition",
     "TrimVariables",
     "assemble_a",
     "build_reference_case",

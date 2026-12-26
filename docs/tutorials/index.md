@@ -28,7 +28,7 @@ write ``.vtu`` and ``.pvd`` files to disk, which can be visualised in ParaView.
       gust response,
       but utilises batching to efficiently parallelise for multiple gust cases at once.
     - [Simple HALE gust load sensitivity](simple_hale_gust_sensitivity.ipynb) - Trims the aircraft, flies it through
-      a gust, and uses `trim_sensitivity`, `initial_state_sensitivity`, and `dynamic_adjoint` together to compute the
+      a gust, and uses `dynamic_adjoint` to propagate back through both the gust response and the trim, giving the
       sensitivity of the peak wing-root bending moment to the structural design variables (stiffness, mass, payload).
     - [Simple HALE hinged wingtip gust response](simple_hale_hinged_gust.ipynb) - Variant of the above with
       free-hinging wingtips, using ``MultibodyHinge`` constraints. Demonstrates trimming a multibody aircraft, where
@@ -37,10 +37,10 @@ write ``.vtu`` and ``.pvd`` files to disk, which can be visualised in ParaView.
     - [Simple HALE bend/twist coupling optimisation](simple_hale_bend_twist_optimisation.ipynb) - Aeroelastic
       tailoring of the same aircraft. Minimises the mass that bend/twist coupling costs, subject to a cap on the peak
       wing-root bending moment in five gusts and on the trimmed angle of attack, with one coupling ratio per wing
-      element. Constraint gradients come from `trim_sensitivity`, `initial_state_sensitivity` and `dynamic_adjoint`,
+      element. Constraint gradients come from `trim_sensitivity` and `dynamic_adjoint`,
       driving an SLSQP solve.
     - [Cantilever wing adjoint](cantilever_wing_adjoint.ipynb) — Cantilever wing subject to a one-minus-cosine
-      gust, using the coupled ``static_adjoint()`` and ``dynamic_adjoint()`` routines to compute the gradient of
+      gust, using the coupled ``dynamic_adjoint()`` routine to compute the gradient of
       the peak wing root bending moment with respect to structural and aerodynamic design variables.
     - [Cantilever wing polar corrections](cantilever_wing_polar_correction.ipynb) — Rectangular cantilever wing with
       tabulated airfoil polars correcting the UVLM sectional forcing, comparing a coupled static angle-of-attack

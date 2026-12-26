@@ -52,12 +52,14 @@ structural one alone. Every partial derivative above is obtained by automatic di
 objective functions, so adding a new design variable or a new objective requires no new hand-derived Jacobians.
 
 Two modes are available through the `ad_mode` argument. Reverse mode solves the system above, costing $n_f$ linear
-solves for $n_f$ objective components and nothing per design variable — the usual adjoint. Forward mode instead solves
+solves for $n_f$ objective components and nothing per design variable — the usual adjoint. For the coupled problem these
+solves use GMRES by default, preconditioned with the structural tangent, so
+that $\partial \mathbf{r} / \partial \mathbf{u}$
+is never assembled; pass `solver_settings=AdjointSolverSettings(matrix_free=False)` for a direct solve. Forward mode
+instead solves
 $\partial \mathbf{r} / \partial \mathbf{u} \, (d\mathbf{u}/d\mathbf{x}) = -\partial \mathbf{r}/\partial \mathbf{x}$ for
-the full sensitivity field, costing $n_x$ solves. Forward mode is generally more expensive, but is required when the
-static sensitivities are to be fed into a subsequent dynamic adjoint, since what that needs is $d\mathbf{u}/d\mathbf{x}$
-itself rather than its contraction against one
-objective.
+the full sensitivity field, costing $n_x$ solves, and is only worthwhile when $d\mathbf{u}/d\mathbf{x}$ itself is of
+interest or there are more objective components than design variables. Reverse mode is the default.
 
 ## Dynamic adjoint
 
@@ -91,16 +93,42 @@ has a non-zero gradient and starts there, and `i_ts_adjoint_range` allows the wi
 
 ## Chaining trim and initial conditions
 
-A common solver sequence for a free-flying aircraft is a trim, which determines thrust,
-control-surface deflections and hinge angles; a static equilibrium at those settings; and then the dynamic solve
-initialised from that equilibrium. A design variable perturbs all three, so the sensitivity of the final objective has
-to be propagated through the whole chain.
+When a dynamic solve starts from a static equilibrium with the same prescribed degrees of freedom, such as a clamped
+wing
+in a gust, nothing extra is needed. `dynamic_adjoint` carries the cotangent of $\mathbf{q}_0$ back through the static
+residual with one reverse-mode solve per objective component, so $d\mathbf{u}/d\mathbf{x}$ is never formed.
 
-Two helpers close this. `trim_sensitivity` differentiates the trim condition; by the implicit function theorem,
-since the trim solver drives a residual to zero in exactly the same way the structural solve does, to give the
-sensitivity of the trim variables to the design variables. `initial_state_sensitivity` then gives the sensitivity of
-the dynamic initial condition to the design variables, which enters the dynamic adjoint as the $\mathbf{q}_0$ term
-of the backward recursion.
+A common solver sequence for a free-flying aircraft is a trim, which determines thrust, control-surface deflections and
+orientation; and then a dynamic solve released from that equilibrium. A design variable perturbs both, so the
+sensitivity
+of the final objective has to be propagated through the whole chain. Passing `initial_trim=TrimCondition(...)` to
+`dynamic_adjoint`, with the arguments given to `trim`, does this in reverse mode.
+
+Let $\mathbf{y}$ be the trim unknowns, and let the trim drive the clamp forces $\mathbf{r}_c$ to zero while the free
+degrees
+of freedom satisfy $\mathbf{r}_s = \mathbf{0}$. The dynamic sweep supplies the
+cotangents $\partial J / \partial \mathbf{u}$ of
+the initial deformation and $\partial J / \partial \mathbf{y}$ of the trim unknowns, the latter including their action
+throughout the response. Eliminating both residuals gives
+
+$$
+\frac{d J}{d \mathbf{x}} = \frac{\partial J}{\partial \mathbf{x}} - \pmb{\lambda}^{\top} \frac{\partial \mathbf{r}_s}{\partial \mathbf{x}} - \pmb{\mu}^{\top} \frac{d \mathbf{r}_c}{d \mathbf{x}}, \qquad
+\pmb{\mu}^{\top} = \left (\frac{\partial J}{\partial \mathbf{y}} - \pmb{\lambda}^{\top} \frac{\partial \mathbf{r}_s}{\partial \mathbf{y}}\right) \left (\frac{d \mathbf{r}_c}{d \mathbf{y}}\right)^{+},
+$$
+
+where $\pmb{\lambda}$ is the static adjoint of $\partial J / \partial \mathbf{u}$, and $d \mathbf{r}_c$ includes the
+response of the free
+degrees of freedom. This costs one static adjoint solve per objective component and per trimmed force, regardless of the
+number of design variables.
+
+The sensitivities themselves are available from `trim_sensitivity` and `initial_state_sensitivity`, which use the
+implicit
+function theorem in forward mode. Passing the latter to `dynamic_adjoint` as `p_varphi_p_x` accounts for the initial
+deformation only, and omits the direct effect of the trim unknowns on the response.
+
+By default `dynamic_adjoint` drops some small terms in the structural Jacobians; pass `approx_grads=False` where
+accuracy
+matters more than cost.
 
 ## Adjoints of the linearised system
 

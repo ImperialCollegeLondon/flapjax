@@ -387,6 +387,7 @@ class UVLM:
             bound_upwash: bool = True,
             wake_upwash: bool = True,
             unsteady_force: bool = True,
+            batch_size: int | None = 8,
     ) -> LinearUVLM:
         r"""
         Create linearised aerodynamic model.
@@ -396,6 +397,7 @@ class UVLM:
         :param bound_upwash: If true, linearise for flowfield perturbations at the bound vortex vertex.
         :param wake_upwash: If true, linearise for flowfield perturbations at the wake vortex vertex.
         :param unsteady_force: If true, include unsteady force terms in linearisation.
+        :param batch_size: Batch size for the Jacobian passes, or None to evaluate them all at once.
         :return: LinearUVLM model, linearised at specified time step.
         """
 
@@ -409,6 +411,7 @@ class UVLM:
             bound_upwash=bound_upwash,
             wake_upwash=wake_upwash,
             unsteady_force=unsteady_force,
+            batch_size=batch_size,
         )
 
     def set_design_variables(

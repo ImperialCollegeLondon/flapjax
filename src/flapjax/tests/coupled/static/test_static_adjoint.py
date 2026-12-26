@@ -11,7 +11,7 @@ from flapjax.coupled.data_structures import (
 from flapjax.coupled.gradients.data_structures import AeroelasticGradsToCompute
 from flapjax.models.cantilever_wing.cantilever_wing import generate_cantilever_wing
 from flapjax.structure.gradients.data_structures import StructureGradsToCompute
-from flapjax.utils.data_structures import ConvergenceSettings
+from flapjax.utils.data_structures import AdjointSolverSettings, ConvergenceSettings
 
 # Small discretisation so tests run quickly
 n_nodes = 6
@@ -142,3 +142,35 @@ class TestForwardStaticAeroelasticAdjoint:
 
 class TestReverseStaticAeroelasticAdjoint(TestForwardStaticAeroelasticAdjoint):
     ad_mode = "reverse"
+
+    @classmethod
+    def test_matrix_free_matches_direct(cls):
+        """GMRES and direct solves agree, including a stiffness-independent and an all-zero objective row."""
+
+        def objective(states: AeroelasticFullStates, *_) -> Array:
+            return jnp.array(
+                (states.structure.f_elem[0, 2], states.structure.hg[-1, 2, 3], 0.0)
+            )
+
+        (grad_mf, adj_mf), (grad_direct, adj_direct) = (
+            cls.wing.static_adjoint(
+                case=cls.sol,
+                objective=objective,
+                ad_mode="reverse",
+                grads_to_compute=cls.grads_to_compute,
+                solver_settings=AdjointSolverSettings(matrix_free=matrix_free),
+            )
+            for matrix_free in (True, False)
+        )
+        for row_mf, row_direct in zip(adj_mf, adj_direct):
+            assert jnp.linalg.norm(row_mf - row_direct) <= 1e-7 * jnp.linalg.norm(
+                row_direct
+            )
+        assert jnp.allclose(
+            grad_mf.structure.k_cs, grad_direct.structure.k_cs, rtol=1e-6, atol=1e-14
+        )
+        assert jnp.allclose(
+            grad_mf.aero.flowfield["u_inf"],
+            grad_direct.aero.flowfield["u_inf"],
+            rtol=1e-6,
+        )

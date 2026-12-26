@@ -170,7 +170,7 @@ class BeamStructure(BaseBeamStructure):
         d = inner_case.make_d(hg)
         p_d = inner_case.make_p_d(d)
         eps = inner_case.make_eps(d)
-        f_elem = jnp.einsum("ijk,ik->ij", inner_case.k_cs, eps)
+        f_elem = inner_case.make_f_elem(eps=eps)
 
         if inner_case.use_gravity:
             m_t = inner_case.make_m_t(d)

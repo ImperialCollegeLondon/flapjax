@@ -673,7 +673,7 @@ class BaseCoupledAeroelastic:
             self.fsi_convergence_settings
         )
 
-        return self.structure.base_dynamic_solve(
+        sol = self.structure.base_dynamic_solve(
             struct_case=case.structure,
             struct_convergence_status=ConvergenceStatus(
                 self.structure.struct_convergence_settings
@@ -690,6 +690,8 @@ class BaseCoupledAeroelastic:
             cs_ang_t=cs_ang_t,
             cs_vel_t=cs_vel_t,
         )
+        sol.released_from_relative_motion = case.released_from_relative_motion
+        return sol
 
     def initialise_dynamic(
             self,
@@ -739,7 +741,7 @@ class BaseCoupledAeroelastic:
             self,
             reference: AeroelasticCase,
             wake_type: LinearWakeType = "frozen",
-            batch_size: int | None = 64,
+            batch_size: int | None = 8,
             n_struct_modes: int | None = None,
             bound_upwash: bool = False,
             wake_upwash: bool = False,

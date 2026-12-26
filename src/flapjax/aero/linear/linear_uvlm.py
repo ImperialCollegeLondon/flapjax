@@ -112,6 +112,7 @@ class LinearUVLM(
             bound_upwash: bool = True,
             wake_upwash: bool = True,
             unsteady_force: bool = True,
+            batch_size: int | None = 8,
             *,
             skip_checks: bool = False,
             skip_linearisation: bool = False,
@@ -124,6 +125,7 @@ class LinearUVLM(
         :param bound_upwash: If true, include bound surface upwash velocities as inputs.
         :param wake_upwash: If true, include wake surface upwash velocities as inputs.
         :param unsteady_force: If true, include unsteady force.
+        :param batch_size: Batch size for the Jacobian passes, or None to evaluate them all at once.
         """
         # options
         self.prescribed_wake, self.free_wake = {
@@ -171,7 +173,7 @@ class LinearUVLM(
 
         # linear system
         if not skip_linearisation:
-            self.sys = self.linearise()
+            self.sys = self.linearise(batch_size=batch_size)
 
     @property
     def reference(self) -> AeroCase:

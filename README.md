@@ -34,8 +34,8 @@ Full documentation, including tutorials, API reference and theory, is available 
   the peak wing root bending moment during a gust encounter.
 - `stability_adjoint()` and `gust_frf_adjoint()` for sensitivities of aeroelastic eigenvalues and frequency response
   functions.
-- `trim_sensitivity` and `initial_state_sensitivity` to chain the trim solution and initial condition sensitivity into
-  the above.
+- `TrimCondition` to propagate `dynamic_adjoint()` through the trim a free-flying case was released from, and
+  `trim_sensitivity` and `initial_state_sensitivity` for the sensitivities of the trim itself.
 
 **Modelling**
 
