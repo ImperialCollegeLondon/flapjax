@@ -139,6 +139,32 @@ class TestForwardStaticAeroelasticAdjoint:
             f"Gradient mismatch with respect to k_cs[:, 3, 3], Adjoint={adj_grad}, FD={fd_grad}"
         )
 
+    @classmethod
+    def test_clamp_reaction_gradient(cls):
+        """Gradient of the clamp reactions, which include the aerodynamic load applied at the clamped node."""
+
+        def objective(states: AeroelasticFullStates, *_) -> Array:
+            return states.structure.f_res[0, 2:5]
+
+        grad, _ = cls.wing.static_adjoint(
+            case=cls.sol,
+            objective=objective,
+            ad_mode=cls.ad_mode,
+            grads_to_compute=cls.grads_to_compute,
+        )
+        eps = 1e-3
+        plus, minus = (
+            objective(
+                _solve_cached(u_inf=u_inf_base.at[0].add(d), k_cs=k_cs_base)[
+                    1
+                ].get_full_states()
+            )
+            for d in (eps, -eps)
+        )
+        assert jnp.allclose(
+            grad.aero.flowfield["u_inf"][:, 0], (plus - minus) / (2.0 * eps), rtol=1e-4
+        )
+
 
 class TestReverseStaticAeroelasticAdjoint(TestForwardStaticAeroelasticAdjoint):
     ad_mode = "reverse"

@@ -27,13 +27,14 @@ class AeroelasticGradsToCompute:
 class TrimCondition:
     r"""
     Definition of a trim problem, with the arguments passed to :meth:`CoupledAeroelastic.trim`. Entries are normalised to
-    tuples so that instances are hashable. Hinge trim is not supported.
+    tuples so that instances are hashable. The trim unknowns are ordered as the fields below.
 
     :param prescribed_dofs: Degrees of freedom clamped during the trim.
     :param zero_force_dofs: Clamped degrees of freedom whose force was driven to zero.
     :param trim_cs: Control surface trim groups.
     :param thrust_nodes: Thrust trim groups.
     :param trim_orientation: Trimmed orientation axes.
+    :param trim_hinges: Hinge trim groups. Not supported when differentiating through a trim.
     """
 
     prescribed_dofs: Sequence[int] | Array
@@ -41,12 +42,13 @@ class TrimCondition:
     trim_cs: Sequence[str | Sequence[str]] | str | None = None
     thrust_nodes: Sequence[str | Sequence[str]] | str | None = None
     trim_orientation: Sequence[str] | str | None = "x"
+    trim_hinges: Sequence[str | Sequence[str]] | str | None = None
 
     def __post_init__(self) -> None:
         for name in ("prescribed_dofs", "zero_force_dofs"):
             dofs = tuple(int(i) for i in np.ravel(getattr(self, name)))
             object.__setattr__(self, name, dofs)
-        for name in ("trim_cs", "thrust_nodes"):
+        for name in ("trim_cs", "thrust_nodes", "trim_hinges"):
             groups = parse_groups(getattr(self, name), name)
             check_unique_members(groups, name)
             object.__setattr__(self, name, tuple(groups))
@@ -54,8 +56,18 @@ class TrimCondition:
 
         if not set(self.zero_force_dofs) <= set(self.prescribed_dofs):
             raise ValueError("zero_force_dofs must be a subset of prescribed_dofs")
-        if not (self.trim_cs or self.thrust_nodes or self.trim_orientation):
-            raise ValueError("At least one trim unknown is required")
+
+    @property
+    def n_unknowns(self) -> int:
+        return sum(
+            len(entry)
+            for entry in (
+                self.trim_cs,
+                self.thrust_nodes,
+                self.trim_orientation,
+                self.trim_hinges,
+            )
+        )
 
 
 @make_pytree

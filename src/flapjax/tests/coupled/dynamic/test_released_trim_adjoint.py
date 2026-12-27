@@ -88,9 +88,6 @@ class TestReleasedTrimAdjoint:
     def setup_class(cls):
         cls.hale, cls.static_sol, cls.trim_vars, cls.dynamic_sol = _fly()
 
-    def test_released_flag_survives_solve(self):
-        assert self.dynamic_sol.released_from_relative_motion
-
     def test_matches_finite_difference(self):
         """Gradient through trim, release and gust response, against finite differences of the whole chain."""
         grad = self.hale.dynamic_adjoint(
@@ -139,14 +136,17 @@ class TestReleasedTrimAdjoint:
             case=self.static_sol, grads_to_compute=GRADS
         )
 
-        contracted = self.hale._trim_adjoint_vjp(
+        contracted, _ = self.hale._equilibrium_vjp(
             case=self.static_sol,
-            trim=CONDITION,
-            grads_to_compute=self.hale._trim_ift_grads(GRADS),
+            dv=self.hale.get_design_variables(
+                case=self.static_sol,
+                grads_to_compute=self.hale._trim_ift_grads(GRADS),
+            ),
             seed_varphi=seed_varphi,
-            seed_y=seed_y,
             horseshoe=False,
             solver_settings=AdjointSolverSettings(matrix_free=matrix_free),
+            trim=CONDITION,
+            seed_y=seed_y,
         )
         for name in ("k_cs", "m_cs", "m_lumped"):
             columns = self.hale._dv_column_indices(dv, {name})
@@ -157,3 +157,34 @@ class TestReleasedTrimAdjoint:
             assert jnp.linalg.norm(actual - expected) <= 1e-7 * jnp.linalg.norm(
                 expected
             )
+
+    def test_dt_gradient_unsupported(self):
+        with pytest.raises(NotImplementedError):
+            self.hale.dynamic_adjoint(
+                case=self.dynamic_sol,
+                objective=_objective,
+                grads_to_compute=AeroelasticGradsToCompute(
+                    aero=AeroGradsToCompute(dt=True)
+                ),
+            )
+
+    def test_adjoint_trim_matches_finite_difference(self):
+        """Adjoint trim from a perturbed orientation recovers the finite difference trim in a few Newton steps."""
+        hale = self.hale.with_design_variables(
+            orientation_euler=self.hale.structure.orientation_euler
+                              + jnp.array((0.0, 0.05, 0.0)),
+            skip_checks=True,
+        )
+        hale.aero.flowfield.relative_motion = True  # undo the release
+        static_sol, trim_vars, _ = hale.trim(
+            prescribed_dofs=jnp.arange(6),
+            **TRIM,
+            solver_settings=TrimSolverSettings(
+                method="adjoint", f_abs_tolerance=1e-6, relaxation=1.0, max_iter=6
+            ),
+        )
+        f_clamp = static_sol.structure.f_res.ravel()[jnp.array(TRIM["zero_force_dofs"])]
+        assert jnp.max(jnp.abs(f_clamp)) < 1e-6
+        for name in ("cs_ang", "thrust", "trim_angles"):
+            for k, v in getattr(self.trim_vars, name).items():
+                assert jnp.allclose(getattr(trim_vars, name)[k], v, rtol=1e-6)

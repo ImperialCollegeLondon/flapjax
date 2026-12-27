@@ -3,12 +3,16 @@ from __future__ import annotations
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from math import prod
+from operator import add
 from typing import Any, ClassVar, Literal, Self
 
 import numpy as np
-from jax import Array
+from jax import Array, vmap
 from jax import numpy as jnp
+from jax.scipy.linalg import lu_factor, lu_solve
+from jax.scipy.sparse.linalg import gmres
 
 from flapjax.algebra.array_utils import ArrayList, ArrayListShape, check_arr_shape
 from flapjax.utils.print_utils import (
@@ -156,6 +160,45 @@ class AdjointSolverSettings:
     gmres_restart: int = 50
     preconditioner: Callable[[Array], Array] | None = None
     include_initial_state_grad: bool = True
+
+    def solve_gmres(
+            self,
+            matvec: Callable[[Array], Array],
+            rhs: Array,
+            x0: Array,
+            mat_precond: Array,
+            tol: float,
+    ) -> tuple[Array, Array]:
+        r"""
+        Solve ``mat.T @ x = b`` for each row ``b`` of ``rhs`` with GMRES.
+        :param matvec: Product of ``mat.T`` with a vector, ``(n, )``.
+        :param rhs: Right-hand sides, ``(n_rhs, n)``.
+        :param x0: Initial guesses used if ``gmres_warm_start``, ``(n_rhs, n)``.
+        :param mat_precond: Approximation of ``mat`` whose LU factorisation is the default preconditioner, ``(n, n)``.
+        :param tol: Relative and absolute tolerance.
+        :return: Solutions, ``(n_rhs, n)``, and whether every solve succeeded.
+        """
+        precond = self.preconditioner
+        if precond is None and self.gmres_precond:
+            precond = partial(lu_solve, lu_factor(mat_precond), trans=1)
+
+        def _solve_row(b_row: Array, x0_row: Array) -> tuple[Array, Array]:
+            # noinspection not-iterable
+            x, info = gmres(
+                matvec,
+                b_row,
+                x0=x0_row if self.gmres_warm_start else None,
+                tol=tol,
+                atol=tol,
+                restart=self.gmres_restart,
+                maxiter=50,
+                M=precond,
+                solve_method=self.gmres_mode,
+            )
+            return x, info
+
+        x, info = vmap(_solve_row)(rhs, x0)
+        return x, jnp.max(info) == 0
 
 
 DEFAULT_ADJOINT_SOLVER_SETTINGS = AdjointSolverSettings()
@@ -428,6 +471,19 @@ class AdjointStatus:
 type DesignVariableEntries = dict[str, Any]
 
 
+def _map_entry(func: Callable[..., Array], entry: Any, *others: Any) -> Any:
+    r"""
+    Apply ``func`` to each array of a design variable entry, along with the matching arrays of ``others``.
+    """
+    if entry is None:
+        return None
+    if isinstance(entry, dict):
+        return {k: func(v, *(o[k] for o in others)) for k, v in entry.items()}
+    if isinstance(entry, ArrayList):
+        return ArrayList([func(*vals) for vals in zip(entry, *others)])
+    return func(entry, *others)
+
+
 class DesignVariables:
     def __init__(self):
         # should only be used in child classes
@@ -437,6 +493,59 @@ class DesignVariables:
     def to_dict(self) -> DesignVariableEntries:
         # should only be used in child classes
         return {}
+
+    def map(self, func: Callable[[Array], Array], f_shape: tuple[int, ...]) -> Self:
+        r"""
+        Apply a function to every populated array.
+        :param func: Function to apply to each array.
+        :param f_shape: Leading objective axes of the arrays returned by ``func``.
+        :return: New design variables, with unpopulated entries left as None.
+        """
+        entries = {k: _map_entry(func, v) for k, v in self.to_dict().items()}
+        return type(self)(**entries, f_shape=f_shape)  # type: ignore
+
+    def select_from(self, other: Self, f_shape: tuple[int, ...]) -> Self:
+        r"""
+        Rebuild ``other``, such as a vmapped cotangent, keeping only the entries populated in ``self``.
+        :param other: Design variables to take the entries from.
+        :param f_shape: Leading objective axes of ``other``.
+        :return: New design variables with consistent shape bookkeeping.
+        """
+        entries = {
+            k: getattr(other, k) if v is not None else None
+            for k, v in self.to_dict().items()
+        }
+        return type(self)(**entries, f_shape=f_shape)  # type: ignore
+
+    def zeros_like(self, f_shape: tuple[int, ...] = ()) -> Self:
+        r"""
+        Zero gradient of an objective of shape ``f_shape`` with respect to these design variables.
+        """
+        return self.map(lambda v: jnp.zeros((*f_shape, *v.shape)), f_shape=f_shape)
+
+    def premultiply_adj(self, adj: Array) -> Self:
+        r"""
+        Contract the leading axis of every entry with an adjoint.
+        :param adj: Adjoint, ``(n_f, n_adj)``.
+        :return: Adjoint-Jacobian product, with ``n_f`` leading rows.
+        """
+        return self.map(
+            lambda v: jnp.einsum("ij,j...->i...", adj, v), f_shape=(adj.shape[0],)
+        )
+
+    def with_f_shape(self, f_shape: tuple[int, ...]) -> Self:
+        r"""
+        Reshape the single leading axis of every entry to ``f_shape``.
+        """
+        return self.map(lambda v: v.reshape(*f_shape, *v.shape[1:]), f_shape=f_shape)
+
+    def __iadd__(self, other: Self) -> Self:
+        other_entries = other.to_dict()
+        for name, entry in self.to_dict().items():
+            if entry is not None:
+                assert other_entries[name] is not None
+                setattr(self, name, _map_entry(add, entry, other_entries[name]))
+        return self
 
     def get_shapes(self) -> DesignVariableEntries:
         def _elem_shape(
@@ -526,22 +635,22 @@ class DesignVariables:
             r = _inner_ravel(value)
             if r is not None:
                 parts.append(r)
-        arr = jnp.concatenate(parts, axis=1)
+        arr = jnp.concatenate(parts, axis=1) if parts else jnp.zeros((f_size, 0))
         check_arr_shape(arr, (f_size, x_size), "Internal Jacobian")
         return arr
 
     def ravel(self) -> Array:
-        def _inner_func(var: Array | ArrayList | dict[str, Array | ArrayList]) -> Array:
-            if isinstance(var, Array | ArrayList):
-                return var.ravel()
+        parts: list[Array] = []
+        for var in self.to_dict().values():
+            if var is None:
+                continue
+            elif isinstance(var, Array | ArrayList):
+                parts.append(var.ravel())
             elif isinstance(var, dict):
-                return jnp.concatenate([_inner_func(v) for v in var.values()])
+                parts.extend(var[k].ravel() for k in sorted(var))
             else:
                 raise TypeError("Invalid variable type in DesignVariables.")
-
-        return jnp.concatenate(
-            [_inner_func(var) for var in self.to_dict().values() if var is not None]
-        )
+        return jnp.concatenate(parts) if parts else jnp.zeros(0)
 
     def reshape(self, *args: int) -> Array:
         return self.ravel().reshape(*args)
@@ -581,6 +690,23 @@ class DesignVariables:
             else:
                 out_dict[name] = None
         return out_dict
+
+    def unravel_jacobian(self, jac: Array) -> Self:
+        r"""
+        Inverse of :meth:`ravel_jacobian`, with the column layout of these design variables.
+        :param jac: Raveled Jacobian, ``(n_f, n_x)``.
+        :return: Design variables with ``n_f`` leading rows.
+        """
+        f_shape = (jac.shape[0],)
+        return self.split_adjoint(self.from_adjoint(f_shape, jac), f_shape=f_shape)
+
+    def split_adjoint(
+            self, d_f_d_x: DesignVariableEntries, f_shape: tuple[int, ...]
+    ) -> Self:
+        r"""
+        Build design variables from a dictionary of gradients, as returned by :meth:`from_adjoint`.
+        """
+        return type(self)(**d_f_d_x, f_shape=f_shape)  # type: ignore
 
     @classmethod
     def concatenate(cls, *dvs: DesignVariables) -> Self:

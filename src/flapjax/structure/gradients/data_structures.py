@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 from math import prod
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import TYPE_CHECKING, ClassVar
 
 from jax import Array
 from jax import numpy as jnp
@@ -80,88 +80,6 @@ class StructureDesignVariables(DesignVariables):
 
         self.shapes = self.get_shapes()
         self.mapping, self.n_x = self.make_index_mapping()
-
-    def __iadd__(self, other: StructureDesignVariables) -> Self:
-        if self.x0 is not None:
-            assert other.x0 is not None
-            self.x0 += other.x0
-        if self.orientation_euler is not None:
-            assert other.orientation_euler is not None
-            self.orientation_euler += other.orientation_euler
-        if self.k_cs is not None:
-            assert other.k_cs is not None
-            self.k_cs += other.k_cs
-        if self.m_cs is not None:
-            assert other.m_cs is not None
-            self.m_cs += other.m_cs
-        if self.m_lumped is not None:
-            assert other.m_lumped is not None
-            self.m_lumped += other.m_lumped
-        if self.f_ext_follower is not None:
-            assert other.f_ext_follower is not None
-            self.f_ext_follower += other.f_ext_follower
-        if self.f_ext_dead is not None:
-            assert other.f_ext_dead is not None
-            self.f_ext_dead += other.f_ext_dead
-        if self.thrust_t is not None:
-            assert other.thrust_t is not None
-            for k in self.thrust_t:
-                self.thrust_t[k] += other.thrust_t[k]
-        return self
-
-    def premultiply_adj(self, adj: Array) -> StructureDesignVariables:
-        return StructureDesignVariables(
-            x0=jnp.einsum("ij,j...->i...", adj, self.x0)
-            if self.x0 is not None
-            else None,
-            orientation_euler=jnp.einsum("ij,j...->i...", adj, self.orientation_euler)
-            if self.orientation_euler is not None
-            else None,
-            k_cs=jnp.einsum("ij,j...->i...", adj, self.k_cs)
-            if self.k_cs is not None
-            else None,
-            m_cs=jnp.einsum("ij,j...->i...", adj, self.m_cs)
-            if self.m_cs is not None
-            else None,
-            m_lumped=jnp.einsum("ij,j...->i...", adj, self.m_lumped)
-            if self.m_lumped is not None
-            else None,
-            f_ext_follower=jnp.einsum("ij,j...->i...", adj, self.f_ext_follower)
-            if self.f_ext_follower is not None
-            else None,
-            f_ext_dead=jnp.einsum("ij,j...->i...", adj, self.f_ext_dead)
-            if self.f_ext_dead is not None
-            else None,
-            thrust_t={
-                k: jnp.einsum("ij,j...->i...", adj, v) for k, v in self.thrust_t.items()
-            }
-            if self.thrust_t is not None
-            else None,
-            f_shape=(adj.shape[1],),
-        )
-
-    def zeros_like(self) -> StructureDesignVariables:
-        return StructureDesignVariables(
-            x0=jnp.zeros_like(self.x0) if self.x0 is not None else None,
-            orientation_euler=jnp.zeros_like(self.orientation_euler)
-            if self.orientation_euler is not None
-            else None,
-            k_cs=jnp.zeros_like(self.k_cs) if self.k_cs is not None else None,
-            m_cs=jnp.zeros_like(self.m_cs) if self.m_cs is not None else None,
-            m_lumped=jnp.zeros_like(self.m_lumped)
-            if self.m_lumped is not None
-            else None,
-            f_ext_follower=jnp.zeros_like(self.f_ext_follower)
-            if self.f_ext_follower is not None
-            else None,
-            f_ext_dead=jnp.zeros_like(self.f_ext_dead)
-            if self.f_ext_dead is not None
-            else None,
-            thrust_t={k: jnp.zeros_like(v) for k, v in self.thrust_t.items()}
-            if self.thrust_t is not None
-            else None,
-            f_shape=self.f_shape,
-        )
 
     def plot(
             self,

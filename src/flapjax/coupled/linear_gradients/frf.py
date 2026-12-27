@@ -3,9 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import jax
-import numpy as np
 from jax import Array
-from jax import numpy as jnp
 
 from flapjax.aero.frequency_flowfields import FrequencyFlowField
 from flapjax.coupled.data_structures import (
@@ -16,8 +14,12 @@ from flapjax.coupled.data_structures import (
 from flapjax.coupled.gradients.coupled import CoupledAeroelastic
 from flapjax.coupled.gradients.data_structures import AeroelasticGradsToCompute
 from flapjax.coupled.linear.data_structures import AeroelasticOutputUnflattened
-from flapjax.coupled.linear_gradients.stability import build_reference_case
-from flapjax.structure.utils import get_solve_dofs
+from flapjax.coupled.linear_gradients.stability import (
+    DIRECT_ADJOINT_SOLVER_SETTINGS,
+    build_reference_case,
+    linearised_objective_gradient,
+)
+from flapjax.utils.data_structures import AdjointSolverSettings
 
 type FRFObjective = Callable[
     [AeroelasticFullStates, AeroelasticDesignVariables, AeroelasticOutputUnflattened],
@@ -100,6 +102,7 @@ def gust_frf_adjoint(
         grads_to_compute: AeroelasticGradsToCompute | None = None,
         batch_size: int = 32,
         freq_batch_size: int | None = None,
+        solver_settings: AdjointSolverSettings = DIRECT_ADJOINT_SOLVER_SETTINGS,
 ) -> tuple[Array, AeroelasticDesignVariables]:
     r"""
     Compute sensitivities of an objective that depends on the gust FRF with
@@ -114,6 +117,7 @@ def gust_frf_adjoint(
     :param grads_to_compute: Which design variable gradients to request.
     :param batch_size: Batch size for Jacobian materialisation.
     :param freq_batch_size: Frequencies evaluated at once, or None to size it automatically.
+    :param solver_settings: Linear-solver settings for the static adjoint.
     :return: Primal objective value and its gradient w.r.t. design variables.
     """
     if grads_to_compute is None:
@@ -121,13 +125,6 @@ def gust_frf_adjoint(
 
     varphi_eq = case.structure.varphi
     dv_ref = system.get_design_variables(case=case, grads_to_compute=grads_to_compute)
-    n_dof = system.structure.n_dof
-    solve_dofs = jnp.array(
-        get_solve_dofs(
-            n_dof=n_dof,
-            prescribed_dofs=case.structure.prescribed_dofs,
-        )
-    )
 
     # compute primal gust FRF
     h_gust = _compute_gust_frf_base(
@@ -140,28 +137,6 @@ def gust_frf_adjoint(
     def _unpack_h(h_: Array) -> AeroelasticOutputUnflattened:
         return AeroelasticOutputUnflattened(q=h_[:, :n_out], q_dot=h_[:, n_out:])
 
-    def _objective_of_dv_h_varphi(
-            dv_: AeroelasticDesignVariables, h_: Array, varphi_flat_: Array
-    ) -> Array:
-        # differentiable object w.r.t. its arguments
-        states_, _ = system.aeroelastic_states_res_from_dv_varphi(
-            dv=dv_,
-            varphi=varphi_flat_.reshape(-1, 6),
-            thrust=case.structure.thrust,
-            t=case.aero.t,
-            i_ts=0,
-            use_horseshoe=False,
-        )
-        return objective(states_, dv_, _unpack_h(h_))
-
-    j_val, vjp_j = jax.vjp(_objective_of_dv_h_varphi, dv_ref, h_gust, varphi_eq.ravel())
-
-    j_shape = j_val.shape
-    n_f = max(1, int(np.prod(j_shape)))
-    d_j_d_x_direct_b, d_j_d_h_b, d_j_d_varphi_direct_b = jax.vmap(vjp_j)(
-        jnp.eye(n_f).reshape((n_f,) + j_shape)
-    )
-
     def _gust_frf_fn(dv_: AeroelasticDesignVariables, varphi_: Array) -> Array:
         # differentiate through FRF computation
         return _compute_gust_frf_base(
@@ -170,67 +145,14 @@ def gust_frf_adjoint(
         )
 
     _, vjp_gust = jax.vjp(_gust_frf_fn, dv_ref, varphi_eq)
-    dv_bar_gust_b, varphi_bar_gust_b = jax.vmap(vjp_gust)(d_j_d_h_b)
 
-    def _residual_of_varphi(varphi_vec: Array) -> Array:
-        # differentiate full states w.r.t. static deformation
-        return system.aeroelastic_states_res_from_dv_varphi(
-            dv=dv_ref,
-            varphi=varphi_vec.reshape(-1, 6),
-            thrust=case.structure.thrust,
-            t=case.aero.t,
-            i_ts=0,
-            use_horseshoe=False,
-        )[1]
-
-    _, vjp_res_v = jax.vjp(_residual_of_varphi, varphi_eq.ravel())
-    p_res_p_varphi = jax.lax.map(
-        lambda cot: vjp_res_v(cot)[0], jnp.eye(n_dof), batch_size=batch_size
+    return linearised_objective_gradient(
+        system=system,
+        case=case,
+        dv=dv_ref,
+        objective=lambda states, dv, h: objective(states, dv, _unpack_h(h)),
+        z=h_gust,
+        pull_z=vjp_gust,
+        batch_size=batch_size,
+        solver_settings=solver_settings,
     )
-
-    varphi_bar_b = jnp.real(varphi_bar_gust_b.reshape(n_f, -1)) + jnp.real(
-        d_j_d_varphi_direct_b.reshape(n_f, -1)
-    )
-    varphi_bar_free_b = varphi_bar_b[:, solve_dofs]
-
-    j_res_free = p_res_p_varphi[jnp.ix_(solve_dofs, solve_dofs)]
-    mu_free_b = jnp.linalg.solve(j_res_free.T, varphi_bar_free_b.T).T
-    mu_full_b = (
-        jnp.zeros((n_f, n_dof), dtype=mu_free_b.dtype).at[:, solve_dofs].set(mu_free_b)
-    )
-
-    _, vjp_res_dv = jax.vjp(
-        lambda dv_: system.aeroelastic_states_res_from_dv_varphi(
-            dv=dv_,
-            varphi=varphi_eq,
-            thrust=case.structure.thrust,
-            t=case.aero.t,
-            i_ts=0,
-            use_horseshoe=False,
-        )[1],
-        dv_ref,
-    )
-    (dv_bar_via_eq_pos_b,) = jax.vmap(vjp_res_dv)(mu_full_b)
-
-    def _neg_if_float(x):
-        if hasattr(x, "dtype") and jnp.issubdtype(x.dtype, jnp.floating):
-            return -x
-        return x
-
-    dv_bar_via_eq_b = jax.tree.map(_neg_if_float, dv_bar_via_eq_pos_b)
-
-    def _sum_real(direct, via_gust, via_eq):
-        if hasattr(direct, "dtype") and jnp.issubdtype(direct.dtype, jnp.floating):
-            return direct + jnp.real(via_gust) + via_eq
-        return direct
-
-    total_b = jax.tree.map(_sum_real, d_j_d_x_direct_b, dv_bar_gust_b, dv_bar_via_eq_b)
-
-    def _to_j_shape(leaf):
-        if not hasattr(leaf, "shape") or leaf.ndim == 0:
-            return leaf
-        return leaf.reshape(j_shape + leaf.shape[1:])
-
-    total = jax.tree.map(_to_j_shape, total_b)
-
-    return j_val, total

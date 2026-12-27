@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any, Final
 
 import jax
-import numpy as np
 from jax import Array
 from jax import numpy as jnp
 
@@ -15,12 +15,17 @@ from flapjax.coupled.data_structures import (
 )
 from flapjax.coupled.gradients.coupled import CoupledAeroelastic
 from flapjax.coupled.gradients.data_structures import AeroelasticGradsToCompute
-from flapjax.structure.utils import get_solve_dofs, transform_nodal_vect
+from flapjax.structure.utils import transform_nodal_vect
+from flapjax.utils.data_structures import AdjointSolverSettings
 from flapjax.utils.utils import pytree_clone
 
 type StabilityObjective = Callable[
     [AeroelasticFullStates, AeroelasticDesignVariables, Array], Array
 ]
+
+DIRECT_ADJOINT_SOLVER_SETTINGS: Final[AdjointSolverSettings] = AdjointSolverSettings(
+    matrix_free=False
+)
 
 
 def build_reference_case(
@@ -129,6 +134,65 @@ def eig_left_right(a: Array) -> tuple[Array, Array, Array]:
     return lam_r, phi_r, phi_l[:, idx]
 
 
+def linearised_objective_gradient(
+        system: CoupledAeroelastic,
+        case: AeroelasticCase,
+        dv: AeroelasticDesignVariables,
+        objective: Callable[[AeroelasticFullStates, AeroelasticDesignVariables, Any], Array],
+        z: Any,
+        pull_z: Callable[[Any], tuple[AeroelasticDesignVariables, Array]],
+        batch_size: int | None,
+        solver_settings: AdjointSolverSettings,
+) -> tuple[Array, AeroelasticDesignVariables]:
+    r"""
+    Gradient of an objective of some quantity ``z`` obtained by linearising about a static equilibrium, including the
+    dependence of the equilibrium on the design variables.
+    :param system: The coupled aeroelastic system.
+    :param case: Converged static solution around which to linearise.
+    :param dv: Design variables to differentiate with respect to.
+    :param objective: Function of the full aeroelastic states, design variables and ``z``.
+    :param z: Quantity obtained from the linearised system.
+    :param pull_z: Function mapping a cotangent of ``z`` to cotangents of the design variables and the deformation.
+    :param batch_size: Batch size for assembling the static residual Jacobian in the direct solve.
+    :param solver_settings: Linear-solver settings for the static adjoint.
+    :return: Primal value of the objective, and its gradient with respect to the design variables.
+    """
+    varphi = case.structure.varphi
+
+    def _objective(dv_: AeroelasticDesignVariables, z_: Any, varphi_: Array) -> Array:
+        states, _ = system.aeroelastic_states_res_from_dv_varphi(
+            dv=dv_,
+            varphi=varphi_,
+            thrust=case.structure.thrust,
+            t=case.aero.t,
+            i_ts=0,
+            use_horseshoe=False,
+        )
+        return objective(states, dv_, z_)
+
+    j_val, vjp_j = jax.vjp(_objective, dv, z, varphi)
+    n_f = j_val.size
+    dv_bar_direct, z_bar, varphi_bar_direct = jax.vmap(vjp_j)(
+        jnp.eye(n_f).reshape(n_f, *j_val.shape)
+    )
+    dv_bar_z, varphi_bar_z = jax.vmap(pull_z)(z_bar)
+
+    grad = dv.select_from(dv_bar_direct, f_shape=(n_f,))
+    grad += dv.select_from(dv_bar_z, f_shape=(n_f,)).map(jnp.real, f_shape=(n_f,))
+
+    # indirect dependence through the equilibrium
+    via_eq, _ = system._equilibrium_vjp(
+        case=case,
+        dv=dv,
+        seed_varphi=jnp.real(varphi_bar_direct + varphi_bar_z).reshape(n_f, -1),
+        horseshoe=False,
+        solver_settings=solver_settings,
+        batch_size=batch_size,
+    )
+    grad += via_eq
+    return j_val, grad.with_f_shape(j_val.shape)
+
+
 def stability_adjoint(
         system: CoupledAeroelastic,
         case: AeroelasticCase,
@@ -137,6 +201,7 @@ def stability_adjoint(
         batch_size: int = 32,
         n_struct_modes: int | None = None,
         lam_tol: float = 1e-6,
+        solver_settings: AdjointSolverSettings = DIRECT_ADJOINT_SOLVER_SETTINGS,
 ) -> tuple[Array, AeroelasticDesignVariables]:
     r"""
     Compute the sensitivities of some objective that refers to the aeroelastic continuous-time eigenvalues, full system
@@ -150,6 +215,7 @@ def stability_adjoint(
     :param n_struct_modes: Structural mode count for modal projection.
     :param lam_tol: Discrete eigenvalues with ``|lam_d| < lam_tol`` are excluded from the eigenvalue
         adjoint.
+    :param solver_settings: Linear-solver settings for the static adjoint.
     :return: Primal value of the objective, and its gradient with respect to the design variables.
     """
     if grads_to_compute is None:
@@ -159,13 +225,6 @@ def stability_adjoint(
     varphi_eq = case.structure.varphi
     dv_ref = system.get_design_variables(case=case, grads_to_compute=grads_to_compute)
     dt = dv_ref.aero.dt if dv_ref.aero.dt is not None else system.aero.dt
-    n_dof = system.structure.n_dof
-    solve_dofs = jnp.array(
-        get_solve_dofs(
-            n_dof=n_dof,
-            prescribed_dofs=case.structure.prescribed_dofs,
-        )
-    )
 
     # assemble system matrix and compute eigendecomposition
     a_matrix = assemble_a(
@@ -183,31 +242,6 @@ def stability_adjoint(
 
     lam_c, vjp_lam_c_dt = jax.vjp(_lam_c_of_dt, dt)
 
-    def _objective_of_dv_lam_varphi(
-            dv_: AeroelasticDesignVariables, lam_c_: Array, varphi_flat_: Array
-    ) -> Array:
-        states_, _ = system.aeroelastic_states_res_from_dv_varphi(
-            dv=dv_,
-            varphi=varphi_flat_.reshape(-1, 6),
-            thrust=case.structure.thrust,
-            t=case.aero.t,
-            i_ts=0,
-            use_horseshoe=False,
-        )
-        return objective(states_, dv_, lam_c_)
-
-    # VJP of the objective against it's arguments
-    j_val, vjp_j = jax.vjp(
-        _objective_of_dv_lam_varphi, dv_ref, lam_c, varphi_eq.ravel()
-    )
-
-    # allow for arbitrary shape
-    j_shape = j_val.shape
-    n_f = max(1, int(np.prod(j_shape)))
-    d_j_d_x_direct_b, d_j_d_lambda_c_b, d_j_d_varphi_direct_b = jax.vmap(vjp_j)(
-        jnp.eye(n_f).reshape((n_f,) + j_shape)
-    )  # sensitivities through objective direct path
-
     # build one A-cotangent per output row, with filter to ignore defective modes
     c_denom = jnp.einsum("ij,ij->j", phi_l, phi_r)
     mode_ok = (jnp.abs(c_denom) > 1e-12) & (jnp.abs(lam_d) > lam_tol)
@@ -218,9 +252,7 @@ def stability_adjoint(
         coeff = jnp.where(mode_ok, w_d / c_denom, 0.0)
         return jnp.real(phi_l @ jnp.diag(coeff) @ phi_r.T)
 
-    a_bar_b = jax.vmap(_make_a_bar_row)(d_j_d_lambda_c_b)  # (n_f, N, N)
-
-    # create a JVP for the system matrix construction
+    # create a VJP for the system matrix construction
     def _a_fn(dv_, varphi_):
         return assemble_a(
             system,
@@ -231,77 +263,24 @@ def stability_adjoint(
         )
 
     _, vjp_a = jax.vjp(_a_fn, dv_ref, varphi_eq)
-    dv_bar_a_b, varphi_bar_a_b = jax.vmap(vjp_a)(a_bar_b)  # leading (n_f,)
 
-    # direct dependence of lam_c on dt
-    if dv_bar_a_b.aero.dt is not None:
-        (d_j_d_dt_direct_b,) = jax.vmap(vjp_lam_c_dt)(d_j_d_lambda_c_b)
-        dv_bar_a_b.aero.dt += jnp.real(d_j_d_dt_direct_b)
+    def _pull_lam_c(
+            d_j_d_lam_c: Array,
+    ) -> tuple[AeroelasticDesignVariables, Array]:
+        dv_bar, varphi_bar = vjp_a(_make_a_bar_row(d_j_d_lam_c))
 
-    # static residual Jacobian
-    def _residual_of_varphi(varphi_vec: Array) -> Array:
-        return system.aeroelastic_states_res_from_dv_varphi(
-            dv=dv_ref,
-            varphi=varphi_vec.reshape(-1, 6),
-            thrust=case.structure.thrust,
-            t=case.aero.t,
-            i_ts=0,
-            use_horseshoe=False,
-        )[1]
+        # direct dependence of lam_c on dt
+        if dv_bar.aero.dt is not None:
+            dv_bar.aero.dt += jnp.real(vjp_lam_c_dt(d_j_d_lam_c)[0])
+        return dv_bar, varphi_bar
 
-    _, vjp_res_v = jax.vjp(_residual_of_varphi, varphi_eq.ravel())
-    p_res_p_varphi = jax.lax.map(
-        lambda cot: vjp_res_v(cot)[0], jnp.eye(n_dof), batch_size=batch_size
+    return linearised_objective_gradient(
+        system=system,
+        case=case,
+        dv=dv_ref,
+        objective=objective,
+        z=lam_c,
+        pull_z=_pull_lam_c,
+        batch_size=batch_size,
+        solver_settings=solver_settings,
     )
-
-    # combine the sensitivities with respect to varphi from the full states in the objective and the path through the
-    # system matrix
-    varphi_bar_b = jnp.real(varphi_bar_a_b.reshape(n_f, -1)) + jnp.real(
-        d_j_d_varphi_direct_b.reshape(n_f, -1)
-    )  # (n_f, n_dof)
-    varphi_bar_free_b = varphi_bar_b[:, solve_dofs]  # (n_f, n_free)
-
-    j_res_free = p_res_p_varphi[jnp.ix_(solve_dofs, solve_dofs)]
-    mu_free_b = jnp.linalg.solve(j_res_free.T, varphi_bar_free_b.T).T  # (n_f, n_free)
-    mu_full_b = (
-        jnp.zeros((n_f, n_dof), dtype=mu_free_b.dtype).at[:, solve_dofs].set(mu_free_b)
-    )
-
-    _, vjp_res_dv = jax.vjp(
-        lambda dv_: system.aeroelastic_states_res_from_dv_varphi(
-            dv=dv_,
-            varphi=varphi_eq,
-            thrust=case.structure.thrust,
-            t=case.aero.t,
-            i_ts=0,
-            use_horseshoe=False,
-        )[1],
-        dv_ref,
-    )
-    (dv_bar_via_eq_pos_b,) = jax.vmap(vjp_res_dv)(mu_full_b)
-
-    # handles sign flip for floating point types
-    def _neg_if_float(x):
-        if hasattr(x, "dtype") and jnp.issubdtype(x.dtype, jnp.floating):
-            return -x
-        return x
-
-    dv_bar_via_eq_b = jax.tree.map(_neg_if_float, dv_bar_via_eq_pos_b)
-
-    # combine contributions
-    def _sum_real(direct, via_a, via_eq):
-        if hasattr(direct, "dtype") and jnp.issubdtype(direct.dtype, jnp.floating):
-            return direct + jnp.real(via_a) + via_eq
-        return direct
-
-    total_b = jax.tree.map(_sum_real, d_j_d_x_direct_b, dv_bar_a_b, dv_bar_via_eq_b)
-
-    # reshape back to original shape
-    def _to_j_shape(leaf):
-        if not hasattr(leaf, "shape") or leaf.ndim == 0:
-            return leaf
-        return leaf.reshape(j_shape + leaf.shape[1:])
-
-    total = jax.tree.map(_to_j_shape, total_b)
-
-    return j_val, total

@@ -153,6 +153,41 @@ class TestDynamicGustAdjoint:
             f"Gradient mismatch w.r.t. k_cs[3,3]: adjoint={float(adj_grad):.6f}, FD={float(fd_grad):.6f}"
         )
 
+    def test_clamp_reaction_gradient(self):
+        """
+        Gradient of the clamp reactions with respect to gust amplitude. These include the aerodynamic load applied at
+        the clamped node, whose sensitivity must be propagated through the prescribed degrees of freedom.
+        """
+
+        def objective(states: AeroelasticFullStates, *_) -> Array:
+            return states.structure.f_res[0, 2:5] / n_tstep
+
+        def total(sol: AeroelasticCase) -> Array:
+            return sol.structure.f_res[:, 0, 2:5].sum(axis=0) / n_tstep
+
+        grad, j_eval, _ = self.wing.dynamic_adjoint(
+            case=self.dynamic_sol,
+            objective=objective,
+            approx_grads=False,
+            grads_to_compute=AeroelasticGradsToCompute(
+                structure=StructureGradsToCompute(k_cs=True),
+                aero=AeroGradsToCompute(zeta_b0=False, flowfield=True),
+            ),
+            solver_settings=AdjointSolverSettings(matrix_free=self.matrix_free),
+        )
+        assert jnp.allclose(j_eval.sum(axis=0), total(self.dynamic_sol))
+
+        eps = 1e-3
+        plus, minus = (
+            total(_run_primal_cached(k_cs_base, gust_amplitude_base + d)[2])
+            for d in (eps, -eps)
+        )
+        fd_grad = (plus - minus) / (2.0 * eps)
+        adj_grad = grad.aero.flowfield["gust_amplitude"].ravel()
+        assert jnp.allclose(fd_grad, adj_grad, rtol=5e-3), (
+            f"adjoint={adj_grad}, FD={fd_grad}"
+        )
+
 
 class TestDynamicGustAdjointMatrixFree(TestDynamicGustAdjoint):
     matrix_free: bool = True

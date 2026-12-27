@@ -825,13 +825,13 @@ class AeroelasticMinimalStates:
         return jnp.concatenate([self.structure.ravel(), self.aero.ravel()])
 
     def to_free_dofs(self, solve_dofs_arr: Array) -> Array:
-        # convert state object to vector with only free degrees of freedom
+        # convert state object to vector with only free degrees of freedom, keeping all aerodynamic forces as those on
+        # prescribed degrees of freedom contribute to the reactions
         struct_stack = self.structure.to_mat()  # (5, n_nodes, 6)
         struct_flat = struct_stack.reshape(struct_stack.shape[0], -1)  # (5, n_dof)
         struct_free = struct_flat[:4][:, solve_dofs_arr].ravel()  # (4 * n_solve)
-        f_ext_aero_free = struct_flat[4, solve_dofs_arr]  # (n_solve)
         aero_flat = self.aero.ravel()  # (n_aero_states)
-        return jnp.concatenate((struct_free, aero_flat, f_ext_aero_free))
+        return jnp.concatenate((struct_free, aero_flat, struct_flat[4]))
 
     @property
     def n_states(self) -> int:

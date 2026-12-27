@@ -126,9 +126,8 @@ implicit
 function theorem in forward mode. Passing the latter to `dynamic_adjoint` as `p_varphi_p_x` accounts for the initial
 deformation only, and omits the direct effect of the trim unknowns on the response.
 
-By default `dynamic_adjoint` drops some small terms in the structural Jacobians; pass `approx_grads=False` where
-accuracy
-matters more than cost.
+By default `dynamic_adjoint` keeps every term. Passing `approx_grads=True` reduces cost by dropping some terms which are
+usually small, in the structural Jacobians and in the dependence of the aerodynamic forces on the grid.
 
 ## Adjoints of the linearised system
 

@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from math import prod
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import TYPE_CHECKING, ClassVar
 
 from jax import Array
 from jax import numpy as jnp
@@ -166,34 +166,6 @@ class AeroDesignVariables(DesignVariables):
         self.shapes = self.get_shapes()
         self.mapping, self.n_x = self.make_index_mapping()
 
-    def __iadd__(self, other: AeroDesignVariables) -> Self:
-        r"""
-        In-place addition, used for accumulating the gradient in the adjoint problem.
-        :param other: Second instance of AeroDesignVariables with equal ``f_shape``.
-        :return: Updated ``self``.
-        """
-        if self.zeta_b0 is not None:
-            assert other.zeta_b0 is not None
-            self.zeta_b0 = ArrayList(
-                [self.zeta_b0[i] + other.zeta_b0[i] for i in range(len(self.zeta_b0))]
-            )
-        if self.flowfield is not None:
-            assert other.flowfield is not None
-            for k in self.flowfield:
-                self.flowfield[k] += other.flowfield[k]
-        if self.cs_ang_t is not None:
-            assert other.cs_ang_t is not None
-            for k in self.cs_ang_t:
-                self.cs_ang_t[k] += other.cs_ang_t[k]
-        if self.cs_vel_t is not None:
-            assert other.cs_vel_t is not None
-            for k in self.cs_vel_t:
-                self.cs_vel_t[k] += other.cs_vel_t[k]
-        if self.dt is not None:
-            assert other.dt is not None
-            self.dt += other.dt
-        return self
-
     def get_cs_n(
             self,
             i_ts: int | Array,
@@ -224,43 +196,6 @@ class AeroDesignVariables(DesignVariables):
         }
 
         return cs_ang_n, cs_vel_n
-
-    def premultiply_adj(self, adj: Array) -> AeroDesignVariables:
-        r"""
-        Premultiply all design gradients by the adjoint vector.
-        :param adj: Adjoint vector.
-        :return: Adjoint-Jacobian product.
-        """
-        return AeroDesignVariables(
-            zeta_b0=ArrayList(
-                [
-                    jnp.einsum("ij,j...->i...", adj, self.zeta_b0[i])
-                    for i in range(len(self.zeta_b0))
-                ]
-            )
-            if self.zeta_b0 is not None
-            else None,
-            flowfield={
-                k: jnp.einsum("ij,j...->i...", adj, v)
-                for k, v in self.flowfield.items()
-            }
-            if self.flowfield is not None
-            else None,
-            cs_ang_t={
-                k: jnp.einsum("ij,j...->i...", adj, v) for k, v in self.cs_ang_t.items()
-            }
-            if self.cs_ang_t is not None
-            else None,
-            cs_vel_t={
-                k: jnp.einsum("ij,j...->i...", adj, v) for k, v in self.cs_vel_t.items()
-            }
-            if self.cs_vel_t is not None
-            else None,
-            dt=jnp.einsum("ij,j...->i...", adj, self.dt)
-            if self.dt is not None
-            else None,
-            f_shape=(adj.shape[1],),
-        )
 
     def to_dict(self) -> DesignVariableEntries:
         r"""

@@ -86,10 +86,6 @@ class BeamStructure(BaseBeamStructure):
         """
         struct = self.case_from_dv(dv)
         hg = struct.compute_hg_from_varphi(q.varphi)
-        d = struct.make_d(hg=hg)
-        p_d = struct.make_p_d(d=d)
-        eps = struct.make_eps(d=d)
-        f_elem = struct.make_f_elem(eps=eps)
 
         # external forces are either (n_nodes, 6) or (n_tstep, n_nodes, 6)
         def _maybe_index_ts(f_ext: Array | None) -> Array | None:
@@ -97,55 +93,32 @@ class BeamStructure(BaseBeamStructure):
                 return None
             return f_ext[i_ts, ...] if f_ext.ndim == 3 else f_ext
 
-        f_ext_dead_i = _maybe_index_ts(dv_or(dv.f_ext_dead, dv_full.f_ext_dead))
-        m_t = struct.make_m_t(d=d)
-
-        # k_t_assembled is only required when Rayleigh damping is active. Skip the extra assembly when unused.
-        k_t_assembled = (
-            struct.make_k_t_full(
-                d=d,
-                p_d=p_d,
-                eps=eps,
-                f_ext_dead=f_ext_dead_i,
-                rmat=hg[:, :3, :3],
-                m_t=m_t,
-            )
-            if struct.beta_k != 0.0
-            else None
-        )
-
+        # same routine as the primal solution, so that objectives see identical values
         assert dv_full.thrust_t is not None
-        f_res = struct.make_f_res(
-            solve_dofs=None,
-            p_d=p_d,
-            eps=eps,
+        _, eps, *_, f_res = struct.resolve_forces(
             hg=hg,
-            f_ext_follower_n=_maybe_index_ts(
+            dynamic=True,
+            f_ext_follower=_maybe_index_ts(
                 dv_or(dv.f_ext_follower, dv_full.f_ext_follower)
             ),
-            f_ext_dead_n=f_ext_dead_i,
-            thrust_n={
+            f_ext_dead=_maybe_index_ts(dv_or(dv.f_ext_dead, dv_full.f_ext_dead)),
+            f_ext_aero=transform_nodal_vect(q.f_ext_aero, hg[:, :3, :3])
+            if q.f_ext_aero is not None
+            else None,
+            thrust={
                 k: (v[i_ts] if v.ndim > 0 else v)
                 for k, v in dv_or(dv.thrust_t, dv_full.thrust_t).items()
             },
-            dynamic=True,
-            m_t=m_t,
-            c_l=self._make_c_t(d=d, d_dot=self._make_d_dot(p_d=p_d, v=q.v), v=q.v)[0],
-            c_l_lumped=self._make_c_t_lumped(v=q.v)[0]
-            if self.use_lumped_mass
-            else None,
             v=q.v,
             v_dot=q.v_dot,
-            i_ts=i_ts,
-            k_t_assembled=k_t_assembled,
-        )[0]
+        )
         return StructureFullStates(
             v=q.v,
             v_dot=q.v_dot,
             eps=eps,
             varphi=q.varphi,
             hg=hg,
-            f_elem=f_elem,
+            f_elem=struct.make_f_elem(eps=eps),
             f_res=f_res,
         )
 
@@ -198,7 +171,7 @@ class BeamStructure(BaseBeamStructure):
             varphi=varphi,
             eps=eps,
             f_elem=f_elem,
-            f_res=f_res,
+            f_res=f_res.reshape(-1, 6),
             v=None,
             v_dot=None,
         )
@@ -281,7 +254,7 @@ class BeamStructure(BaseBeamStructure):
         def _res_from_dv_varphi(dv_, varphi_):
             return self._structural_states_res_from_dv_varphi(
                 dv=dv_, varphi=varphi_, thrust=structure.thrust
-            ).f_res
+            ).f_res.ravel()
 
         res_jac = (
             jax.jacfwd(_res_from_dv_varphi, argnums=(0, 1))
@@ -649,19 +622,12 @@ class BeamStructure(BaseBeamStructure):
             thrust_t: dict[str, Array],
             solve_dofs: tuple[int, ...],
             approx_grads: bool,
-            jac_options: dict[str, JacOptions],
             mode: ADMode = "reverse",
             f_ext_dead_full: Array | None = None,
             f_ext_follower_full: Array | None = None,
-    ) -> tuple[
-        Array,
-        Array,
-        StructureDesignVariables,
-        Array | None,
-        Array | None,
-    ]:
+    ) -> tuple[Array, Array, StructureDesignVariables, Array | None]:
         r"""
-        Obtain the Jacobians of the structural residual with respect to the current states and previous states.
+        Obtain the Jacobians of the structural residual.
         :param i_ts: Time step index.
         :param q_nm1: Previous minimal states.
         :param q_n: Current minimal states.
@@ -671,22 +637,17 @@ class BeamStructure(BaseBeamStructure):
         :param thrust_t: Thrust time history, ``{key, (n_tstep, )}``.
         :param solve_dofs: Index of degrees of freedom to solve for.
         :param approx_grads: If True, remove some gradient terms which are generally small.
-        :param jac_options: Input which passes functions which can be used to approximate the Jacobians. If entries are
-        None, AD is used.
         :param mode: AD mode used for Jacobian construction.
         :param f_ext_dead_full: Full dead-force time history, used when we aren't obtaining its gradient.
         :param f_ext_follower_full: Full follower-force time history, used when we aren't obtaining its gradient.
-        :return: Jacobians with respect to previous state and current state, gradients with respect to design variables,
-        previous, and current aerodynamic forces respectively.
+        :return: Jacobians with respect to the previous state, the current state, the design variables (for the
+        ``v_dot`` residual only, as the others do not depend on them), and the current aerodynamic forces.
         """
 
         compute_f_aero_grads = f_ext_aero_nm1 is not None and f_ext_aero_n is not None
+        jac_options = self.JAC_OPTIONS
         if compute_f_aero_grads:
-            v_dot_options: JacOptions = {
-                **jac_options["v_dot"],
-                "f_aero_nm1": None,
-                "f_aero_n": None,
-            }
+            v_dot_options: JacOptions = {**jac_options["v_dot"], "f_aero_n": None}
             jac_options = {**jac_options, "v_dot": v_dot_options}
 
         # varphi
@@ -739,10 +700,6 @@ class BeamStructure(BaseBeamStructure):
             f_ext_follower_full=f_ext_follower_full,
         )
 
-        if not compute_f_aero_grads:
-            # no Jacobians for aero case, but include a None to keep the keys consistent
-            d_v_dot.update({"f_aero_nm1": None, "f_aero_n": None})
-
         # pseudo-acceleration
         d_a = jacrev_custom(
             func=self.a_res_func,
@@ -789,38 +746,7 @@ class BeamStructure(BaseBeamStructure):
             heights=struct_sizes,
         )
 
-        return (
-            p_r_n_p_q_nm1,
-            p_r_n_p_q_n,
-            d_v_dot["dv"],
-            d_v_dot["f_aero_nm1"],
-            d_v_dot["f_aero_n"],
-        )
-
-    def j_from_q_x(
-            self,
-            q_n_mat: Array,
-            dv: StructureDesignVariables,
-            dv_full: StructureDesignVariables,
-            objective: StructureObjectiveFunction,
-            i_ts: int,
-    ) -> Array:
-        r"""
-        Obtain the objective as a function of the minimal states and design variables.
-        :param q_n_mat: Matrix representation of the minimal states.
-        :param dv: Design variables, with unwanted entries replaced with None.
-        :param dv_full: Design variables which are defined for all entries.
-        :param objective: Objective function.
-        :param i_ts: Time step index.
-        :return: Objective value.
-        """
-        full_states = self.minimal_states_to_full_states(
-            i_ts=i_ts,
-            q=StructureMinimalStates.from_mat(q_n_mat),
-            dv=dv,
-            dv_full=dv_full,
-        )
-        return jnp.atleast_1d(objective(full_states, dv, i_ts))
+        return p_r_n_p_q_nm1, p_r_n_p_q_n, d_v_dot["dv"], d_v_dot.get("f_aero_n")
 
     @jax.jit(static_argnums=(0, 1, 3, 4))
     def p_j(
@@ -842,9 +768,13 @@ class BeamStructure(BaseBeamStructure):
         """
 
         def _j(q_n_mat: Array, dv_: StructureDesignVariables) -> Array:
-            return self.j_from_q_x(
-                q_n_mat=q_n_mat, dv=dv_, dv_full=dv_full, objective=objective, i_ts=i_ts
+            full_states = self.minimal_states_to_full_states(
+                i_ts=i_ts,
+                q=StructureMinimalStates.from_mat(q_n_mat),
+                dv=dv_,
+                dv_full=dv_full,
             )
+            return jnp.atleast_1d(objective(full_states, dv_, i_ts))
 
         p_j_n_p_q_n, p_j_n_p_x = jax.jacrev(_j, argnums=(0, 1), allow_int=True)(
             q_n.to_mat(), dv
@@ -854,240 +784,129 @@ class BeamStructure(BaseBeamStructure):
 
     def adjoint_time_loop(
             self,
-            rev_i_ts: int,
-            d_j_d_x_: StructureDesignVariables,
-            adj_: Array,
-            p_r_np1_p_q_n: Array | None,
-            adj_t_p_r_np1_p_q_n: Array | None,
+            rev_i_ts: int | Array,
+            d_j_d_x: StructureDesignVariables,
+            adj_np1: Array,
+            adj_t_p_r_np1_p_q_n: Array,
+            adj_full: Array | None,
             q_n: StructureMinimalStates,
             structure: StructureCase,
             objective: StructureObjectiveFunction,
             dv: StructureDesignVariables,
             dv_full: StructureDesignVariables,
-            thrust_t: dict[str, Array],
             solve_dofs: tuple[int, ...],
             approx_grads: bool,
-            save_adjoint: bool,
-            matrix_free: bool,
-            n_j: int,
-            jac_options: dict[str, JacOptions],
-            i_ts_end: int | Array | None = None,
-            gmres_precond: bool = True,
-    ) -> tuple[StructureDesignVariables, Array, Array, StructureMinimalStates]:
+            i_ts_end: int | Array,
+            solver_settings: AdjointSolverSettings,
+    ) -> tuple[
+        StructureDesignVariables, Array, Array, Array | None, StructureMinimalStates
+    ]:
         r"""
-        Function to obtain the grads states at timestep varphi, which is dependent on the grads at timestep varphi+1.
-        :param rev_i_ts: Reversed timestep index. JAX loop does not allow for reverse indexing, and so this is.
-        explicitly reversed within the function body to obtain i_ts.
-        :param d_j_d_x_: Design gradient to accumulate.
-        :param adj_: Full grads matrix which is updated inplace, ``(n_tstep, *j_shape, 5*n_dof)``.
-        :param p_r_np1_p_q_n: Gradient of future step with respect to current state, used when computing the full
-        Jacobian ``(5*n_dof, 5*n_dof)``.
-        :param adj_t_p_r_np1_p_q_n: VJP of the future adjoint step and the Jacobian of the future residual with respect
-        to the current state, ``(n_adj_dof, )``.
+        Solve for the adjoint at timestep n, given that at timestep n+1, and accumulate the design gradient.
+        :param rev_i_ts: Reversed timestep index, as the JAX loop does not allow for reverse indexing.
+        :param d_j_d_x: Design gradient to accumulate.
+        :param adj_np1: Adjoint at the future step, ``(n_j, n_adj_dof)``.
+        :param adj_t_p_r_np1_p_q_n: Product of the future adjoint and the Jacobian of the future residual with respect
+        to the current state, ``(n_j, n_adj_dof)``.
+        :param adj_full: Adjoint time history to update, ``(n_tstep + 1, n_j, n_adj_dof)``, or None to not save it.
         :param q_n: Current minimal states.
         :param structure: Dynamic structure solution.
         :param objective: Objective function.
         :param dv: Structure design variables.
         :param dv_full: Structure design variables which are defined for all entries.
-        :param thrust_t: Thrust time history, ``{key, (n_tstep, )}``.
         :param solve_dofs: Tuple of dof index to solve.
         :param approx_grads: Whether to approximate the gradient or not.
-        :param save_adjoint: Whether to save the full adjoint time history.
-        :param matrix_free: If False, solve the system using the residual Jacobian-vector product using GMRES.
-        :param n_j: Number of objective function outputs.
-        :param jac_options: Input which passes functions which can be used to approximate the Jacobians. If entries are
-        None, AD is used.
-        :param i_ts_end: Largest time step index for which the adjoint is computed. Defaults to
-        ``structure.n_tstep - 1`` when ``None``
-        :param gmres_precond: If ``matrix_free``, precondition the GMRES solve.
-        :return: Updated grads matrix, gradient of current step with respect to previous state and current state.
+        :param i_ts_end: Largest time step index for which the adjoint is computed.
+        :param solver_settings: Linear-solver settings.
+        :return: Updated inputs for the next iteration, in the order of the first five carried arguments.
         """
-
-        i_ts_end_ = structure.n_tstep - 1 if i_ts_end is None else i_ts_end
-        i_ts = i_ts_end_ - rev_i_ts  # index for timestep n, which decrements
-
-        i_ts_nm1 = jnp.maximum(i_ts - 1, 0)  # index for timestep varphi-1
-
-        solve_idx = jnp.array(solve_dofs)
-
-        # find minimal states for timestep varphi-1
-        q_nm1 = structure.get_minimal_states(i_ts_nm1)
+        i_ts = i_ts_end - rev_i_ts  # index for timestep n, which decrements
+        q_nm1 = structure.get_minimal_states(jnp.maximum(i_ts - 1, 0))
+        n_j = adj_np1.shape[0]
 
         # Objective sensitivities
         p_j_n_p_q_n, p_j_n_p_x = self.p_j(
             objective=objective, i_ts=i_ts, dv=dv, dv_full=dv_full, q_n=q_n
         )
 
-        p_j_solve = (
-            p_j_n_p_q_n.reshape(n_j, 4, -1, 6)
-            .reshape(n_j, 4, -1)[..., solve_idx]
-            .reshape(n_j, -1)
+        def _to_solve_vec(mat: Array) -> Array:
+            # collapse [4, n_nodes, 6] to [n_adj_dof]
+            return mat.reshape(4, -1)[:, jnp.array(solve_dofs)].ravel()
+
+        p_r_n_p_q_nm1, p_r_n_p_q_n, p_v_dot_res_p_dv, _ = self.timestep_residual_jacobians(
+            i_ts=i_ts,
+            q_n=q_n,
+            q_nm1=q_nm1,
+            f_ext_aero_nm1=None,
+            f_ext_aero_n=None,
+            dv=dv,
+            thrust_t=structure.thrust,
+            solve_dofs=solve_dofs,
+            approx_grads=approx_grads,
+            f_ext_dead_full=dv_full.f_ext_dead,
+            f_ext_follower_full=dv_full.f_ext_follower,
         )
+        b_rhs = -(
+                jax.vmap(_to_solve_vec)(p_j_n_p_q_n.reshape(n_j, -1)) + adj_t_p_r_np1_p_q_n
+        )  # (n_j, n_adj_dof)
 
-        if matrix_free:
-
-            def _residual_states(
-                    q_n_: StructureMinimalStates, q_nm1_: StructureMinimalStates
-            ):
+        if solver_settings.matrix_free:
+            def _residual(
+                    q_n_: StructureMinimalStates,
+                    q_nm1_: StructureMinimalStates,
+                    dv_: StructureDesignVariables,
+            ) -> Array:
                 return self.timestep_residual(
                     i_ts=i_ts,
                     q_nm1=q_nm1_,
                     q_n=q_n_,
-                    dv_=dv,
-                    thrust_t=thrust_t,
-                    solve_dofs=solve_dofs,
-                    approx_grads=approx_grads,
-                    f_ext_dead_full=dv_full.f_ext_dead,
-                    f_ext_follower_full=dv_full.f_ext_follower,
-                )
-
-            # Linearise the timestep residual around (q_n, q_nm1). This single VJP returns:
-            # p_r_n_dot_v(v)[0] = (p_r_n/p_q_n).T @ v, p_r_n_dot_v(v)[1] = (p_r_n/p_q_nm1).T @ v
-            _, p_r_n_dot_v = jax.vjp(_residual_states, q_n, q_nm1)
-
-            def _cot_to_solve_vec(cot: StructureMinimalStates) -> Array:
-                # collapse cotangent to [n_adj_dof]
-                mat = cot.to_mat()  # [4, n_nodes, 6]
-                return mat.reshape(mat.shape[0], -1)[:, solve_idx].ravel()
-
-            def matvec_qn_t(v: Array) -> Array:
-                # function to compute (p_r_n/p_q_n).T @ v for some vector v
-                return _cot_to_solve_vec(p_r_n_dot_v(v)[0])
-
-            if gmres_precond:
-                # holonomic multibody constraints make (p_r_n/p_q_n) severely ill-conditioned
-                # precondition GMRES with its LU factorisation
-                _, p_r_n_p_q_n_dense, *_ = self.timestep_residual_jacobians(
-                    i_ts=i_ts,
-                    q_n=q_n,
-                    q_nm1=q_nm1,
-                    f_ext_aero_nm1=None,
-                    f_ext_aero_n=None,
-                    dv=dv,
-                    thrust_t=thrust_t,
-                    solve_dofs=solve_dofs,
-                    approx_grads=approx_grads,
-                    jac_options=jac_options,
-                    f_ext_dead_full=dv_full.f_ext_dead,
-                    f_ext_follower_full=dv_full.f_ext_follower,
-                )
-                precond_lu = jax.scipy.linalg.lu_factor(p_r_n_p_q_n_dense)
-
-                def apply_precond_impl(c: Array) -> Array:
-                    return jax.scipy.linalg.lu_solve(precond_lu, c, trans=1)
-
-                apply_precond: Callable[[Array], Array] | None = apply_precond_impl
-            else:
-                apply_precond = None
-
-            assert adj_t_p_r_np1_p_q_n is not None, (
-                "The adjoint-Jacobian product has not been passed"
-            )
-            b_rhs = -(p_j_solve + adj_t_p_r_np1_p_q_n)  # (n_j, n_adj_dof)
-
-            # solve for the adjoint vector at timestep n, batched along the size of the objective.
-            def _solve_row(b_row: Array) -> tuple[Array, Array]:
-                # noinspection PyTypeChecker
-                x, info = jax.scipy.sparse.linalg.gmres(
-                    matvec_qn_t,
-                    b_row,
-                    tol=1e-10,
-                    atol=1e-10,
-                    maxiter=50,
-                    M=apply_precond,
-                    solve_method="batched",
-                )
-                return x, info
-
-            adj_n, gmres_info = jax.vmap(_solve_row)(b_rhs)  # (n_j, n_adj_dof)
-            solve_converged = jnp.max(gmres_info) == 0
-
-            # Design gradient accumulation via a separate VJP to obtain adj.T @ p_r_v_dot_n_p_dv.
-            def _residual_dv(dv_: StructureDesignVariables) -> Array:
-                return self.timestep_residual(
-                    i_ts=i_ts,
-                    q_nm1=q_nm1,
-                    q_n=q_n,
                     dv_=dv_,
-                    thrust_t=thrust_t,
+                    thrust_t=structure.thrust,
                     solve_dofs=solve_dofs,
                     approx_grads=approx_grads,
                     f_ext_dead_full=dv_full.f_ext_dead,
                     f_ext_follower_full=dv_full.f_ext_follower,
                 )
 
-            _, pull_dv = jax.vjp(_residual_dv, dv)
-            dv_grads = jax.vmap(pull_dv)(adj_n)[0]
+            _, pull = jax.vjp(_residual, q_n, q_nm1, dv)
 
-            # accumulate with seperate statements as there is no __add__ member
-            d_j_d_x_ += dv_grads
-            d_j_d_x_ += p_j_n_p_x
-
-            # compute adj_n @ p_r_n/p_q_nm1 for next iteration
-            def _coupling_row(a: Array) -> Array:
-                _, cot_qnm1 = p_r_n_dot_v(a)
-                return _cot_to_solve_vec(cot_qnm1)
-
-            adj_t_p_r_n_p_q_nm1 = jax.vmap(_coupling_row)(adj_n)  # (n_j, n_adj_dof)
-
-            p_r_n_p_q_nm1: Array | None = None  # unused
+            # holonomic multibody constraints make p_r_n_p_q_n severely ill-conditioned, so precondition with it
+            adj_n, solve_converged = solver_settings.solve_gmres(
+                matvec=lambda x: _to_solve_vec(pull(x)[0].to_mat()),
+                rhs=b_rhs,
+                x0=adj_np1,
+                mat_precond=p_r_n_p_q_n,
+                tol=1e-10,
+            )
+            _, q_nm1_cot, dv_grads = jax.vmap(pull)(adj_n)
+            adj_t_p_r_n_p_q_nm1 = jax.vmap(lambda cot: _to_solve_vec(cot.to_mat()))(
+                q_nm1_cot
+            )
         else:
-            # find gradients of residual function (state Jacobians only)
-            p_r_n_p_q_nm1, p_r_n_p_q_n, p_r_v_dot_n_p_dv, *_ = (
-                self.timestep_residual_jacobians(
-                    i_ts=i_ts,
-                    q_n=q_n,
-                    q_nm1=q_nm1,
-                    dv=dv,
-                    solve_dofs=solve_dofs,
-                    approx_grads=approx_grads,
-                    f_ext_aero_nm1=None,
-                    f_ext_aero_n=None,
-                    thrust_t=thrust_t,
-                    jac_options=jac_options,
-                    f_ext_dead_full=dv_full.f_ext_dead,
-                    f_ext_follower_full=dv_full.f_ext_follower,
-                )
-            )
-
-            # solve for adjoint at current timestep
-            assert p_r_np1_p_q_n is not None, (
-                "The next-step residual Jacobian has not been passed"
-            )
-            prev_adjoint = adj_[i_ts + 1, ...] if save_adjoint else adj_
-            b: Array = -(p_j_solve + prev_adjoint @ p_r_np1_p_q_n).T
-            adj_n = jnp.linalg.solve(p_r_n_p_q_n.T, b).T
+            adj_n = jnp.linalg.solve(p_r_n_p_q_n.T, b_rhs.T).T
             solve_converged = jnp.all(jnp.isfinite(adj_n))
 
-            # accumulate design derivative
             n_solve = len(solve_dofs)
-            d_j_d_x_ += p_r_v_dot_n_p_dv.premultiply_adj(
+            adj_t_p_r_n_p_q_nm1 = adj_n @ p_r_n_p_q_nm1
+            dv_grads = p_v_dot_res_p_dv.premultiply_adj(
                 adj_n[:, 2 * n_solve: 3 * n_solve]
             )
 
-            # add on direct contribution from objective
-            d_j_d_x_ += p_j_n_p_x
+        d_j_d_x += dv_grads
+        d_j_d_x += p_j_n_p_x
 
-            adj_t_p_r_n_p_q_nm1 = None  # unused
-
-        # update adjoint vector time history if requested
-        if save_adjoint:
-            adj_ = adj_.at[i_ts, ...].set(adj_n)
+        if adj_full is not None:
+            adj_full = adj_full.at[i_ts, ...].set(adj_n)
 
         AdjointStatus.print_message(
             i_ts=i_ts,
             t=structure.t[i_ts],
             converged=solve_converged,
             adj_norm=jnp.linalg.norm(adj_n),
-            grad_norm=d_j_d_x_.norm(),
+            grad_norm=d_j_d_x.norm(),
         )
 
-        if matrix_free:
-            assert adj_t_p_r_n_p_q_nm1 is not None
-            return d_j_d_x_, adj_ if save_adjoint else adj_n, adj_t_p_r_n_p_q_nm1, q_nm1
-        else:
-            assert p_r_n_p_q_nm1 is not None
-            return d_j_d_x_, adj_ if save_adjoint else adj_n, p_r_n_p_q_nm1, q_nm1
+        return d_j_d_x, adj_n, adj_t_p_r_n_p_q_nm1, adj_full, q_nm1
 
     # Jacobian-options for jacrev_custom for the structural residuals (varphi, v, v_dot, a)
     JAC_OPTIONS: ClassVar[dict[str, JacOptions]] = {
@@ -1115,7 +934,7 @@ class BeamStructure(BaseBeamStructure):
             dt: Array | float,
             p_q0_p_x: StructureDesignVariables | None = None,
             save_adjoint: bool = False,
-            approx_grads: bool = True,
+            approx_grads: bool = False,
             grads_to_compute: StructureGradsToCompute = GRADS_TO_COMPUTE_DEFAULT,
             i_ts_adjoint_range: tuple[int | None, int | None] = (None, None),
             solver_settings: AdjointSolverSettings = DEFAULT_STRUCT_ADJOINT_SOLVER_SETTINGS,
@@ -1175,33 +994,7 @@ class BeamStructure(BaseBeamStructure):
             )
         )
 
-        dv_grad_init = StructureDesignVariables(
-            x0=jnp.zeros((*j_shape, *self.x0.shape)) if dv.x0 is not None else None,
-            orientation_euler=jnp.zeros((*j_shape, 3))
-            if dv.orientation_euler is not None
-            else None,
-            k_cs=jnp.zeros((*j_shape, *self.k_cs.shape))
-            if dv.k_cs is not None
-            else None,
-            m_cs=jnp.zeros((*j_shape, *self.m_cs.shape))
-            if dv.m_cs is not None
-            else None,
-            m_lumped=jnp.zeros((*j_shape, *self.m_lumped.shape))
-            if self.use_lumped_mass and dv.m_lumped is not None
-            else None,
-            f_ext_dead=jnp.zeros((*j_shape, *structure.f_ext_dead.shape))
-            if structure.f_ext_dead is not None and dv.f_ext_dead is not None
-            else None,
-            f_ext_follower=jnp.zeros((*j_shape, *structure.f_ext_follower.shape))
-            if structure.f_ext_follower is not None and dv.f_ext_follower is not None
-            else None,
-            thrust_t={
-                k: jnp.zeros((*j_shape, *v.shape)) for k, v in structure.thrust.items()
-            }
-            if dv.thrust_t is not None
-            else None,
-            f_shape=(),
-        )
+        dv_grad_init = dv.zeros_like(f_shape=j_shape)
 
         n_adj_dof = 4 * (
                 self.n_dof - len(structure.prescribed_dofs)
@@ -1219,56 +1012,34 @@ class BeamStructure(BaseBeamStructure):
 
         # wrap in a local JIT so structure/aero_dv become closure constants
         @jax.jit
-        def adjoint_step(
-                rev_i_ts_: int,
-                d_j_d_x_: StructureDesignVariables,
-                adj_: Array,
-                coupling_arr: Array,
-                q_n: StructureMinimalStates,
-        ) -> tuple[StructureDesignVariables, Array, Array, StructureMinimalStates]:
+        def adjoint_step(rev_i_ts_: int, args_: tuple) -> tuple:
             return self.adjoint_time_loop(
-                rev_i_ts=rev_i_ts_,
-                d_j_d_x_=d_j_d_x_,
-                adj_=adj_,
-                p_r_np1_p_q_n=None if solver_settings.matrix_free else coupling_arr,
-                adj_t_p_r_np1_p_q_n=coupling_arr if solver_settings.matrix_free else None,
-                q_n=q_n,
+                rev_i_ts_,
+                *args_,
                 structure=structure,
                 objective=objective,
                 dv=dv,
                 dv_full=dv_full,
-                thrust_t=structure.thrust,
                 solve_dofs=solve_dofs,
                 approx_grads=approx_grads,
-                save_adjoint=save_adjoint,
-                matrix_free=solver_settings.matrix_free,
-                n_j=n_j,
-                jac_options=self.JAC_OPTIONS,
                 i_ts_end=i_ts_end_adj_,
-                gmres_precond=solver_settings.gmres_precond,
+                solver_settings=solver_settings,
             )
-
-        # coupling array is either a Jacobian or a VJP depending on if using matrix free or not
-        coupling_init = (
-            jnp.zeros((n_j, n_adj_dof))
-            if solver_settings.matrix_free
-            else jnp.zeros((n_adj_dof, n_adj_dof))
-        )
 
         AdjointStatus.print_header(matrix_free=solver_settings.matrix_free)
 
         # pass through time steps backwards to obtain adjoints
-        # coupling0 is p_r1_p_q0 when matrix_free is False, and adj_1 @ p_r1_p_q0 when matrix_free is True
-        d_j_d_x, adj, coupling0, _ = jax.lax.fori_loop(
+        d_j_d_x, _, adj_t_p_r1_p_q0, adj, _ = jax.lax.fori_loop(
             lower=0,
             upper=n_adj_iters,
-            body_fun=lambda i_ts_, args: adjoint_step(i_ts_, *args),
+            body_fun=adjoint_step,
             init_val=(
                 dv_grad_init,
+                jnp.zeros((n_j, n_adj_dof)),
+                jnp.zeros((n_j, n_adj_dof)),
                 jnp.zeros((structure.n_tstep + 1, n_j, n_adj_dof))
                 if save_adjoint
-                else jnp.zeros((n_j, n_adj_dof)),
-                coupling_init,
+                else None,
                 structure.get_minimal_states(i_ts_end_adj_),
             ),
         )
@@ -1290,10 +1061,7 @@ class BeamStructure(BaseBeamStructure):
                 .reshape(n_j, -1)
             )
 
-            if solver_settings.matrix_free:
-                adj0 = -p_j0_solve - coupling0
-            else:
-                adj0 = -p_j0_solve - (adj[1, ...] if save_adjoint else adj) @ coupling0
+            adj0 = -p_j0_solve - adj_t_p_r1_p_q0
 
             # add initial direct sensitivity
             d_j_d_x += p_j0_p_x
@@ -1305,7 +1073,7 @@ class BeamStructure(BaseBeamStructure):
             adj0 = jnp.zeros((n_j, n_adj_dof))
 
         # restore original shape of j, and cut off zeros for past-end timestep
-        if save_adjoint:
+        if adj is not None:
             adj = adj.at[0, ...].set(adj0)
             return d_j_d_x, adj.reshape(adj.shape[0], *j_shape, *adj.shape[2:])[:-1]
         else:
