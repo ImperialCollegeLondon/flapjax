@@ -3430,7 +3430,7 @@ variables. It takes the same arguments as <code>trim</code>. <code>release_veloc
 explicitly here - it's auto-detected from <code>dynamic_sol</code>'s own record of having been produced by
 <code>initialise_dynamic</code> (releasing a clamped trim into free flight gives the aircraft a non-zero
 initial velocity that depends on the design variables through the trimmed shape, which this
-accounts for). <code>approx_grads=False</code> keeps the small structural terms dropped by default.</p>
+accounts for). <code>approx_grads=False</code>, the default, keeps the small terms which can otherwise be dropped to reduce cost.</p>
 </div>
 </div>
 </div>

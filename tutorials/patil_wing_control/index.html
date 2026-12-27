@@ -2798,9 +2798,9 @@ zero_force_dof = prescribed_dofs_static[2]</div>
 <li><code>thrust_nodes</code>: keys for any thrust nodes that can be used for trimming. As we do not use thrust for trimming this case, this is set to <code>None</code>.</li>
 <li><code>trim_orientation</code>: rotation axis or axes that are permitted to be altered for trimming. In this case, we only allow rotation about the y-axis, which corresponds to the angle of incidence of the wing.</li>
 <li><code>horseshoe</code>: whether to use the horseshoe vortex model for the aerodynamic calculations. This is set to <code>True</code> for this case to reduce computational cost.</li>
-<li><code>trim_relaxation</code>: a relaxation factor for the trim routine. This is set to <code>0.5</code> for this case to improve convergence.</li>
 </ul>
-<p>This function returns the coupled trim solution object, as well as an object which contains all of the variables required for trim.</p>
+<p>Iteration settings, such as the relaxation factor and tolerance, can be changed by passing a <code>TrimSolverSettings</code> object as <code>solver_settings</code>. The defaults are used here.</p>
+<p>This function returns the coupled trim solution object, an object which contains all of the variables required for trim, and a copy of the coupled system with the trimmed values applied.</p>
 </div>
 </div>
 </div>

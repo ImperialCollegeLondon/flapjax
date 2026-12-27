@@ -2561,9 +2561,8 @@ number of design variables.</p>
 implicit
 function theorem in forward mode. Passing the latter to <code>dynamic_adjoint</code> as <code>p_varphi_p_x</code> accounts for the initial
 deformation only, and omits the direct effect of the trim unknowns on the response.</p>
-<p>By default <code>dynamic_adjoint</code> drops some small terms in the structural Jacobians; pass <code>approx_grads=False</code> where
-accuracy
-matters more than cost.</p>
+<p>By default <code>dynamic_adjoint</code> keeps every term. Passing <code>approx_grads=True</code> reduces cost by dropping some terms which are
+usually small, in the structural Jacobians and in the dependence of the aerodynamic forces on the grid.</p>
 <h2 id="adjoints-of-the-linearised-system">Adjoints of the linearised system<a class="headerlink" href="#adjoints-of-the-linearised-system" title="Permanent link">&para;</a></h2>
 <p>The quantities obtained from a <a href="../linear/">linearised system</a> have their own adjoints, which follow the same pattern
 of differentiating the converged equations rather than the solver.</p>
