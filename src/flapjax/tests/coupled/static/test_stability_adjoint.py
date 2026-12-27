@@ -168,7 +168,7 @@ class TestStabilityAdjoint:
     def test_dt_gradient(cls):
         """FD check on the aerodynamic time step dt."""
         dt0 = float(cls.wing.aero.dt)
-        h = 1e-3 * dt0
+        h = 1e-2 * dt0
         j_plus = compute_objective(cls.wing, U_INF_REF, cls.k_cs_base, dt=dt0 + h)
         j_minus = compute_objective(cls.wing, U_INF_REF, cls.k_cs_base, dt=dt0 - h)
         fd_grad = (j_plus - j_minus) / (2.0 * h)
@@ -177,6 +177,6 @@ class TestStabilityAdjoint:
         adj_grad = float(jnp.real(cls.dj_ddv.aero.dt))
 
         rel_err = abs(fd_grad - adj_grad) / abs(fd_grad)
-        assert rel_err < 2e-2, (
+        assert rel_err < 1e-2, (
             f"dt gradient mismatch: adjoint={adj_grad}, FD={fd_grad}, rel_err={rel_err:.3e}"
         )

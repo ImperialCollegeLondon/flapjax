@@ -1081,15 +1081,12 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
     ) -> AeroelasticDesignVariables:
         r"""
         ``_initial_timestep_grad_contribution`` differentiates through a single (``i_ts=0``)
-        static snapshot (``case[0].to_static()``), so any time-varying design
-        variable's gradient comes back with only a single entry along its trailing time axis,
-        rather than the full ``n_tstep``.
+        static snapshot (``case[0].to_static()``), so the thrust gradient comes back without a time
+        axis, as ``(n_j, )``. This places it at the first entry of an ``(n_j, n_tstep)`` history.
         """
 
         def _pad(v: Array) -> Array:
-            if v.shape[-1] == n_tstep:
-                return v
-            return jnp.pad(v, [(0, 0)] * (v.ndim - 1) + [(0, n_tstep - v.shape[-1])])
+            return jnp.zeros((v.size, n_tstep), dtype=v.dtype).at[:, 0].set(v.ravel())
 
         if contrib.structure.thrust_t is not None:
             contrib.structure.thrust_t = {
