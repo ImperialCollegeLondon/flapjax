@@ -327,7 +327,7 @@ Two further forms are available:
 Flow field objects define the background velocity at any point in space and time.
 
 ```python
-from flapjax import ConstantFlowField, OneMinusCosineFlowField
+from flapjax import ConstantFlowField, OneMinusCosineFlowField, VortexFilamentPairFlowField
 ```
 
 **`ConstantFlowField`** — uniform steady flow:
@@ -339,7 +339,7 @@ from flapjax import ConstantFlowField, OneMinusCosineFlowField
 | `relative_motion` | `bool`  | `True` if the air moves past a fixed wing; `False` if the wing moves through still air. |
 | `mach`            | `float` | Freestream Mach number, applying a Prandtl–Glauert correction. Defaults to 0.           |
 
-**`OneMinusCosineFlowField`** — steady flow plus a 1-cos gust:
+**`OneMinusCosineFlowField`** - steady flow plus a 1-cos gust:
 
 | Parameter                  | Type             | Description                                                               |
 |----------------------------|------------------|---------------------------------------------------------------------------|
@@ -353,7 +353,25 @@ from flapjax import ConstantFlowField, OneMinusCosineFlowField
 | `gust_x0`                  | `(3,)` or `None` | Spatial origin of the gust leading edge at `t=0`. Defaults to the origin. |
 | `mach`                     | `float`          | As above.                                                                 |
 
-Both take an optional `mach`, which applies the Prandtl–Glauert compressibility correction described in the
+**`VortexFilamentPairFlowField`** - steady flow plus a counter-rotating pair of infinite vortex filaments, such as an
+aircraft's trailing wake:
+
+| Parameter         | Type              | Description                                                                                   |
+|-------------------|-------------------|-----------------------------------------------------------------------------------------------|
+| `u_inf`           | `(3,)`            | Base freestream velocity.                                                                     |
+| `rho`             | `float`           | Air density.                                                                                  |
+| `relative_motion` | `bool`            | As above. The filaments stay fixed in either case.                                            |
+| `gamma`           | `float`           | Circulation of the filament on the positive side of `separation_axis`; the other is opposite. |
+| `filament_axis`   | `(3,)`            | Direction of both filaments.                                                                  |
+| `separation_axis` | `(3,)`            | Direction between the filaments, orthogonalised against `filament_axis`.                      |
+| `separation`      | `float`           | Distance between the filaments.                                                               |
+| `core_radius`     | `float`           | Scully core radius.                                                                           |
+| `filament_x0`     | `(3,)` or `None`  | Point midway between the filaments. Defaults to the origin.                                   |
+| `r_cutoff`        | `float` or `None` | Radius beyond which a filament induces no velocity. Unbounded if `None`.                      |
+| `r_taper_start`   | `float` or `None` | Radius at which the taper to `r_cutoff` begins. Defaults to half of `r_cutoff`.               |
+| `mach`            | `float`           | As above.                                                                                     |
+
+All take an optional `mach`, which applies the Prandtl–Glauert compressibility correction described in the
 [UVLM theory page](../theory/uvlm.md#compressibility-correction-prandtl-glauert).
 
 ### Frequency-domain flow fields

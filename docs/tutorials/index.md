@@ -39,6 +39,10 @@ write ``.vtu`` and ``.pvd`` files to disk, which can be visualised in ParaView.
       wing-root bending moment in five gusts and on the trimmed angle of attack, with one coupling ratio per wing
       element. Constraint gradients come from `trim_sensitivity` and `dynamic_adjoint`,
       driving an SLSQP solve.
+    - [Simple HALE vortex energy harvesting](simple_hale_vortex_energy_harvesting.ipynb) - Flies the aircraft
+      through a vortex pair, and optimises the aileron, elevator and rudder time histories
+      to leave with as much energy as possible. Gradients come from `dynamic_adjoint`, driving an SLSQP solve with
+      control deflection, control rate and airspeed limits.
     - [Cantilever wing adjoint](cantilever_wing_adjoint.ipynb) — Cantilever wing subject to a one-minus-cosine
       gust, using the coupled ``dynamic_adjoint()`` routine to compute the gradient of
       the peak wing root bending moment with respect to structural and aerodynamic design variables.

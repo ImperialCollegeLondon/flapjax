@@ -10,6 +10,7 @@ if TYPE_CHECKING:
         ConstantFlowField,
         FlowField,
         OneMinusCosineFlowField,
+        VortexFilamentPairFlowField,
     )
     from flapjax.aero.frequency_flowfields import (
         ContinuousCosineFlowField,
@@ -44,6 +45,7 @@ _EXPORTS: dict[str, str] = {
     "ConstantFlowField": "flapjax.aero.flowfields",
     "FlowField": "flapjax.aero.flowfields",
     "OneMinusCosineFlowField": "flapjax.aero.flowfields",
+    "VortexFilamentPairFlowField": "flapjax.aero.flowfields",
     "ContinuousCosineFlowField": "flapjax.aero.frequency_flowfields",
     "DrydenFlowField": "flapjax.aero.frequency_flowfields",
     "FrequencyFlowField": "flapjax.aero.frequency_flowfields",
@@ -84,6 +86,7 @@ __all__ = [
     "OneMinusCosineFlowField",
     "PolarFunction",
     "VonKarmanFlowField",
+    "VortexFilamentPairFlowField",
     "add_control_surface",
     "cs_ang_to_cs_vel",
     "cs_vel_to_cs_ang",

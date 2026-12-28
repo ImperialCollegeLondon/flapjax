@@ -225,3 +225,124 @@ class OneMinusCosineFlowField(FlowField):
             gust_amplitude_direction=self.gust_amplitude_direction,
             gust_x0=self.gust_x0,
         )
+
+
+@make_pytree
+class VortexFilamentPairFlowField(FlowField):
+    r"""
+    Flow field of a counter-rotating pair of infinite straight vortex filaments fixed in the inertial frame, such as an
+    aircraft's trailing wake. Each filament has a Scully core, and optionally a taper to zero induced velocity.
+    """
+
+    def __init__(
+            self,
+            u_inf: Array,
+            rho: float | Array,
+            relative_motion: bool,
+            gamma: float | Array,
+            filament_axis: Array,
+            separation_axis: Array,
+            separation: float | Array,
+            core_radius: float | Array,
+            filament_x0: Array | None = None,
+            r_cutoff: float | Array | None = None,
+            r_taper_start: float | Array | None = None,
+            mach: float | Array = 0.0,
+    ):
+        r"""
+        :param u_inf: Base flow velocity, ``(3, )``.
+        :param rho: Flow density.
+        :param relative_motion: If True, the air moves, if False, the plane moves. The filaments are fixed in either case.
+        :param gamma: Circulation of the filament on the positive side of `separation_axis`, right-handed about
+        `filament_axis`. The other filament has the opposite circulation.
+        :param filament_axis: Direction of both filaments, ``(3, )``.
+        :param separation_axis: Direction between the filaments, ``(3, )``. Orthogonalised against `filament_axis`.
+        :param separation: Distance between the filaments.
+        :param core_radius: Scully core radius, at which the velocity induced by a filament peaks.
+        :param filament_x0: Point midway between the filaments, ``(3, )``. Defaults to 0 if None.
+        :param r_cutoff: Radius beyond which a filament induces no velocity. Unbounded if None.
+        :param r_taper_start: Radius at which the taper to `r_cutoff` begins. Defaults to half of `r_cutoff` if None.
+        :param mach: Freestream Mach number, used to apply a Prandtl-Glauert compressibility correction.
+        Defaults to 0 (incompressible).
+        """
+        super().__init__(u_inf, rho, relative_motion, mach=mach)
+
+        self.gamma: Array = jnp.array(gamma)
+        self.separation: Array = jnp.array(separation)
+        self.core_radius: Array = jnp.array(core_radius)
+
+        check_arr_shape(filament_axis, (3,), "filament_axis")
+        self.filament_axis: Array = filament_axis / jnp.linalg.norm(filament_axis)
+
+        check_arr_shape(separation_axis, (3,), "separation_axis")
+        sep_dir = (
+                separation_axis
+                - jnp.dot(separation_axis, self.filament_axis) * self.filament_axis
+        )
+        self.separation_axis: Array = sep_dir / jnp.linalg.norm(sep_dir)
+
+        self.filament_x0: Array = (
+            filament_x0 if filament_x0 is not None else jnp.zeros(3)
+        )
+        check_arr_shape(self.filament_x0, (3,), "filament_x0")
+
+        self.r_cutoff: Array | None = None
+        self.r_taper_start: Array | None = None
+        if r_cutoff is not None:
+            self.r_cutoff = jnp.array(r_cutoff)
+            self.r_taper_start = jnp.array(
+                0.5 * r_cutoff if r_taper_start is None else r_taper_start
+            )
+
+    def _filament_velocity(self, x: Array, origin: Array, gamma: Array) -> Array:
+        rel_x = x - origin
+        perp = rel_x - jnp.dot(rel_x, self.filament_axis) * self.filament_axis
+        r_sq = jnp.sum(perp * perp)
+        u = (
+                gamma
+                / (2.0 * jnp.pi)
+                * jnp.cross(self.filament_axis, perp)
+                / (r_sq + self.core_radius ** 2)
+        )
+        if self.r_cutoff is None or self.r_taper_start is None:
+            return u
+
+        # bounded below by the taper start, which keeps the square root differentiable on the filament
+        r = jnp.sqrt(jnp.maximum(r_sq, self.r_taper_start ** 2))
+        s = jnp.minimum(
+            (r - self.r_taper_start) / (self.r_cutoff - self.r_taper_start), 1.0
+        )
+        return u * (1.0 - s * s * (3.0 - 2.0 * s))
+
+    def __call__(self, x: Array, t: Array) -> Array:
+        offset = 0.5 * self.separation * self.separation_axis
+        u = self._filament_velocity(
+            x, self.filament_x0 + offset, self.gamma
+        ) + self._filament_velocity(x, self.filament_x0 - offset, -self.gamma)
+
+        if self.relative_motion:
+            u += self.u_inf
+        return u
+
+    def to_design_variables(self) -> dict[str, Array]:
+        return {
+            "u_inf": self.u_inf,
+            "rho": self.rho,
+            "gamma": self.gamma,
+            "separation": self.separation,
+            "core_radius": self.core_radius,
+            "mach": self.mach,
+        }
+
+    def from_design_variables(
+            self, design_variables: dict[str, Array]
+    ) -> VortexFilamentPairFlowField:
+        return VortexFilamentPairFlowField(
+            **design_variables,
+            relative_motion=self.relative_motion,
+            filament_axis=self.filament_axis,
+            separation_axis=self.separation_axis,
+            filament_x0=self.filament_x0,
+            r_cutoff=self.r_cutoff,
+            r_taper_start=self.r_taper_start,
+        )
