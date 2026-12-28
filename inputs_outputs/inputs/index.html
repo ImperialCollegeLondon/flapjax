@@ -1019,6 +1019,8 @@
       
         
       
+        
+      
     
     
     
@@ -1188,6 +1190,34 @@
     
   
     Simple HALE: Bend/Twist Coupling Optimisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/simple_hale_vortex_energy_harvesting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simple HALE vortex energy harvesting
   
 
     
@@ -1426,10 +1456,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_14" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_13" id="__nav_3_3_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_14" id="__nav_3_3_14_label" tabindex="0">
             
   
   
@@ -1447,8 +1477,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_13">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_14">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1637,10 +1667,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_14" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_15" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_14" id="__nav_3_3_14_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_15" id="__nav_3_3_15_label" tabindex="0">
             
   
   
@@ -1658,8 +1688,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_14">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_15">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1870,10 +1900,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_15" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_16" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_15" id="__nav_3_3_15_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_16" id="__nav_3_3_16_label" tabindex="0">
             
   
   
@@ -1891,8 +1921,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_15_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_15">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3329,7 +3359,7 @@ holds. A sweep therefore only needs to pass the quantities that actually vary:</
 </table>
 <h3 id="flow-fields">Flow fields<a class="headerlink" href="#flow-fields" title="Permanent link">&para;</a></h3>
 <p>Flow field objects define the background velocity at any point in space and time.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">OneMinusCosineFlowField</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flapjax</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantFlowField</span><span class="p">,</span> <span class="n">OneMinusCosineFlowField</span><span class="p">,</span> <span class="n">VortexFilamentPairFlowField</span>
 </code></pre></div>
 <p><strong><code>ConstantFlowField</code></strong> — uniform steady flow:</p>
 <table>
@@ -3363,7 +3393,7 @@ holds. A sweep therefore only needs to pass the quantities that actually vary:</
 </tr>
 </tbody>
 </table>
-<p><strong><code>OneMinusCosineFlowField</code></strong> — steady flow plus a 1-cos gust:</p>
+<p><strong><code>OneMinusCosineFlowField</code></strong> - steady flow plus a 1-cos gust:</p>
 <table>
 <thead>
 <tr>
@@ -3420,7 +3450,80 @@ holds. A sweep therefore only needs to pass the quantities that actually vary:</
 </tr>
 </tbody>
 </table>
-<p>Both take an optional <code>mach</code>, which applies the Prandtl–Glauert compressibility correction described in the
+<p><strong><code>VortexFilamentPairFlowField</code></strong> - steady flow plus a counter-rotating pair of infinite vortex filaments, such as an
+aircraft's trailing wake:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>u_inf</code></td>
+<td><code>(3,)</code></td>
+<td>Base freestream velocity.</td>
+</tr>
+<tr>
+<td><code>rho</code></td>
+<td><code>float</code></td>
+<td>Air density.</td>
+</tr>
+<tr>
+<td><code>relative_motion</code></td>
+<td><code>bool</code></td>
+<td>As above. The filaments stay fixed in either case.</td>
+</tr>
+<tr>
+<td><code>gamma</code></td>
+<td><code>float</code></td>
+<td>Circulation of the filament on the positive side of <code>separation_axis</code>; the other is opposite.</td>
+</tr>
+<tr>
+<td><code>filament_axis</code></td>
+<td><code>(3,)</code></td>
+<td>Direction of both filaments.</td>
+</tr>
+<tr>
+<td><code>separation_axis</code></td>
+<td><code>(3,)</code></td>
+<td>Direction between the filaments, orthogonalised against <code>filament_axis</code>.</td>
+</tr>
+<tr>
+<td><code>separation</code></td>
+<td><code>float</code></td>
+<td>Distance between the filaments.</td>
+</tr>
+<tr>
+<td><code>core_radius</code></td>
+<td><code>float</code></td>
+<td>Scully core radius.</td>
+</tr>
+<tr>
+<td><code>filament_x0</code></td>
+<td><code>(3,)</code> or <code>None</code></td>
+<td>Point midway between the filaments. Defaults to the origin.</td>
+</tr>
+<tr>
+<td><code>r_cutoff</code></td>
+<td><code>float</code> or <code>None</code></td>
+<td>Radius beyond which a filament induces no velocity. Unbounded if <code>None</code>.</td>
+</tr>
+<tr>
+<td><code>r_taper_start</code></td>
+<td><code>float</code> or <code>None</code></td>
+<td>Radius at which the taper to <code>r_cutoff</code> begins. Defaults to half of <code>r_cutoff</code>.</td>
+</tr>
+<tr>
+<td><code>mach</code></td>
+<td><code>float</code></td>
+<td>As above.</td>
+</tr>
+</tbody>
+</table>
+<p>All take an optional <code>mach</code>, which applies the Prandtl–Glauert compressibility correction described in the
 <a href="../../theory/uvlm/#compressibility-correction-prandtl-glauert">UVLM theory page</a>.</p>
 <h3 id="frequency-domain-flow-fields">Frequency-domain flow fields<a class="headerlink" href="#frequency-domain-flow-fields" title="Permanent link">&para;</a></h3>
 <p>Frequency-domain gust analysis (<code>LinearCoupled.frf</code>) takes a <code>FrequencyFlowField</code> rather than a <code>FlowField</code>, which

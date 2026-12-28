@@ -739,6 +739,8 @@
       
         
       
+        
+      
     
     
     
@@ -908,6 +910,34 @@
     
   
     Simple HALE: Bend/Twist Coupling Optimisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="simple_hale_vortex_energy_harvesting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simple HALE vortex energy harvesting
   
 
     
@@ -1146,10 +1176,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_14" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_13" id="__nav_3_3_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_14" id="__nav_3_3_14_label" tabindex="0">
             
   
   
@@ -1167,8 +1197,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_13">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_14">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1357,10 +1387,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_14" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_15" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_14" id="__nav_3_3_14_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_15" id="__nav_3_3_15_label" tabindex="0">
             
   
   
@@ -1378,8 +1408,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_14">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_15">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1590,10 +1620,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_15" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_16" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_15" id="__nav_3_3_15_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_16" id="__nav_3_3_16_label" tabindex="0">
             
   
   
@@ -1611,8 +1641,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_15_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3_15">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2322,6 +2352,10 @@ write <code>.vtu</code> and <code>.pvd</code> files to disk, which can be visual
   wing-root bending moment in five gusts and on the trimmed angle of attack, with one coupling ratio per wing
   element. Constraint gradients come from <code>trim_sensitivity</code> and <code>dynamic_adjoint</code>,
   driving an SLSQP solve.</li>
+<li><a href="simple_hale_vortex_energy_harvesting/">Simple HALE vortex energy harvesting</a> - Flies the aircraft
+  through a vortex pair, and optimises the aileron, elevator and rudder time histories
+  to leave with as much energy as possible. Gradients come from <code>dynamic_adjoint</code>, driving an SLSQP solve with
+  control deflection, control rate and airspeed limits.</li>
 <li><a href="cantilever_wing_adjoint/">Cantilever wing adjoint</a> — Cantilever wing subject to a one-minus-cosine
   gust, using the coupled <code>dynamic_adjoint()</code> routine to compute the gradient of
   the peak wing root bending moment with respect to structural and aerodynamic design variables.</li>
