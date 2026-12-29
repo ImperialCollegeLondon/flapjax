@@ -3051,7 +3051,7 @@ set_verbosity("silent")  # several hundred lines of convergence tables per desig
 <span class="n">CONTINUATION_BUDGET</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span>  <span class="c1"># extra solves allowed to walk into a hard-to-trim design</span>
 
 <span class="n">PARALLEL_GUSTS</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># primal gusts in parallel using pmap if true</span>
-<span class="n">FRAME_DIR</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"bend_twist_optimisation_outputs"</span><span class="p">)</span>  <span class="c1"># per-evaluation figures</span>
+<span class="n">FRAME_DIR</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"bend_twist_optimisation_outputs"</span><span class="p">)</span>  <span class="c1"># per-evaluation figures and data</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-3">U_INF: float = 10.0  # aircraft velocity
 GUST_INTENSITY: float = 0.2  # gust intensity as fraction of freestream velocity
@@ -3090,7 +3090,7 @@ MASS_MAXITER: int = 40
 CONTINUATION_BUDGET: int = 8  # extra solves allowed to walk into a hard-to-trim design
 
 PARALLEL_GUSTS: bool = True  # primal gusts in parallel using pmap if true
-FRAME_DIR: Path = Path("bend_twist_optimisation_outputs")  # per-evaluation figures</div>
+FRAME_DIR: Path = Path("bend_twist_optimisation_outputs")  # per-evaluation figures and data</div>
 </div>
 </div>
 </div>
@@ -3839,6 +3839,17 @@ solved, so a long run can be watched rather than waited out.</p>
 </div>
 </div>
 </div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="run-optimisation">Run optimisation<a class="anchor-link" href="#run-optimisation">¶</a></h2>
+</div>
+</div>
+</div>
+</div>
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
 <div class="jp-Cell-inputWrapper" tabindex="0">
@@ -3865,6 +3876,14 @@ solved, so a long run can be watched rather than waited out.</p>
     <span class="n">out_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">peaks</span> <span class="o">=</span> <span class="s2">"  "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">v</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"peaks_true"</span><span class="p">])</span>
     <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"eval </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">   mass </span><span class="si">{</span><span class="n">rec</span><span class="p">[</span><span class="s1">'added_mass'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> kg   peaks [</span><span class="si">{</span><span class="n">peaks</span><span class="si">}</span><span class="s2">] N m"</span>
+
+    <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rec</span><span class="p">[</span><span class="s2">"wrbm"</span><span class="p">][</span><span class="mi">0</span><span class="p">]))</span> <span class="o">*</span> <span class="n">dt</span>
+    <span class="n">header</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"t"</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="sa">f</span><span class="s2">"wrbm_</span><span class="si">{</span><span class="n">gust_length</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">m"</span> <span class="k">for</span> <span class="n">gust_length</span> <span class="ow">in</span> <span class="n">GUST_LENGTHS</span><span class="p">)]</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">out_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"wrbm_</span><span class="si">{</span><span class="n">i</span><span class="si">:</span><span class="s2">03d</span><span class="si">}</span><span class="s2">.dat"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">t</span><span class="p">,</span> <span class="o">*</span><span class="n">rec</span><span class="p">[</span><span class="s2">"wrbm"</span><span class="p">]]),</span>
+               <span class="n">header</span><span class="o">=</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">header</span><span class="p">),</span> <span class="n">comments</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="n">out_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spanwise_</span><span class="si">{</span><span class="n">i</span><span class="si">:</span><span class="s2">03d</span><span class="si">}</span><span class="s2">.dat"</span><span class="p">,</span>
+               <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">eta</span><span class="p">,</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"psi_elem"</span><span class="p">],</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"m_bar"</span><span class="p">]]),</span>
+               <span class="n">header</span><span class="o">=</span><span class="s2">"eta psi m_bar"</span><span class="p">,</span> <span class="n">comments</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
 
     <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">6.4</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">))</span>
     <span class="k">for</span> <span class="n">w</span><span class="p">,</span> <span class="n">gust_length</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rec</span><span class="p">[</span><span class="s2">"wrbm"</span><span class="p">],</span> <span class="n">GUST_LENGTHS</span><span class="p">):</span>
@@ -3974,9 +3993,19 @@ solved, so a long run can be watched rather than waited out.</p>
                         <span class="s2">"fun"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">alpha_target</span> <span class="o">-</span> <span class="n">solve_at</span><span class="p">(</span><span class="n">p</span><span class="p">)[</span><span class="s2">"alpha"</span><span class="p">],</span>
                         <span class="s2">"jac"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="o">-</span><span class="n">alpha_jac</span><span class="p">(</span><span class="n">p</span><span class="p">)})</span>
 
+    <span class="n">t_start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+    <span class="n">n_iter</span> <span class="o">=</span> <span class="mi">0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="n">p</span><span class="p">):</span>
+        <span class="k">nonlocal</span> <span class="n">n_iter</span>
+        <span class="n">n_iter</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"iter </span><span class="si">{</span><span class="n">n_iter</span><span class="si">:</span><span class="s2">3d</span><span class="si">}</span><span class="s2">   cost </span><span class="si">{</span><span class="n">mass_of</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> kg   "</span>
+              <span class="sa">f</span><span class="s2">"elapsed </span><span class="si">{</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t_start</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">60</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> min"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
     <span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">mass_of</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="n">jac</span><span class="o">=</span><span class="n">mass_jac</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"SLSQP"</span><span class="p">,</span>
                       <span class="n">bounds</span><span class="o">=</span><span class="p">[(</span><span class="o">-</span><span class="n">PSI_BOUND</span><span class="p">,</span> <span class="n">PSI_BOUND</span><span class="p">)]</span> <span class="o">*</span> <span class="n">n_dv</span><span class="p">,</span> <span class="n">constraints</span><span class="o">=</span><span class="n">constraints</span><span class="p">,</span>
-                      <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"maxiter"</span><span class="p">:</span> <span class="n">maxiter</span><span class="p">,</span> <span class="s2">"ftol"</span><span class="p">:</span> <span class="n">ftol</span><span class="p">})</span>
+                      <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"maxiter"</span><span class="p">:</span> <span class="n">maxiter</span><span class="p">,</span> <span class="s2">"ftol"</span><span class="p">:</span> <span class="n">ftol</span><span class="p">},</span>
+                      <span class="n">callback</span><span class="o">=</span><span class="n">report</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span><span class="p">,</span> <span class="n">history</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-6">def write_frame(out_dir, i: int, rec: dict, eta, dt: float, target: float) -&gt; None:
@@ -3986,6 +4015,14 @@ solved, so a long run can be watched rather than waited out.</p>
     out_dir.mkdir(parents=True, exist_ok=True)
     peaks = "  ".join(f"{v:.0f}" for v in rec["peaks_true"])
     head = f"eval {i}   mass {rec['added_mass']:.4f} kg   peaks [{peaks}] N m"
+
+    t = np.arange(len(rec["wrbm"][0])) * dt
+    header = ["t", *(f"wrbm_{gust_length:.0f}m" for gust_length in GUST_LENGTHS)]
+    np.savetxt(out_dir / f"wrbm_{i:03d}.dat", np.column_stack([t, *rec["wrbm"]]),
+               header=" ".join(header), comments="")
+    np.savetxt(out_dir / f"spanwise_{i:03d}.dat",
+               np.column_stack([eta, rec["psi_elem"], rec["m_bar"]]),
+               header="eta psi m_bar", comments="")
 
     fig, ax = plt.subplots(figsize=(6.4, 4.0))
     for w, gust_length in zip(rec["wrbm"], GUST_LENGTHS):
@@ -4095,28 +4132,26 @@ def optimise(case, target, x0, mass_coeff=MASS_COEFF, maxiter=MASS_MAXITER,
                         "fun": lambda p: alpha_target - solve_at(p)["alpha"],
                         "jac": lambda p: -alpha_jac(p)})
 
+    t_start = time.time()
+    n_iter = 0
+
+    def report(p):
+        nonlocal n_iter
+        n_iter += 1
+        print(f"iter {n_iter:3d}   cost {mass_of(p):.4f} kg   "
+              f"elapsed {(time.time() - t_start) / 60:.1f} min", flush=True)
+
     result = minimize(mass_of, np.asarray(x0, dtype=float), jac=mass_jac, method="SLSQP",
                       bounds=[(-PSI_BOUND, PSI_BOUND)] * n_dv, constraints=constraints,
-                      options={"maxiter": maxiter, "ftol": ftol})
+                      options={"maxiter": maxiter, "ftol": ftol},
+                      callback=report)
     return result, history</div>
 </div>
 </div>
 </div>
 </div>
 </div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="run-optimisation">Run optimisation<a class="anchor-link" href="#run-optimisation">¶</a></h2>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
@@ -4141,7 +4176,7 @@ def optimise(case, target, x0, mass_coeff=MASS_COEFF, maxiter=MASS_MAXITER,
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">nit</span><span class="si">}</span><span class="s2"> iterations, </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span><span class="si">}</span><span class="s2"> converged evaluations, "</span>
       <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">60</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> min"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"per-evaluation figures in </span><span class="si">{</span><span class="n">FRAME_DIR</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"per-evaluation figures and data in </span><span class="si">{</span><span class="n">FRAME_DIR</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-7">case = Case()
 t0 = time.time()
@@ -4149,7 +4184,7 @@ result, history = optimise(case, target=LOAD_CAP, x0=np.full(N_HALF_WING, PSI_ST
 print(f"\n{result.message}")
 print(f"{result.nit} iterations, {len(history)} converged evaluations, "
       f"{(time.time() - t0) / 60:.1f} min")
-print(f"per-evaluation figures in {FRAME_DIR.resolve()}")</div>
+print(f"per-evaluation figures and data in {FRAME_DIR.resolve()}")</div>
 </div>
 </div>
 </div>

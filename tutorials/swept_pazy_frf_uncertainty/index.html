@@ -3023,7 +3023,7 @@ leading-edge frequency-corrected tip mass, 16 lumped-mass keypoints, <code>node_
 
 <span class="c1"># optionally write the FRF spectrum, spanwise sensitivities, and the top uncertainty contributors to .txt files</span>
 <span class="n">WRITE_TXT_OUTPUT</span> <span class="o">=</span> <span class="kc">True</span>
-<span class="n">OUTPUT_DIR</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"./frf_uncertainty_LE/"</span><span class="p">)</span>
+<span class="n">OUTPUT_DIR</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"./frf_uncertainty_le/"</span><span class="p">)</span>
 
 <span class="n">DATA</span> <span class="o">=</span> <span class="n">SWEEP_10_LE_CORRECTED</span>  <span class="c1"># mass/CG/inertia/stiffness data</span>
 <span class="n">N_MASS</span> <span class="o">=</span> <span class="n">DATA</span><span class="o">.</span><span class="n">mass</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -3106,7 +3106,7 @@ B_SEMISPAN = 0.55
 
 # optionally write the FRF spectrum, spanwise sensitivities, and the top uncertainty contributors to .txt files
 WRITE_TXT_OUTPUT = True
-OUTPUT_DIR = Path("./frf_uncertainty_LE/")
+OUTPUT_DIR = Path("./frf_uncertainty_le/")
 
 DATA = SWEEP_10_LE_CORRECTED  # mass/CG/inertia/stiffness data
 N_MASS = DATA.mass.shape[0]
