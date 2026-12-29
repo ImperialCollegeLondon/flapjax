@@ -2861,7 +2861,6 @@ for how to interpret and extract results once a model has been solved. A model i
     <span class="n">thrust_nodes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">thrust_direction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">optional_jacobians</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-    <span class="n">relaxation_factor</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
     <span class="n">spectral_radius</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span>
     <span class="n">alpha_m</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
     <span class="n">beta_k</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
@@ -2950,12 +2949,6 @@ for how to interpret and extract results once a model has been solved. A model i
 <td>Flags to include additional Jacobian contributions in the Newton solver that are often omitted due to having a small contribution (dead-load stiffness, gravity stiffness, gyroscopic damping, geometric stiffness).</td>
 </tr>
 <tr>
-<td><code>relaxation_factor</code></td>
-<td><code>float</code></td>
-<td><code>1.0</code></td>
-<td>Under-relaxation factor for the structural Newton update. <code>1.0</code> = no relaxation.</td>
-</tr>
-<tr>
 <td><code>spectral_radius</code></td>
 <td><code>float</code></td>
 <td><code>0.9</code></td>
@@ -3000,7 +2993,9 @@ for how to interpret and extract results once a model has been solved. A model i
 <span class="p">)</span>
 </code></pre></div>
 <p>All fields, including <code>max_n_iter</code>, accept <code>None</code> to disable that criterion, but at least one tolerance or
-<code>max_n_iter</code> must be set (non-<code>None</code>).</p>
+<code>max_n_iter</code> must be set (non-<code>None</code>). <code>relaxation</code> (default <code>1.0</code>) under-relaxes each update; for the FSI loop of
+dynamic
+solves, <code>fsi_aitken=True</code> enables Aitken relaxation, with a lower bound of <code>omega_min</code> on the relaxation factor.</p>
 <h3 id="constraints">Constraints<a class="headerlink" href="#constraints" title="Permanent link">&para;</a></h3>
 <p>Constraints are passed to the <code>BeamStructure</code> constructor via the <code>constraints</code> argument as a <code>dict[str, Constraint]</code>
 mapping a name to each constraint, and can be either soft (penalty-based) or hard (Lagrange-multiplier-based). The name
@@ -3039,7 +3034,7 @@ enforce the constraint near exactly.</p>
 <tbody>
 <tr>
 <td><code>MultibodyHinge(node_i, node_j=None, *, axis)</code></td>
-<td>Hinge joint between two nodes allowing rotation only about <code>axis</code>. If <code>node_j=None</code>, a co-located node is automatically created which simplified model construction.</td>
+<td>Hinge joint between two nodes allowing rotation only about <code>axis</code>. If <code>node_j=None</code>, a co-located node is automatically created which simplifies model construction.</td>
 </tr>
 <tr>
 <td><code>GroundedHinge(node_i, *, axis, hg_ref=None)</code></td>
@@ -3069,7 +3064,6 @@ middle node (index 10) being the middle hinge, where both hinges are free to rot
     <span class="n">grid_shapes</span><span class="o">=...</span><span class="p">,</span>
     <span class="n">dof_mapping</span><span class="o">=...</span><span class="p">,</span>
     <span class="c1"># optional arguments</span>
-    <span class="n">variable_wake_disc</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">mirror_point</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">mirror_normal</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">kernel</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -3142,12 +3136,6 @@ for <code>n=0</code>/<code>n=-1</code>) drops just that wake filament as an indu
 </thead>
 <tbody>
 <tr>
-<td><code>variable_wake_disc</code></td>
-<td><code>bool</code></td>
-<td><code>False</code></td>
-<td>Allow non-uniform wake panel spacing (set via <code>delta_w</code> design variable). With a suitable <code>delta_w</code>, this can noticeably reduce problem size by using larger wake panels far downstream.</td>
-</tr>
-<tr>
 <td><code>mirror_point</code></td>
 <td><code>(3,)</code> or <code>None</code></td>
 <td><code>None</code></td>
@@ -3181,7 +3169,7 @@ for <code>n=0</code>/<code>n=-1</code>) drops just that wake filament as an indu
 <td><code>gamma_dot_relaxation</code></td>
 <td><code>float</code></td>
 <td><code>0.7</code></td>
-<td>Low-pass filter parameter for the time derivative of circulation, where larger values result in more damping.</td>
+<td>Low-pass filter parameter for the time derivative of circulation, where smaller values result in more filtering (<code>1.0</code> = no filtering).</td>
 </tr>
 <tr>
 <td><code>include_unsteady_force</code></td>
@@ -3199,7 +3187,7 @@ for <code>n=0</code>/<code>n=-1</code>) drops just that wake filament as an indu
 <td><code>polar_function</code></td>
 <td>Sequence or <code>None</code></td>
 <td><code>None</code></td>
-<td>Sequence of polar functions, one per aerodynamic surface. These map f(alpha, database) -&gt; cl, cd, cm at the quarter chord. Individual entries can be set to <code>None</code> to have no polar correction for a single surface, or the full input can be <code>None</code> for no polar corections on the model.</td>
+<td>Sequence of polar functions, one per aerodynamic surface. These map f(alpha, database) -&gt; cl, cd, cm at the quarter chord. Individual entries can be set to <code>None</code> to have no polar correction for a single surface, or the full input can be <code>None</code> for no polar corrections on the model.</td>
 </tr>
 <tr>
 <td><code>polar_data</code></td>
@@ -3296,7 +3284,7 @@ holds. A sweep therefore only needs to pass the quantities that actually vary:</
 <tr>
 <td><code>k_cs</code></td>
 <td><code>(n_entry, 6, 6)</code> or <code>(6, 6)</code></td>
-<td>Cross-section stiffness matrix library. A single <code>(6, 6)</code> is broadcast to all elements. Multiple entries are indexed by <code>k_cs_index</code> along the leading axis. For a beam without cross couplings, each element is given as <code>diag([EA, GAy, GAz, GJ, EIy, EIy])</code>.</td>
+<td>Cross-section stiffness matrix library. A single <code>(6, 6)</code> is broadcast to all elements. Multiple entries are indexed by <code>k_cs_index</code> along the leading axis. For a beam without cross couplings, each element is given as <code>diag([EA, GAy, GAz, GJ, EIy, EIz])</code>.</td>
 </tr>
 <tr>
 <td><code>m_cs</code></td>
@@ -3348,7 +3336,7 @@ holds. A sweep therefore only needs to pass the quantities that actually vary:</
 <tr>
 <td><code>delta_w</code></td>
 <td>per-surface <code>Array</code> or <code>None</code></td>
-<td>Non-uniform wake segment lengths. Only used when <code>variable_wake_disc=True</code>.</td>
+<td>Non-uniform wake segment lengths. <code>None</code> uses segments of length <code>dt * norm(u_inf)</code>.</td>
 </tr>
 <tr>
 <td><code>cs_angles_reference</code></td>

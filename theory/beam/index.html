@@ -2484,7 +2484,7 @@ chosen as it is relatively simple to formulate and implement, whilst still being
 deflections and rigid-body motions. This work makes use of a 2-noded constant curvature formulation.</p>
 <p>This page explains the beam mathematical formulation for static and dynamic problems, and how it is implemented in
 FLAPJAX. The beam code is implemented in
-<a href="../../reference/structure/"><code>FLAPJAX.structure.beam</code></a>.</p>
+<a href="../../reference/structure/"><code>flapjax.structure.beam</code></a>.</p>
 <h2 id="lie-groups">Lie Groups<a class="headerlink" href="#lie-groups" title="Permanent link">&para;</a></h2>
 <p>By formulating the beam on the <span class="arithmatex">\(\mathrm{SE} (3)\)</span> group, we create a coordinate <span class="arithmatex">\(\mathbf{H}\)</span> that encapsulates both the
 translational and rotational coordinates for each node</p>
@@ -2617,7 +2617,7 @@ not require a vehicle intermediate frame of reference and can naturally allow fo
 \mathbf{M} (\mathbf{d}) \delta \dot{\mathbf{v}} + \mathbf{C}_T (\mathbf{d}, \mathbf{v}) \delta \mathbf{v} + \mathbf{K}_T (\mathbf{d}) \, \mathbf{T}_{\varphi} \delta \pmb{\varphi} = -\delta \mathbf{r}_{\mathbf{f}, \text{dynamic}}
 \]</div>
 <p>with <span class="arithmatex">\(\mathbf{C}_T\)</span> and <span class="arithmatex">\(\mathbf{K}_T\)</span> being the respective tangent gyroscopic and stiffness matrices,
-and <span class="arithmatex">\(\mathbf{T}_{\varphi} = \mathrm{blkdiag} (\{\pmb{\varphi}_i\}_{i=1}^N)\)</span> relating
+and <span class="arithmatex">\(\mathbf{T}_{\varphi} = \mathrm{blkdiag} (\{\mathbf{T}(\pmb{\varphi}_i)\}_{i=1}^N)\)</span> relating
 perturbations <span class="arithmatex">\(\delta \pmb{\varphi}\)</span> to their local counterparts <span class="arithmatex">\(\delta \mathbf{h}\)</span>. The
 vector <span class="arithmatex">\(\mathbf{r}_{\mathbf{f}, \text{dynamic}}\)</span> is the forcing residual that we wish to drive to zero.</p>
 <p>To obtain time domain solutions using these equations, we use the Generalized<span class="arithmatex">\(-\alpha\)</span> time integrator for Lie groups.
@@ -2680,7 +2680,7 @@ iterate <span class="arithmatex">\(\mathbf{q}_{\text{struct}, \alpha}\)</span> u
 small.</p>
 <h2 id="convergence">Convergence<a class="headerlink" href="#convergence" title="Permanent link">&para;</a></h2>
 <p>The static Newton-Raphson iteration and the dynamic corrector iteration share the same convergence framework
-(<code>ConvergenceSettings</code> / <code>ConvergenceStatus</code> in <code>FLAPJAX/utils/data_structures.py</code>). At iteration <span class="arithmatex">\(k\)</span>, the linear system</p>
+(<code>ConvergenceSettings</code> / <code>ConvergenceStatus</code> in <code>flapjax/utils/data_structures.py</code>). At iteration <span class="arithmatex">\(k\)</span>, the linear system</p>
 <div class="arithmatex">\[
 \mathbf{S}_T \, \Delta \pmb{\varphi}^{ (k)} = -\mathbf{r}_{\mathbf{f}}^{ (k)}
 \]</div>
@@ -2705,7 +2705,7 @@ explicitly set in <code>ConvergenceSettings</code> are evaluated; at least one t
 <p>For a Lie group with group element <span class="arithmatex">\(\mathbf{A}\)</span> and algebra element <span class="arithmatex">\(\tilde{\mathbf{a}}\)</span>, we can define the exponential
 and logarithmic maps using infinite summations</p>
 <div class="arithmatex">\[
-\exp (\tilde{\mathbf{a}}) = \sum_{i=0}^{\infty} \frac{\tilde{\mathbf{a}}^i}{i!}, \quad \log (\mathbf{a}) = \sum_{i=1}^{\infty} \frac{ (\pmb{\mathcal{I}} - \mathbf{A})^i}{i}
+\exp (\tilde{\mathbf{a}}) = \sum_{i=0}^{\infty} \frac{\tilde{\mathbf{a}}^i}{i!}, \quad \log (\mathbf{A}) = -\sum_{i=1}^{\infty} \frac{ (\pmb{\mathcal{I}} - \mathbf{A})^i}{i}
 \]</div>
 <p>and the tangent map</p>
 <div class="arithmatex">\[
@@ -2718,7 +2718,7 @@ These are required for the structural formulation, using the operators for both 
 <p>In SO (3), for some vector <span class="arithmatex">\(\pmb{\omega} \in \mathbb{R}^3\)</span>, <span class="arithmatex">\(\omega = ||\pmb{\omega}||\)</span> and group element <span class="arithmatex">\(\mathbf{R}\)</span>,
 the matrix exponential is given as</p>
 <div class="arithmatex">\[
-\exp_{SO (3)} (\tilde{\pmb{\omega}}) = \pmb{\mathcal{I}}_{3 \times 3} + \frac{\sin (\omega)}{\omega} \tilde{\pmb{\omega}} + \frac{1-\cos (a)}{\omega^2} \tilde{\pmb{\omega}}^2, \quad
+\exp_{SO (3)} (\tilde{\pmb{\omega}}) = \pmb{\mathcal{I}}_{3 \times 3} + \frac{\sin (\omega)}{\omega} \tilde{\pmb{\omega}} + \frac{1-\cos (\omega)}{\omega^2} \tilde{\pmb{\omega}}^2, \quad
 \]</div>
 <p>with logarithm</p>
 <div class="arithmatex">\[
@@ -2726,7 +2726,7 @@ the matrix exponential is given as</p>
 \]</div>
 <p>and tangent operator</p>
 <div class="arithmatex">\[
-\mathbf{T}_{SO (3)} (\pmb{\omega}) = \pmb{\mathcal{I}}_{3 \times 3} - \frac{1-\cos (a)}{\omega^2} \tilde{\pmb{\omega}} + \frac{\omega - \sin (\omega)}{\omega^3} \tilde{\pmb{\omega}}.
+\mathbf{T}_{SO (3)} (\pmb{\omega}) = \pmb{\mathcal{I}}_{3 \times 3} - \frac{1-\cos (\omega)}{\omega^2} \tilde{\pmb{\omega}} + \frac{\omega - \sin (\omega)}{\omega^3} \tilde{\pmb{\omega}}^2.
 \]</div>
 <p>Equivalently, for SE (3), for some
 vector <span class="arithmatex">\(\mathbf{a} = \begin{Bmatrix} \mathbf{u}^{\top} &amp; \pmb{\omega}^{\top} \end{Bmatrix}^{\top} \in \mathbb{R}^6\)</span> and

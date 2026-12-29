@@ -4232,7 +4232,7 @@ is used.</p>
 <span class="sd">    :return: Beam model, and dead force array corresponding to the passed time array for respective 2D and 3D cases.</span>
 <span class="sd">    """</span>
 
-    <span class="n">gay</span><span class="p">,</span> <span class="n">gaz</span><span class="p">,</span> <span class="n">ea</span> <span class="o">=</span> <span class="mf">10e4</span><span class="p">,</span> <span class="mf">10e4</span><span class="p">,</span> <span class="mf">10e4</span>
+    <span class="n">gay</span><span class="p">,</span> <span class="n">gaz</span><span class="p">,</span> <span class="n">ea</span> <span class="o">=</span> <span class="mf">1e4</span><span class="p">,</span> <span class="mf">1e4</span><span class="p">,</span> <span class="mf">1e4</span>
     <span class="n">eiy</span><span class="p">,</span> <span class="n">eiz</span><span class="p">,</span> <span class="n">gj</span> <span class="o">=</span> <span class="mf">500.0</span><span class="p">,</span> <span class="mf">500.0</span><span class="p">,</span> <span class="mf">500.0</span>
     <span class="n">j</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="mf">20.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">))</span>
     <span class="n">y_vector</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>
@@ -4265,7 +4265,7 @@ is used.</p>
     <span class="n">conn</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_elem</span><span class="p">))</span>
     <span class="n">conn</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_elem</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
 
-    <span class="c1"># beam goes from (6, 0, 0) to (0, 8, 0)</span>
+    <span class="c1"># beam goes from (6, 0, 0) to (0, 0, 8)</span>
     <span class="n">coords</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_nodes</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
     <span class="n">coords</span> <span class="o">=</span> <span class="n">coords</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">n_nodes</span><span class="p">))</span>
     <span class="n">coords</span> <span class="o">=</span> <span class="n">coords</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="n">n_nodes</span><span class="p">))</span>
@@ -4892,7 +4892,7 @@ increasing the panel count.</p>
 
     <span class="n">n_elem</span> <span class="o">=</span> <span class="n">n_nodes</span> <span class="o">-</span> <span class="mi">1</span>
 
-    <span class="c1"># element frame: x is spanwise, y is upstream, and z is vertial</span>
+    <span class="c1"># element frame: x is spanwise, y is upstream, and z is vertical</span>
     <span class="n">y_vector</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
 
     <span class="n">k_cs</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">((</span><span class="n">K_RIGID</span><span class="p">,</span> <span class="n">K_RIGID</span><span class="p">,</span> <span class="n">K_RIGID</span><span class="p">,</span> <span class="n">gj</span><span class="p">,</span> <span class="n">eiz</span><span class="p">,</span> <span class="n">eiy</span><span class="p">)))</span>
@@ -5942,7 +5942,23 @@ components, ordered <code>(i_xx, i_yy, i_zz, i_xy, i_xz, i_yz)</code>, <code>(n_
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/models/pazy/base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">291</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">275</span>
+<span class="normal">276</span>
+<span class="normal">277</span>
+<span class="normal">278</span>
+<span class="normal">279</span>
+<span class="normal">280</span>
+<span class="normal">281</span>
+<span class="normal">282</span>
+<span class="normal">283</span>
+<span class="normal">284</span>
+<span class="normal">285</span>
+<span class="normal">286</span>
+<span class="normal">287</span>
+<span class="normal">288</span>
+<span class="normal">289</span>
+<span class="normal">290</span>
+<span class="normal">291</span>
 <span class="normal">292</span>
 <span class="normal">293</span>
 <span class="normal">294</span>
@@ -5972,24 +5988,7 @@ components, ordered <code>(i_xx, i_yy, i_zz, i_xy, i_xz, i_yz)</code>, <code>(n_
 <span class="normal">318</span>
 <span class="normal">319</span>
 <span class="normal">320</span>
-<span class="normal">321</span>
-<span class="normal">322</span>
-<span class="normal">323</span>
-<span class="normal">324</span>
-<span class="normal">325</span>
-<span class="normal">326</span>
-<span class="normal">327</span>
-<span class="normal">328</span>
-<span class="normal">329</span>
-<span class="normal">330</span>
-<span class="normal">331</span>
-<span class="normal">332</span>
-<span class="normal">333</span>
-<span class="normal">334</span>
-<span class="normal">335</span>
-<span class="normal">336</span>
-<span class="normal">337</span>
-<span class="normal">338</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">build_lumped_mass_matrices</span><span class="p">(</span>
+<span class="normal">321</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">build_lumped_mass_matrices</span><span class="p">(</span>
         <span class="n">data</span><span class="p">:</span> <span class="n">PazyParameters</span><span class="p">,</span>
         <span class="n">mass</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">cg</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -6018,7 +6017,6 @@ components, ordered <code>(i_xx, i_yy, i_zz, i_xy, i_xz, i_yz)</code>, <code>(n_
 
     <span class="n">j_inertia_ref</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_mass</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
     <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span>
-            <span class="c1"># different ordering from the about-axis inertia tensor built above</span>
             <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
     <span class="p">):</span>
         <span class="n">j_inertia_ref</span> <span class="o">=</span> <span class="n">j_inertia_ref</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">inertia_</span><span class="p">[:,</span> <span class="n">k</span><span class="p">])</span>
@@ -6073,7 +6071,24 @@ components, ordered <code>(i_xx, i_yy, i_zz, i_xy, i_xz, i_yz)</code>, <code>(n_
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/models/pazy/base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">341</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">324</span>
+<span class="normal">325</span>
+<span class="normal">326</span>
+<span class="normal">327</span>
+<span class="normal">328</span>
+<span class="normal">329</span>
+<span class="normal">330</span>
+<span class="normal">331</span>
+<span class="normal">332</span>
+<span class="normal">333</span>
+<span class="normal">334</span>
+<span class="normal">335</span>
+<span class="normal">336</span>
+<span class="normal">337</span>
+<span class="normal">338</span>
+<span class="normal">339</span>
+<span class="normal">340</span>
+<span class="normal">341</span>
 <span class="normal">342</span>
 <span class="normal">343</span>
 <span class="normal">344</span>
@@ -6108,24 +6123,7 @@ components, ordered <code>(i_xx, i_yy, i_zz, i_xy, i_xz, i_yz)</code>, <code>(n_
 <span class="normal">373</span>
 <span class="normal">374</span>
 <span class="normal">375</span>
-<span class="normal">376</span>
-<span class="normal">377</span>
-<span class="normal">378</span>
-<span class="normal">379</span>
-<span class="normal">380</span>
-<span class="normal">381</span>
-<span class="normal">382</span>
-<span class="normal">383</span>
-<span class="normal">384</span>
-<span class="normal">385</span>
-<span class="normal">386</span>
-<span class="normal">387</span>
-<span class="normal">388</span>
-<span class="normal">389</span>
-<span class="normal">390</span>
-<span class="normal">391</span>
-<span class="normal">392</span>
-<span class="normal">393</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">build_stiffness_matrices</span><span class="p">(</span>
+<span class="normal">376</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">build_stiffness_matrices</span><span class="p">(</span>
         <span class="n">data</span><span class="p">:</span> <span class="n">PazyParameters</span><span class="p">,</span>
         <span class="n">k11</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">k22</span><span class="p">:</span> <span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -6204,20 +6202,20 @@ components, ordered <code>(i_xx, i_yy, i_zz, i_xy, i_xz, i_yz)</code>, <code>(n_
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/flapjax/models/pazy/base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">396</span>
-<span class="normal">397</span>
-<span class="normal">398</span>
-<span class="normal">399</span>
-<span class="normal">400</span>
-<span class="normal">401</span>
-<span class="normal">402</span>
-<span class="normal">403</span>
-<span class="normal">404</span>
-<span class="normal">405</span>
-<span class="normal">406</span>
-<span class="normal">407</span>
-<span class="normal">408</span>
-<span class="normal">409</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">interp_cs_property</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Array</span><span class="p">,</span> <span class="n">data_coords</span><span class="p">:</span> <span class="n">Array</span><span class="p">,</span> <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">379</span>
+<span class="normal">380</span>
+<span class="normal">381</span>
+<span class="normal">382</span>
+<span class="normal">383</span>
+<span class="normal">384</span>
+<span class="normal">385</span>
+<span class="normal">386</span>
+<span class="normal">387</span>
+<span class="normal">388</span>
+<span class="normal">389</span>
+<span class="normal">390</span>
+<span class="normal">391</span>
+<span class="normal">392</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">interp_cs_property</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Array</span><span class="p">,</span> <span class="n">data_coords</span><span class="p">:</span> <span class="n">Array</span><span class="p">,</span> <span class="n">coords</span><span class="p">:</span> <span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Array</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Helper function for interpolating cross-sectional structural properties along a beam.</span>
 <span class="sd">    """</span>
@@ -6538,7 +6536,7 @@ an increase in panel count.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>If True, crease the mass model using point lumped masses. If False, use a distributed mass
+                <p>If True, create the mass model using point lumped masses. If False, use a distributed mass
 model.</p>
               </div>
             </td>
@@ -6664,7 +6662,7 @@ model.</p>
 <span class="sd">    :param variable_disc_wake: If True, use a variable discretisation wake to extend the wake further downstream without</span>
 <span class="sd">    an increase in panel count.</span>
 <span class="sd">    :param custom_dt: Set a custom time step length. If None, uses the default time step length to enforce CFL=1.</span>
-<span class="sd">    :param lumped_mass: If True, crease the mass model using point lumped masses. If False, use a distributed mass</span>
+<span class="sd">    :param lumped_mass: If True, create the mass model using point lumped masses. If False, use a distributed mass</span>
 <span class="sd">    model.</span>
 <span class="sd">    :return: CoupledAeroelastic Pazy wing model.</span>
 <span class="sd">    """</span>
@@ -7923,7 +7921,7 @@ to the wing plane. If None, no free-hinging wingtips are used.</p>
         <span class="n">fin_coord_index</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_fin</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">fuselage_coord_index</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">left_tail_coord_index</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_half_tail</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">fin_coord_index</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">right_tail_coord_index</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">fin_coord_index</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="o">*</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_fin</span><span class="p">)</span> <span class="o">+</span> <span class="n">left_tail_coord_index</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+            <span class="p">(</span><span class="n">fin_coord_index</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="o">*</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_half_tail</span><span class="p">)</span> <span class="o">+</span> <span class="n">left_tail_coord_index</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
         <span class="p">)</span>
 
         <span class="n">conn_left_wing</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
@@ -9502,8 +9500,7 @@ when combined with a lower m_star value.</p>
 <span class="normal">913</span>
 <span class="normal">914</span>
 <span class="normal">915</span>
-<span class="normal">916</span>
-<span class="normal">917</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_xhale</span><span class="p">(</span>
+<span class="normal">916</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_xhale</span><span class="p">(</span>
     <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
     <span class="n">ga_mult</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
     <span class="n">flowfield</span><span class="p">:</span> <span class="n">FlowField</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -10101,7 +10098,6 @@ when combined with a lower m_star value.</p>
         <span class="n">gamma_dot_relaxation</span><span class="o">=</span><span class="n">gamma_dot_relaxation</span><span class="p">,</span>
         <span class="n">mirror_point</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="k">if</span> <span class="n">half_model</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">mirror_normal</span><span class="o">=</span><span class="n">Y_AXIS</span> <span class="k">if</span> <span class="n">half_model</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">variable_wake_disc</span><span class="o">=</span><span class="n">variable_disc_wake</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">variable_disc_wake</span><span class="p">:</span>

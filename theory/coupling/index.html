@@ -2421,8 +2421,9 @@ loop breaks as soon as any of the enabled criteria is satisfied. Only tolerances
 in the displacement update, propagating a solver failure. A <code>max_n_iter</code> cap terminates the loop even when the
 tolerances are never met, and either
 <code>max_n_iter</code> or at least one tolerance must be supplied.</p>
-<p>Within each FSI iteration the aero forcing on the beam is under-relaxed with an Aitken <span class="arithmatex">\(\Delta^2\)</span> update, which
-generally improves convergence.</p>
+<p>In static solves, the aero forcing on the beam is under-relaxed within each FSI iteration with an Aitken <span class="arithmatex">\(\Delta^2\)</span>
+update, which generally improves convergence. For dynamic solves this is disabled by default, and is enabled by setting
+<code>fsi_aitken=True</code> in the FSI <code>ConvergenceSettings</code>.</p>
 
 
 

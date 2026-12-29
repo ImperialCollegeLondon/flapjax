@@ -3066,7 +3066,6 @@ fsi_divergence_tol = 1.0e-3</div>
 <span class="n">hale</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">kernels_w</span> <span class="o">=</span> <span class="p">[</span><span class="n">wing_wake_kernel</span><span class="p">,</span> <span class="o">*</span><span class="n">hale</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">kernels_w</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span>
 
 <span class="n">dt</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hale</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">dt</span><span class="p">)</span>  <span class="c1"># time step length</span>
-<span class="n">hale</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">variable_wake_disc</span> <span class="o">=</span> <span class="kc">True</span>
 <span class="n">hale</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">set_design_variables</span><span class="p">(</span>
     <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
     <span class="n">flowfield</span><span class="o">=</span><span class="n">hale</span><span class="o">.</span><span class="n">aero</span><span class="o">.</span><span class="n">flowfield</span><span class="p">,</span>
@@ -3151,7 +3150,6 @@ def wing_wake_kernel(x: Array, y: Array) -&gt; Array:
 hale.aero.kernels_w = [wing_wake_kernel, *hale.aero.kernels_w[1:]]
 
 dt = float(hale.aero.dt)  # time step length
-hale.aero.variable_wake_disc = True
 hale.aero.set_design_variables(
     dt=dt,
     flowfield=hale.aero.flowfield,
