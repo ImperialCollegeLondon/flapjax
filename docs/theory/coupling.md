@@ -43,7 +43,8 @@ in the displacement update, propagating a solver failure. A `max_n_iter` cap ter
 tolerances are never met, and either
 `max_n_iter` or at least one tolerance must be supplied.
 
-Within each FSI iteration the aero forcing on the beam is under-relaxed with an Aitken $\Delta^2$ update, which
-generally improves convergence.
+In static solves, the aero forcing on the beam is under-relaxed within each FSI iteration with an Aitken $\Delta^2$
+update, which generally improves convergence. For dynamic solves this is disabled by default, and is enabled by setting
+`fsi_aitken=True` in the FSI `ConvergenceSettings`.
 
 

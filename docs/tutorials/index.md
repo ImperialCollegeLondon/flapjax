@@ -21,7 +21,7 @@ write ``.vtu`` and ``.pvd`` files to disk, which can be visualised in ParaView.
       constraints using the ``dynamic_solve()`` routine.
 - Aeroelastic
     - [Simple HALE single-case gust response](simple_hale_single_gust.ipynb) - Free-flying high aspect ratio aircraft
-      configuration subject to a one-minus-cosine gust. This first uses the aeroelastic``trim()``
+      configuration subject to a one-minus-cosine gust. This first uses the aeroelastic ``trim()``
       routine to find the thrust and elevator deflection that satisfy trim conditions, before using the aeroelastic
       ``dynamic_solve()`` routine to find the time-domain response of the aircraft.
     - [Simple HALE gust response](simple_hale_gust.ipynb) - This tutorial demonstrates the same analysis as the single

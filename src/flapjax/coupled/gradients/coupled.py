@@ -167,7 +167,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         f_ext_aero_global = aero_sol.project_forcing_to_beam(
             i_ts=0,
             rmat=hg[:, :3, :3],
-            zeta_b0=self.aero.zeta_b0,
+            zeta_b0=inner_case.aero.zeta_b0,
             include_unsteady=False,
         )
 
@@ -296,7 +296,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             solver_settings: AdjointSolverSettings = DEFAULT_ADJOINT_SOLVER_SETTINGS,
     ) -> tuple[AeroelasticDesignVariables, Array]:
         r"""
-        Computes the static grads of the structure, which is used to compute gradients of the loss with respect to
+        Computes the static adjoint of the structure, which is used to compute gradients of the loss with respect to
         the structure's parameters.
         :param case: AeroelasticCase containing the current state of the aeroelastic system.
         :param objective: Objective function that takes the structure and design variables and returns an array
@@ -346,7 +346,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             force_relative_motion=True,
         )
 
-        cot_j0 = jnp.eye(n_f).reshape(n_f, *j0_shape)  # seed for backpropogation
+        cot_j0 = jnp.eye(n_f).reshape(n_f, *j0_shape)  # seed for backpropagation
         p_j_p_varphi_raw, p_j_p_x_raw = jax.vmap(vjp_fn)(cot_j0)  # sensitivities
 
         p_j_p_varphi_flat = p_j_p_varphi_raw.reshape(n_f, -1)  # (n_f, n_dof)
@@ -697,7 +697,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         tuple[Array, AeroelasticDesignVariables],
     ]:
         r"""
-        Build the VJP of the initial-timestep objective for pertubations in the design variables, and optionally the
+        Build the VJP of the initial-timestep objective for perturbations in the design variables, and optionally the
         initial states.
         :param case: AeroelasticCase solution for the initial timestep.
         :param objective: Objective function which takes the system full states, design variables and timestep index.

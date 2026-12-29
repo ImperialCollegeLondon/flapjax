@@ -220,12 +220,6 @@ class ArrayList:
         """
         return self.data[idx]
 
-    def combine(self, *other: ArrayList) -> ArrayList:
-        new_list = list(self.data)
-        for o_ in other:
-            new_list.extend(list(o_.data))
-        return ArrayList(new_list)
-
     def ravel(self) -> Array:
         r"""
         Flatten the sequence of arrays into a single 1D array.
@@ -261,7 +255,7 @@ class ArrayList:
             *idx: EllipsisType | int | slice | Array | None,
     ) -> ArrayList:
         r"""
-        Get the value of all arrays at the given index. This is equivalent to `self[i][idx] for i in range(varphi)`.
+        Get the value of all arrays at the given index. This is equivalent to `self[i][idx] for i in range(len(self))`.
         """
         return ArrayList([self.data[i][idx] for i in range(len(self.data))])
 

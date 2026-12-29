@@ -2,19 +2,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import fields, is_dataclass
-from typing import Any, Protocol, Self, TypeVar, cast
+from typing import Any, Self, cast
 
 from jax import Array, tree_util
 from jax import numpy as jnp
-
-
-class SupportsPytree(Protocol):
-    def _dynamic_names(self) -> Sequence[str]: ...
-
-    def _static_names(self) -> Sequence[str]: ...
-
-
-T = TypeVar("T", bound=SupportsPytree)
 
 
 def make_pytree[T](cls: type[T]) -> type[T]:

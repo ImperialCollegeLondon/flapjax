@@ -28,7 +28,6 @@ class TestRotInvariance:
         uvlm = UVLM(
             grid_shapes=[disc],
             dof_mapping=jnp.arange(0, mn + 1),
-            variable_wake_disc=False,
             dt=1.0,
             flowfield=ConstantFlowField(jnp.array((0.0, 10.0, 3.0)), 1.225, True),
             zeta_b0=x_grid,

@@ -58,20 +58,6 @@ def _check_connectivity(connectivity: Array, num_nodes: int) -> None:
             )
 
 
-def _n_elem_per_node(connectivity: Array, n_nodes: int) -> Array:
-    r"""
-    Computes the number of elements connected to each node in the structure.
-    :param connectivity: Connectivity array, ``(n_elem, 2)``.
-    :return: Number of elements connected to each node, ``(num_nodes, )``.
-    """
-
-    return jnp.bincount(
-        connectivity.ravel(),
-        minlength=connectivity.shape[0],
-        length=n_nodes,
-    )
-
-
 def _k_t_entry(
     d: Array,
     p_d: Array,
@@ -89,7 +75,7 @@ def _k_t_entry(
     :param length: Element length, ``()``.
     :param eps: Beam strain vector, ``(6, )``.
     :param k: Beam cross-sectional stiffness matrix, ``(6, 6)``.
-    :param ad_inv: Inverse grads matrix for element, ``(6, 6)``.
+    :param ad_inv: Inverse adjoint matrix for element, ``(6, 6)``.
     :param include_geometric: Whether to include geometric stiffness contribution, bool.
     :return: Stiffness matrix entry, ``(12, 12)``.
     """
@@ -103,7 +89,7 @@ def _k_t_entry(
         f = jnp.einsum("ijk, kl->ijl", e, p_d)
 
         # (12, 12)
-        k_tg = jnp.einsum("jil,j->il", f, (k * length) @ eps)
+        k_tg = jnp.einsum("jil,j->il", f, k @ eps)
         k_t += k_tg
     return k_t
 
@@ -119,7 +105,7 @@ def _integrate_m_l(
     Approximates the integral :math:`\int_L \mathbf{Q}(s, \mathbf{d})^{\top} \mathcal{M}_{CS} \mathbf{Q}(s, \mathbf{d}) \ ds`
     :param m_cs: Cross sectional mass matrix, ``(6, 6)``.
     :param d: Configuration vector, ``(6, )``.
-    :param ad_inv: Inverse grads matrix for element, ``(6, 6)``
+    :param ad_inv: Inverse adjoint matrix for element, ``(6, 6)``
     :param length: Element length, ()
     :param int_order: Order of integration, 3, 4, or 5.
     :return: Integrated mass matrix, ``(12, 12)``
@@ -158,7 +144,7 @@ def _integrate_c_t(
     :param v_ab: Nodal local velocities, ``(12, )``.
     :param d: Configuration vector, ``(6, )``.
     :param d_dot: Configuration velocity vector, ``(6, )``.
-    :param ad_inv: Inverse grads matrix for element, ``(6, 6)``
+    :param ad_inv: Inverse adjoint matrix for element, ``(6, 6)``
     :param length: Element length, ``()``
     :param int_order: Order of integration, 1, 2, or 3
     :param include_q_dot: Whether to compute the contribution of the derivative of q_dot with respect to velocity.

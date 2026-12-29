@@ -213,7 +213,7 @@ Res: LinearResult,
     ) -> tuple[dict[str, LinearComponent], int]:
         r"""
         Helper function to create slices classes for the vectors, and count the number of elements.
-        Blocks should be passed in the int_order they are in the dataclass.
+        Blocks should be passed in the order they are in the dataclass.
         :param slice_entries: Sequence of _SliceEntry objects defining the slices.
         :return: Tuple of (slices class instance, total number of elements).
         """
@@ -253,7 +253,7 @@ Res: LinearResult,
         Unpack a vector into its components based on the provided slices.
         :param x: Vector to unpack, ``(n_elements, )`` or ``(n_tstep, n_elements)``
         :param slices: Slice name and linear component mapping.
-        :param add_t: If true, the first dimension of x_target is time steps.
+        :param add_t: If true, the first dimension of x is time steps.
         :return: Dictionary mapping of names to unpacked ArrayLists.
         """
         out = {}
@@ -618,77 +618,6 @@ Res: LinearResult,
             )
         )
 
-    @staticmethod
-    def _get_zero(
-            slices: dict[str, LinearComponent],
-    ) -> UnflattenedFields:
-        r"""
-        Get a zero unflattened object based on the provided slices.
-        :param slices: Dictionary mapping of names to linear components.
-        :return: unflattened object with zero arrays.
-        """
-        out = {}
-        for name, entry in slices.items():
-            if not entry.enabled:
-                out[name] = None
-            else:
-                if entry.shapes is None:
-                    raise ValueError("Invalid shape for unflattened object")
-
-                if isinstance(entry.slices, slice):
-                    assert isinstance(entry.shapes, tuple)
-                    out[name] = jnp.zeros(entry.shapes)
-                elif isinstance(entry.slices, Sequence):
-                    arrs = ArrayList([])
-                    for shape in entry.shapes:
-                        arrs.append(jnp.zeros(shape))
-                    out[name] = arrs
-        return out
-
-    def get_zero_input(self) -> InputUnflattened:
-        r"""
-        Get a zero input unflattened object.
-        :return: InputUnflattened object with zero arrays.
-        """
-        return self.input_object(**self._get_zero(shallow_as_dict(self.input_slices)))
-
-    def get_zero_state(self) -> StateUnflattened:
-        r"""
-        Get a zero state unflattened object.
-        :return: StateUnflattened object with zero arrays.
-        """
-        return self.state_object(**self._get_zero(shallow_as_dict(self.state_slices)))
-
-    def get_zero_output(self) -> OutputUnflattened:
-        r"""
-        Get a zero output unflattened object.
-        :return: OutputUnflattened object with zero arrays.
-        """
-        return self.output_object(**self._get_zero(shallow_as_dict(self.output_slices)))
-
-    @staticmethod
-    def _unflatten_sub_vec(vec: Array, component: LinearComponent) -> Array | ArrayList:
-        r"""
-        Obtain an ArrayList of arrays from a subvector based on the provided component.
-        :param vec: Total vector, [n_elements]
-        :param component: LinearComponent defining the slices and shape.
-        :return: ArrayList of arrays for each surface for the given component.
-        """
-
-        if component.shapes is None:
-            raise ValueError("Invalid shape for unflattened object")
-        if isinstance(component.shapes, tuple):
-            return vec[component.slices].reshape(component.shapes)
-        elif isinstance(component.shapes, ArrayListShape):
-            arrs = ArrayList([])
-            cnt = 0
-            for shape in component.shapes:
-                size = prod(shape)
-                arrs.append(vec[cnt: cnt + size].reshape(shape))
-            return arrs
-        else:
-            raise TypeError("Invalid shape for unflattened object")
-
 
 @make_pytree
 class LinearSystem:
@@ -701,6 +630,7 @@ class LinearSystem:
         "n_states",
         "n_outputs",
         "continuous_time",
+        "removed_u_np1",
     )
 
     def __init__(
@@ -734,7 +664,7 @@ class LinearSystem:
 
     def remove_u_np1(self) -> None:
         r"""
-        Remove the dependence on u at time varphi+1 from the linear system, modifying b and d accordingly.
+        Remove the dependence on u at time n+1 from the linear system, modifying b and d accordingly.
         :math:`D_{new} = C B + D` and :math:`B_{new} = A B`
         """
         if self.removed_u_np1:
@@ -790,7 +720,13 @@ class LinearSystem:
                 b_d = mat_inv @ (b_c * self.dt)
 
         return LinearSystem(
-            a=a_d, b=b_d, c=self.c, d=self.d, dt=self.dt, continuous_time=False
+            a=a_d,
+            b=b_d,
+            c=self.c,
+            d=self.d,
+            dt=self.dt,
+            continuous_time=False,
+            removed_u_np1=self.removed_u_np1,
         )
 
     def run(self, u: Array, x0: Array | None = None) -> tuple[Array, Array]:
@@ -806,11 +742,11 @@ class LinearSystem:
         n_tstep = u.shape[0]
 
         if self.continuous_time:
-            self.continuous_to_discrete()
+            return self.continuous_to_discrete().run(u, x0)
 
         def state_func(i_ts: int, x_: Array) -> Array:
             r"""
-            State update function for time step i_ts, given as :math:`x_{varphi} = A x_{varphi-1} + B u_{varphi-1}` or :math:`x_n = A x_{varphi-1} + B u_n`.
+            State update function for time step i_ts, given as :math:`x_n = A x_{n-1} + B u_{n-1}` or :math:`x_n = A x_{n-1} + B u_n`.
             :param i_ts: Time step index to obtain new states for.
             :param x_: State history array being updated, ``(n_tstep, n_states)``
             :return: Updated state history array, ``(n_tstep, n_states)``
@@ -884,6 +820,7 @@ def filter_mode_order(
         mode_filter: ModalFilter,
         tiebreaker: Array,
         struct_content: Array | None = None,
+        partner: Array | None = None,
 ) -> tuple[Array, Array]:
     r"""
     Order a spectrum according to ``mode_filter``, truncating it to ``n_modes`` where that is set.
@@ -900,6 +837,8 @@ def filter_mode_order(
         of the eigenvalue.
     :param struct_content: Fraction of each eigenvector's energy held in the beam states, or None to skip
         the ``min_struct_content`` test.
+    :param partner: Mask of redundant conjugate partners, ``(n_modes,)``, or None to detect them from the
+        frequency and damping.
     :return: Indices into the spectrum after ordering and truncation, ``(n_out,)``, and the number of
         leading slots holding a mode that satisfies the filter.
     """
@@ -912,9 +851,10 @@ def filter_mode_order(
     # push conjugate partners past the truncation point (indexed by original position, then re-sorted so it
     # aligns with `idx`). Stable-argsort preserves the primary sort within each group.
     if mode_filter.remove_complex_conjugate:
-        partner = conjugate_partner_mask(
-            freq_hz=freq_natural_hz, damping=damping, tiebreaker=tiebreaker
-        )
+        if partner is None:
+            partner = conjugate_partner_mask(
+                freq_hz=freq_natural_hz, damping=damping, tiebreaker=tiebreaker
+            )
         idx = idx[jnp.argsort(partner[idx], stable=True)]
     else:
         partner = jnp.zeros(freq_natural_hz.shape, dtype=bool)
@@ -938,6 +878,19 @@ def filter_mode_order(
     return idx, n_keep
 
 
+def natural_frequency_and_damping(evals: Array) -> tuple[Array, Array]:
+    r"""
+    Natural frequency and damping ratio of continuous-time eigenvalues. Decaying real eigenvalues have no
+    natural frequency and give NaN, whereas growing ones (static divergence) use :math:`|\lambda|`.
+
+    :param evals: Continuous-time eigenvalues, ``(n_modes,)``.
+    :return: Natural frequencies in rad/s and damping ratios, ``(n_modes,)`` each.
+    """
+    magnitude = jnp.abs(evals)
+    is_decaying_real = (evals.imag == 0.0) & (evals.real <= 0.0)
+    return jnp.where(is_decaying_real, jnp.nan, magnitude), -evals.real / magnitude
+
+
 def filter_mode_order_from_eigenvalues(
         evals: Array,
         mode_filter: ModalFilter,
@@ -952,8 +905,7 @@ def filter_mode_order_from_eigenvalues(
         the ``min_struct_content`` test.
     :return: As :func:`filter_mode_order`.
     """
-    damping = -evals.real / jnp.abs(evals)
-    omega_natural = jnp.abs(evals.imag) / jnp.sqrt(1.0 - damping ** 2)
+    omega_natural, damping = natural_frequency_and_damping(evals)
     return filter_mode_order(
         freq_natural_hz=omega_natural / (2.0 * jnp.pi),
         damping=damping,

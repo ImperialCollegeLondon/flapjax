@@ -47,7 +47,7 @@ def generate_pazy_wing(
     :param variable_disc_wake: If True, use a variable discretisation wake to extend the wake further downstream without
     an increase in panel count.
     :param custom_dt: Set a custom time step length. If None, uses the default time step length to enforce CFL=1.
-    :param lumped_mass: If True, crease the mass model using point lumped masses. If False, use a distributed mass
+    :param lumped_mass: If True, create the mass model using point lumped masses. If False, use a distributed mass
     model.
     :return: CoupledAeroelastic Pazy wing model.
     """

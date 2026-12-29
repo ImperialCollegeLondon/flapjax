@@ -129,6 +129,7 @@ def gust_frf_adjoint(
     # compute primal gust FRF
     h_gust = _compute_gust_frf_base(
         system, dv_ref, varphi_eq, case, omega, frf_flowfield,
+        batch_size=batch_size,
         freq_batch_size=freq_batch_size,
     )
 
@@ -141,6 +142,7 @@ def gust_frf_adjoint(
         # differentiate through FRF computation
         return _compute_gust_frf_base(
             system, dv_, varphi_, case, omega, frf_flowfield,
+            batch_size=batch_size,
             freq_batch_size=freq_batch_size,
         )
 

@@ -198,7 +198,7 @@ class AdjointSolverSettings:
             return x, info
 
         x, info = vmap(_solve_row)(rhs, x0)
-        return x, jnp.max(info) == 0
+        return x, jnp.all(info == 0)
 
 
 DEFAULT_ADJOINT_SOLVER_SETTINGS = AdjointSolverSettings()
@@ -298,11 +298,16 @@ class ConvergenceStatus:
                     < self.convergence_settings.rel_disp_tol
             )
 
-        # check absolute force convergence
-        if self.convergence_settings.abs_force_tol is not None:
+        if (
+                self.convergence_settings.abs_force_tol is not None
+                or self.convergence_settings.rel_force_tol is not None
+        ):
             if delta_force is None:
                 raise ValueError("delta_force cannot be None")
             self.abs_force_val = jnp.linalg.norm(delta_force)
+
+        # check absolute force convergence
+        if self.convergence_settings.abs_force_tol is not None:
             self.converged_abs_force = (
                     self.abs_force_val < self.convergence_settings.abs_force_tol
             )

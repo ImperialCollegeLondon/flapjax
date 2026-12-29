@@ -115,7 +115,7 @@ def t_inv_se3(ha: Array) -> Array:
     Computes the inverse tangent operator for se(3). Formulation from Geometrically exact beam finite element formulated
     on the special Euclidean group SE(3), by Sonneville et al., 2013, Eq A.13.
     :param ha: se(3) algebra vector, ``(6, )``.
-    :return: Inverse angent operator, ``(6, 6)``.
+    :return: Inverse tangent operator, ``(6, 6)``.
     """
 
     def t_inv_se3_full() -> Array:

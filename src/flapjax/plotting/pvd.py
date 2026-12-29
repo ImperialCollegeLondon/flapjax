@@ -50,7 +50,7 @@ def write_pvd(
             collection,
             "DataSet",
             {
-                "timestep": f"{float(t):.04f}",
+                "timestep": f"{float(t):.10g}",
                 "group": "",
                 "part": "0",
                 "file": str(rel_filedir.as_posix()),

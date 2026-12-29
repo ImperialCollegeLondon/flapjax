@@ -9,7 +9,7 @@ deflections and rigid-body motions. This work makes use of a 2-noded constant cu
 
 This page explains the beam mathematical formulation for static and dynamic problems, and how it is implemented in
 FLAPJAX. The beam code is implemented in
-[`FLAPJAX.structure.beam`](../reference/structure.md).
+[`flapjax.structure.beam`](../reference/structure.md).
 
 ## Lie Groups
 
@@ -185,7 +185,7 @@ $$
 $$
 
 with $\mathbf{C}_T$ and $\mathbf{K}_T$ being the respective tangent gyroscopic and stiffness matrices,
-and $\mathbf{T}_{\varphi} = \mathrm{blkdiag} (\{\pmb{\varphi}_i\}_{i=1}^N)$ relating
+and $\mathbf{T}_{\varphi} = \mathrm{blkdiag} (\{\mathbf{T}(\pmb{\varphi}_i)\}_{i=1}^N)$ relating
 perturbations $\delta \pmb{\varphi}$ to their local counterparts $\delta \mathbf{h}$. The
 vector $\mathbf{r}_{\mathbf{f}, \text{dynamic}}$ is the forcing residual that we wish to drive to zero.
 
@@ -271,7 +271,7 @@ small.
 ## Convergence
 
 The static Newton-Raphson iteration and the dynamic corrector iteration share the same convergence framework
-(`ConvergenceSettings` / `ConvergenceStatus` in `FLAPJAX/utils/data_structures.py`). At iteration $k$, the linear system
+(`ConvergenceSettings` / `ConvergenceStatus` in `flapjax/utils/data_structures.py`). At iteration $k$, the linear system
 
 $$
 \mathbf{S}_T \, \Delta \pmb{\varphi}^{ (k)} = -\mathbf{r}_{\mathbf{f}}^{ (k)}
@@ -303,7 +303,7 @@ For a Lie group with group element $\mathbf{A}$ and algebra element $\tilde{\mat
 and logarithmic maps using infinite summations
 
 $$
-\exp (\tilde{\mathbf{a}}) = \sum_{i=0}^{\infty} \frac{\tilde{\mathbf{a}}^i}{i!}, \quad \log (\mathbf{a}) = \sum_{i=1}^{\infty} \frac{ (\pmb{\mathcal{I}} - \mathbf{A})^i}{i}
+\exp (\tilde{\mathbf{a}}) = \sum_{i=0}^{\infty} \frac{\tilde{\mathbf{a}}^i}{i!}, \quad \log (\mathbf{A}) = -\sum_{i=1}^{\infty} \frac{ (\pmb{\mathcal{I}} - \mathbf{A})^i}{i}
 $$
 
 and the tangent map
@@ -321,7 +321,7 @@ In SO (3), for some vector $\pmb{\omega} \in \mathbb{R}^3$, $\omega = ||\pmb{\om
 the matrix exponential is given as
 
 $$
-\exp_{SO (3)} (\tilde{\pmb{\omega}}) = \pmb{\mathcal{I}}_{3 \times 3} + \frac{\sin (\omega)}{\omega} \tilde{\pmb{\omega}} + \frac{1-\cos (a)}{\omega^2} \tilde{\pmb{\omega}}^2, \quad
+\exp_{SO (3)} (\tilde{\pmb{\omega}}) = \pmb{\mathcal{I}}_{3 \times 3} + \frac{\sin (\omega)}{\omega} \tilde{\pmb{\omega}} + \frac{1-\cos (\omega)}{\omega^2} \tilde{\pmb{\omega}}^2, \quad
 $$
 
 with logarithm
@@ -333,7 +333,7 @@ $$
 and tangent operator
 
 $$
-\mathbf{T}_{SO (3)} (\pmb{\omega}) = \pmb{\mathcal{I}}_{3 \times 3} - \frac{1-\cos (a)}{\omega^2} \tilde{\pmb{\omega}} + \frac{\omega - \sin (\omega)}{\omega^3} \tilde{\pmb{\omega}}.
+\mathbf{T}_{SO (3)} (\pmb{\omega}) = \pmb{\mathcal{I}}_{3 \times 3} - \frac{1-\cos (\omega)}{\omega^2} \tilde{\pmb{\omega}} + \frac{\omega - \sin (\omega)}{\omega^3} \tilde{\pmb{\omega}}^2.
 $$
 
 Equivalently, for SE (3), for some

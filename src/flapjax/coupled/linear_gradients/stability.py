@@ -64,7 +64,7 @@ def build_reference_case(
         f_ext_aero_global, jnp.transpose(hg[:, :3, :3], (0, 2, 1))
     )
 
-    # find the structural states so that they propogate the derivatives correctly
+    # find the structural states so that they propagate the derivatives correctly
     d_arr = inner.structure.make_d(hg)
     eps_arr = inner.structure.make_eps(d=d_arr)
 
@@ -233,6 +233,7 @@ def stability_adjoint(
         varphi_eq,
         case,
         n_struct_modes=n_struct_modes,
+        batch_size=batch_size,
     )
     lam_d, phi_r, phi_l = eig_left_right(a_matrix)
 
@@ -260,6 +261,7 @@ def stability_adjoint(
             varphi_,
             case,
             n_struct_modes=n_struct_modes,
+            batch_size=batch_size,
         )
 
     _, vjp_a = jax.vjp(_a_fn, dv_ref, varphi_eq)

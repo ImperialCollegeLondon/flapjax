@@ -50,7 +50,9 @@ class TestAutoNodeCreation:
             constraints={"hinge": hinge},
         )
         assert beam.n_nodes == 6  # check node count is increased to 6
-        assert hinge.node_j == 5  # check new node is added to end
+        # check new node is added to end, without modifying the input
+        assert beam.constraints["hinge"].node_j == 5
+        assert hinge.node_j is None
 
     def test_coords_auto_extended(self):
         r"""

@@ -7,7 +7,7 @@ import jax
 from jax import Array
 from jax import numpy as jnp
 
-from flapjax.algebra.se3 import exp_se3, hg_inv, hg_to_d, t_se3
+from flapjax.algebra.se3 import exp_se3, hg_inv, hg_to_d, t_inv_se3
 from flapjax.utils.utils import make_pytree
 
 
@@ -104,7 +104,7 @@ class SpringDamper(SoftConstraint):
         return -self.k @ self._varphi(hg) - self.c @ v
 
     def k_tangent(self, hg: Array, i_ts: int) -> Array:
-        return self.k @ t_se3(self._varphi(hg))
+        return self.k @ t_inv_se3(self._varphi(hg))
 
     def c_tangent(self, hg: Array, i_ts: int) -> Array:
         return self.c
@@ -144,7 +144,7 @@ class PrescribedMotion(SoftConstraint):
         return -self.k @ self._varphi(hg, i_ts) - self.c @ v
 
     def k_tangent(self, hg: Array, i_ts: int) -> Array:
-        return self.k @ t_se3(self._varphi(hg, i_ts))
+        return self.k @ t_inv_se3(self._varphi(hg, i_ts))
 
     def c_tangent(self, hg: Array, i_ts: int) -> Array:
         return self.c
@@ -308,7 +308,7 @@ class HardConstraint(ABC):
 
     @property
     def has_f_res(self) -> bool:
-        r"""Whether this constraint contributes internal forces, for example if it includes a srping or damper."""
+        r"""Whether this constraint contributes internal forces, for example if it includes a spring or damper."""
         return False
 
     def f_res(
@@ -558,7 +558,7 @@ class GroundedHinge(HardConstraint):
     ) -> None:
         r"""
         :param node_i: Index of the constrained node.
-        :param axis: Hinge axis direction ``(3, )``, given in the global frame.
+        :param axis: Hinge axis direction ``(3, )``, given in the frame of ``hg_ref``.
         :param hg_ref: Reference SE(3) frame ``(4, 4)`` the node is pinned to,
             or ``None`` to default to the node's initial pose.
         """

@@ -39,7 +39,7 @@ Full documentation, including tutorials, API reference and theory, is available 
 
 **Modelling**
 
-- Geometrically exact nonlinear beam formulated on the Special Euclidian SE(3) group. Supports multibody constraints
+- Geometrically exact nonlinear beam formulated on the Special Euclidean SE(3) group. Supports multibody constraints
   (`MultibodyHinge`, `GroundedHinge`) for hinged wingtips and jointed structures.
 - UVLM with multiple lifting surfaces, mirror symmetry planes, variable wake discretisation, control-surface
   deflection, and optional airfoil polar corrections.
@@ -183,4 +183,5 @@ Releases are driven entirely from GitHub; nothing is published from a local mach
    publish it.
 
 Publishing the release creates the tag, which triggers `publish_pypi.yml`. That workflow re-checks the version,
-builds the `flapjax` wheel, and uploads to PyPI. Documentation redeploys separately from the push to `main`.
+builds `flapjax` and `flapjax-full`, and uploads both to PyPI. Documentation redeploys separately from the push to
+`main`.

@@ -92,33 +92,23 @@ def generate_generic_pazy_wing(
             f"data.mass has length {n_mass}; expected {data.n_keypoints} (per-node)"
         )
 
-    cg_data = jnp.stack((data.cg_y, -data.cg_x, data.cg_z), axis=1)  # [n_mass, 3]
-
-    # inertia tensor at CG, in beam-local frame
-    j_cg_data = jnp.zeros((n_mass, 3, 3))
-
-    idx_keys = (
-        (0, 0, "i_yy"),
-        (1, 1, "i_xx"),
-        (2, 2, "i_zz"),
-        (0, 1, "i_xy"),
-        (1, 2, "i_xz"),
-        (0, 2, "i_yz"),
-    )
-    for i, j, key in idx_keys:
-        j_cg_data = j_cg_data.at[:, i, j].set(getattr(data, key))
-        j_cg_data = j_cg_data.at[:, j, i].set(getattr(data, key))
-
-    # parallel-axis shift inertia from CG to the beam axis, at each keypoint
-    skew_cg_data = jax.vmap(vec_to_skew)(cg_data)  # [n_mass, 3, 3]
-    if (
-            data.inertia_at_axis
-    ):  # different Pazy data sets provide inertia either at the CG or at the beam axis
-        j_axis_data = j_cg_data
+    if y_vector_override is not None:
+        y_vector = jnp.broadcast_to(y_vector_override[None, :], (n_elem, 3))
     else:
-        j_axis_data = j_cg_data - data.mass[:, None, None] * (
-                skew_cg_data @ skew_cg_data
-        )
+        y_vector = jnp.broadcast_to(jnp.array((-1.0, 0.0, 0.0)), (n_elem, 3))
+
+    m_keypoint = build_lumped_mass_matrices(data)
+
+    # rotation from the data frame, where y is along the beam, to the element frame
+    e_x = jnp.array((0.0, 1.0, 0.0))
+    e_y = y_vector[0].at[1].set(0.0)
+    e_y /= jnp.linalg.norm(e_y)
+    rmat_elem = jnp.stack((e_x, e_y, jnp.cross(e_x, e_y)))
+
+    cg_data = (
+            jnp.stack((data.cg_x, data.cg_y, data.cg_z), axis=1) @ rmat_elem.T
+    )  # [n_mass, 3]
+    j_axis_data = rmat_elem @ m_keypoint[:, 3:, 3:] @ rmat_elem.T  # [n_mass, 3, 3]
 
     if lumped_mass:
         if node_multiplier != 1:
@@ -126,7 +116,7 @@ def generate_generic_pazy_wing(
                 "lumped_mass=True with a node multiplier > 1 leads to nodes with zero mass"
             )
 
-        m_lumped_arr = build_lumped_mass_matrices(data)
+        m_lumped_arr = m_keypoint
 
         # keypoints sit at every node_multiplier-th node of the refined mesh
         m_lumped_index = jnp.arange(n_mass) * node_multiplier
@@ -203,12 +193,6 @@ def generate_generic_pazy_wing(
     conn = jnp.stack(
         [jnp.arange(n_nodes - 1), jnp.arange(1, n_nodes)], axis=1
     )  # [n_elem, 2]
-    if y_vector_override is not None:
-        y_vector = jnp.broadcast_to(y_vector_override[None, :], (n_elem, 3))
-    else:
-        y_vector = jnp.zeros((n_elem, 3))  # [n_elem, 3]
-        y_vector = y_vector.at[:, 0].set(-1.0)
-
     if custom_dt is None:
         if float(flowfield.u_inf_mag) == 0.0:
             raise ValueError(
@@ -317,7 +301,6 @@ def build_lumped_mass_matrices(
 
     j_inertia_ref = jnp.zeros((n_mass, 3, 3))
     for k, (i, j) in enumerate(
-            # different ordering from the about-axis inertia tensor built above
             ((0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2))
     ):
         j_inertia_ref = j_inertia_ref.at[:, i, j].set(inertia_[:, k])

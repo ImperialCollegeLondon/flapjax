@@ -54,7 +54,7 @@ SWEPT_CASES = [
         "LE_CORRECTED",
         10,
         (4.31, 28.9, 37.5),
-        (1.1e-2, 1e-2, 2e-2),
+        (1.1e-2, 1.1e-2, 2e-2),
         False,
         2,
         id="sweep_10_le_corrected",

@@ -16,7 +16,7 @@ from flapjax.structure.linear.data_structures import (
     StructureOutputUnflattened,
     StructureStateUnflattened,
 )
-from flapjax.structure.utils import get_solve_dofs, transform_nodal_vect
+from flapjax.structure.utils import transform_nodal_vect
 from flapjax.utils.constants import BASE_LOBATTO_ORDER
 from flapjax.utils.linear import LinearComponent, LinearModel, LinearSystem, SliceEntry
 from flapjax.utils.utils import make_pytree
@@ -66,15 +66,11 @@ class LinearBeam(
             prescribed_dofs: Sequence[int] | Array | slice | int | None = None,
     ):
         if prescribed_dofs is not None:
-            prescribed_dofs = beam.make_prescribed_dofs_tuple(prescribed_dofs)
-            free_dofs = get_solve_dofs(
-                n_dof=beam.n_dof, prescribed_dofs=prescribed_dofs
+            reference = reference.with_prescribed_dofs(
+                beam.make_prescribed_dofs_tuple(prescribed_dofs)
             )
-        else:
-            # inherit from the reference by default
-            free_dofs = reference.free_dofs
-        self.free_dofs: tuple = free_dofs
-        self.n_free_dof: int = len(free_dofs)
+        self.free_dofs: tuple = reference.free_dofs
+        self.n_free_dof: int = len(self.free_dofs)
         self.n_nodes: int = beam.n_nodes
         self.modal_states: bool = n_modes is not None
         self.modal_inputs: bool = modal_inputs
@@ -304,7 +300,7 @@ class LinearBeam(
         q_state_size = self.n_modes if self.modal_states else self.n_free_dof
 
         # dynamics matrix: [q_dot; q_ddot] = A [q; q_dot]
-        # includes Raleigh damping contribution if enabled
+        # includes Rayleigh damping contribution if enabled
         m_inv_c = (
             lu_solve(m_lu, self.c)
             if self.c is not None
@@ -369,7 +365,7 @@ class LinearBeam(
     ) -> StructureLinearResult:
         r"""
         Run the linear system.
-        :param u: Total input over time (reference + pertubation).
+        :param u: Total input over time (reference + perturbation).
         :param x0: Initial state perturbations, defaults to zero state.
         :return: Linear system results.
         """
@@ -396,22 +392,17 @@ class LinearBeam(
             if q0_arr is None:
                 return jnp.zeros((q_state_size,))
 
-            match q0_arr.shape:
-                case (self.n_nodes, 6):
-                    q0_nodal = q0_arr.ravel()[self.free_dofs]  # remove prescribed dofs
-                    if self.modal_states:
-                        q0__ = self.nodal_to_modal(q0_nodal)
-                    else:
-                        q0__ = q0_nodal
-                case (self.n_modes, ):
-                    if not self.modal_states:
-                        raise NotImplementedError(
-                            "Inputs cannot be modal for a nodal system"
-                        )
-                    q0__ = q0_arr
-                case _:
-                    raise ValueError("Invalid input for initial states")
-            return q0__
+            if q0_arr.shape == (q_state_size,):
+                return q0_arr
+            if q0_arr.shape == (self.n_nodes, 6):
+                # remove prescribed dofs
+                q0_arr = q0_arr.ravel()[jnp.array(self.free_dofs)]
+            if q0_arr.shape != (self.n_free_dof,):
+                raise ValueError("Invalid input for initial states")
+            if self.modal_states:
+                assert self.mode_shapes is not None
+                return jnp.linalg.lstsq(self.mode_shapes.T, q0_arr)[0]
+            return q0_arr
 
         q0 = _project_initial(q0_)  # (n_free_dof | n_modes, )
         q0_dot = _project_initial(q0_dot_)  # (n_free_dof | n_modes, )

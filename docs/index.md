@@ -118,8 +118,10 @@ creates the model in the form of a Python object. A common workflow is as follow
    contains all of the information that defines the model (reference coordinates, element stiffness, aerodynamic
    geometry, velocity, etc). Creating this model does not perform any analysis.
 2) Use the model object to perform analysis, which are member functions of the model - many solvers are available. There
-   is no limit to the number of analyses that can be performed on a single model object, as running a solver never
-   modifies it. These solvers will return a solution object, which contains the results of the analysis, for example
+   is no limit to the number of analyses that can be performed on a single model object, as running a solver does
+   not modify its design variables. The exceptions are `trim()` and `initialise_dynamic()`, which update the flow field
+   and trim variables of the model in place. These solvers will return a solution object, which contains the results of
+   the analysis, for example
    displacements, aerodynamic forces, etc. We may often use the solution object as an input to another analysis.
    This approach can allow for efficient workflows; for example, reusing a trimmed static solution as the initial
    condition for a number of dynamic analyses.

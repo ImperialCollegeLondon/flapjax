@@ -237,6 +237,7 @@ class BaseCoupledAeroelastic:
         return BaseCoupledAeroelastic(
             structure=self.structure.case_from_dv(dv.structure),
             aero=self.aero.case_from_dv(dv.aero),
+            fsi_convergence_settings=self.fsi_convergence_settings,
         )
 
     def get_design_variables(
@@ -246,7 +247,7 @@ class BaseCoupledAeroelastic:
     ) -> AeroelasticDesignVariables:
         r"""
         Obtain the design variables describing the wing.
-        :param case:
+        :param case: Aeroelastic case providing the forces, thrust and control surface inputs.
         :param grads_to_compute: Data structure which describes which design variables should be obtained. If none, all
         variables are obtained.
         :return: AeroelasticDesignVariables object.
@@ -643,19 +644,6 @@ class BaseCoupledAeroelastic:
                 structure=self.structure,
                 zeta_b0=self.aero.zeta_b0,
             )
-
-            # set forces at timestep 0
-            # this is important as the time integration scheme refers to these values when solving the first timestep
-            if f_ext_follower is not None and case.structure.f_ext_follower is not None:
-                case.structure.f_ext_follower = case.structure.f_ext_follower.at[
-                    0, ...
-                ].set(f_ext_follower[0, ...])
-            if f_ext_dead is not None and case.structure.f_ext_dead is not None:
-                case.structure.f_ext_dead = case.structure.f_ext_dead.at[0, ...].set(
-                    self.structure.make_f_dead_ext(
-                        f_ext=f_ext_dead[0, ...], rmat=case.structure.hg[0, :, :3, :3]
-                    )
-                )
         else:
             case = AeroelasticCase.initialise(
                 initial_snapshot=init_case,
@@ -666,8 +654,21 @@ class BaseCoupledAeroelastic:
                 zeta_b0=self.aero.zeta_b0,
             )
 
+        # set forces at timestep 0
+        # this is important as the time integration scheme refers to these values when solving the first timestep
+        if f_ext_follower is not None and case.structure.f_ext_follower is not None:
+            case.structure.f_ext_follower = case.structure.f_ext_follower.at[
+                0, ...
+            ].set(f_ext_follower[0, ...])
+        if f_ext_dead is not None and case.structure.f_ext_dead is not None:
+            case.structure.f_ext_dead = case.structure.f_ext_dead.at[0, ...].set(
+                self.structure.make_f_dead_ext(
+                    f_ext=f_ext_dead[0, ...], rmat=case.structure.hg[0, :, :3, :3]
+                )
+            )
+
         # propagate the dynamic prescribed_dofs to the case
-        case.structure.prescribed_dofs = prescribed_dofs
+        case.structure = case.structure.with_prescribed_dofs(prescribed_dofs)
 
         fsi_converge_status: ConvergenceStatus = ConvergenceStatus(
             self.fsi_convergence_settings
@@ -701,7 +702,8 @@ class BaseCoupledAeroelastic:
         r"""
         Initialise a dynamic aeroelastic snapshot from a static aeroelastic case. This takes a static aeroelastic case
         obtained under clamped conditions (i.e. `relative_motion` is True for the free stream), and sets the structural
-        velocity to be that of the freestream.
+        velocity to be that of the freestream. This sets ``relative_motion`` to False on the flowfield of this object, so
+        it must be restored before running another clamped solve.
         :param static_case: Static aeroelastic case.
         :param prescribed_dofs: Prescribed dofs. This is often useful for updating from a clamped trim to a free-flying
         dynamic case.

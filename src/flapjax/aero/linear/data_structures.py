@@ -88,7 +88,7 @@ class AeroLinearResult:
         elif isinstance(index, Array):
             index_ = index
         elif isinstance(index, int):
-            index_ = (index,)
+            index_ = jnp.array([index])
         elif index is None:
             index_ = jnp.arange(self.n_tstep)
         else:
@@ -112,7 +112,7 @@ class AeroLinearResult:
 
     def __getitem__(self, i_ts: int | Array) -> AeroCase:
         r"""
-        Get initial_snapshot of aerodynamic surface at a single time step
+        Get snapshot of aerodynamic surface at a single time step
         :param i_ts: Timestep index
         :return: AeroCase at specified time step
         """

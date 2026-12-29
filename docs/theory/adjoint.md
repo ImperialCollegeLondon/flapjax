@@ -23,7 +23,7 @@ coordinates, flow conditions — rather than a flat vector, and are carried as a
 
 Which gradients are requested is controlled by a `*GradsToCompute` object. Sensitivities that are not asked for are
 dropped from the design-variable vector entirely rather than computed and discarded, which can at times save
-computataion cost.
+computation cost.
 
 ## Static adjoint
 
@@ -152,5 +152,5 @@ primal value alongside the gradient, so the objective does not need to be evalua
 
 ## Verifying gradients
 
-Every adjoint path in FLAPJAX is checked against finite differences of the primal solver in the test
+The main adjoint paths in FLAPJAX are checked against finite differences of the primal solver in the test
 suite, and the [tutorials](../tutorials/index.md) show the same comparison.

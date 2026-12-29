@@ -219,7 +219,7 @@ def generate_simple_hale(
         fin_coord_index = jnp.arange(n_fin + 1) + fuselage_coord_index[-1]
         left_tail_coord_index = jnp.arange(n_half_tail + 1) + fin_coord_index[-1]
         right_tail_coord_index = jnp.array(
-            (fin_coord_index[-1], *(jnp.arange(n_fin) + left_tail_coord_index[-1] + 1))
+            (fin_coord_index[-1], *(jnp.arange(n_half_tail) + left_tail_coord_index[-1] + 1))
         )
 
         conn_left_wing = jnp.stack(

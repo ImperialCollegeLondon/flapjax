@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Sequence
+from copy import copy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -395,7 +396,7 @@ class LinearUVLM(
             nu_w=u_np1.nu_w,
         )
 
-        # the forcing needs to be computed seperately to find its dependence on the current states
+        # the forcing needs to be computed separately to find its dependence on the current states
         rho = ref.flowfield.rho
 
         def v_out_func(x_target: Array) -> Array:
@@ -901,7 +902,7 @@ class LinearUVLM(
     ) -> AeroLinearResult:
         r"""
         Run the linear system.
-        :param u: Total input over time (reference + pertubation).
+        :param u: Input perturbation over time.
         :param x0: Initial state perturbations, defaults to zero state.
         :param flowfield: FlowField object to provide flow velocities for bound and wake upwash, defaults to no flow.
         """
@@ -920,7 +921,7 @@ class LinearUVLM(
         ]  # number of time steps from first surface, first entry
         t = self.reference.t + jnp.arange(0, n_tstep) * self.dt  # time vector
 
-        u_tot = u
+        u_tot = copy(u)
 
         if self.bound_upwash and flowfield is None and u_tot.nu_b is None:
             warn(
@@ -955,7 +956,7 @@ class LinearUVLM(
                 if u_tot.nu_b is None:
                     u_tot.nu_b = nu_b_flow
                 else:
-                    u_tot.nu_b += nu_b_flow
+                    u_tot.nu_b = u_tot.nu_b + nu_b_flow
             if self.wake_upwash:
                 nu_w_flow = ArrayList([])
                 for i_surf in range(self.reference.n_surf):
@@ -971,7 +972,7 @@ class LinearUVLM(
                 if u_tot.nu_w is None:
                     u_tot.nu_w = nu_w_flow
                 else:
-                    u_tot.nu_w += nu_w_flow
+                    u_tot.nu_w = u_tot.nu_w + nu_w_flow
         u_vec = self._pack_input_vector_t(u_tot)
 
         # run linear system
@@ -1020,7 +1021,7 @@ class LinearUVLM(
 
     def reference_snapshot(self) -> AeroCase:
         r"""
-        Get the reference (initial) initial_snapshot of the aerodynamic case. This will set the timestep as -1.
+        Get the reference (initial) snapshot of the aerodynamic case. This will set the timestep as -1.
         :return: StaticAero at reference state
         """
         return AeroCase(

@@ -879,7 +879,6 @@ def generate_xhale(
         gamma_dot_relaxation=gamma_dot_relaxation,
         mirror_point=jnp.zeros(3) if half_model else None,
         mirror_normal=Y_AXIS if half_model else None,
-        variable_wake_disc=variable_disc_wake,
     )
 
     if variable_disc_wake:

@@ -15,7 +15,7 @@ from flapjax.algebra.so3 import vec_to_skew
 SEMI_SPAN = 6.096
 CHORD = 1.8288
 EA = 0.33  # elastic axis normalised chordwise position
-CG = 0.43  # centre of mass normalised chordwise postion
+CG = 0.43  # centre of mass normalised chordwise position
 MASS = 35.71  # mass per unit length
 I_THETA = 8.64  # torsional inertia
 EI_FLAP = 9.77e6  # out-of-plane bending stiffness
@@ -72,7 +72,7 @@ def generate_goland_wing(
 
     n_elem = n_nodes - 1
 
-    # element frame: x is spanwise, y is upstream, and z is vertial
+    # element frame: x is spanwise, y is upstream, and z is vertical
     y_vector = jnp.array((-1.0, 0.0, 0.0))
 
     k_cs = jnp.diag(jnp.array((K_RIGID, K_RIGID, K_RIGID, gj, eiz, eiy)))

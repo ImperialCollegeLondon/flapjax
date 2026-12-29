@@ -44,6 +44,7 @@ from flapjax.algebra.array_utils import (
     neighbour_average,
     split_to_vertex,
 )
+from flapjax.algebra.se3 import hg_inv
 from flapjax.algebra.se3 import vect_product as se3_vect_product
 from flapjax.algebra.test_routines import check_if_all_se3_a, check_if_all_se3_g
 from flapjax.structure.utils import transform_nodal_vect
@@ -90,10 +91,8 @@ class UVLM:
         "beam_m",
         "n_bound_panels",
         "n_wake_panels",
-        "n_panels_tot",
         "gamma_b_slice",
         "gamma_w_slice",
-        "variable_wake_disc",
         "kernels_b",
         "kernels_w",
         "surf_b_names",
@@ -129,7 +128,6 @@ class UVLM:
             self,
             grid_shapes: Sequence[GridDiscretisation | tuple[int, int, int]],
             dof_mapping: ArrayList | Sequence[Array] | Array,
-            variable_wake_disc: bool = False,
             mirror_point: Array | None = None,
             mirror_normal: Array | None = None,
             kernel: KernelFunction | None = None,
@@ -154,7 +152,6 @@ class UVLM:
         :param grid_shapes: Discretisations for the number of chordwise, spanwise and wake-wise panels for each surface.
         May be passed as a sequence of either the GridDiscretisation class or a tuple of integers ordered as ``(m, n, m_star)``.
         :param dof_mapping: Mapping from aerodynamic grid points to structure grid points for each surface.
-        :param variable_wake_disc: If True, allow for variable wake discretisations.
         :param mirror_point: Optional point in mirror plane, ``(3, )``. If provided, this will apply mirroring of the aerodynamic
         geometry and flow about the plane defined by this point and the mirror normal.
         :param mirror_normal: Optional normal vector for mirror plane, ``(3, )``.
@@ -228,7 +225,6 @@ class UVLM:
         self.n_wake_panels: tuple[int, ...] = tuple(
             [gd.m_star * gd.n for gd in self.grid_disc]
         )
-        self.n_panels_tot: int = sum(self.n_bound_panels) + sum(self.n_wake_panels)
 
         # placeholder for aerodynamic local grid coordinates, and global coordinates for wing and wake
         self._hg_ref = None
@@ -260,7 +256,6 @@ class UVLM:
         self._dt: Array | None = None
 
         # wake discretisation parameters
-        self.variable_wake_disc: bool = variable_wake_disc
         self._delta_w = None
 
         # kernel definitions per surface (separate for wing and wake)
@@ -948,6 +943,37 @@ class UVLM:
             horseshoe=horseshoe,
         )
 
+    def v_total(
+            self,
+            x: Array,
+            t: Array,
+            zeta_b: ArrayList,
+            zeta_w: ArrayList,
+            gamma_b: ArrayList,
+            gamma_w: ArrayList,
+    ) -> Array:
+        r"""
+        Total velocity at arbitrary points, from the flowfield and that induced by the bound and wake grids.
+        :param x: Sample points, ``(..., 3)``.
+        :param t: Time.
+        :param zeta_b: Bound grid coordinates.
+        :param zeta_w: Wake grid coordinates.
+        :param gamma_b: Bound circulation.
+        :param gamma_w: Wake circulation.
+        :return: Velocity at the sample points, ``(..., 3)``.
+        """
+        return self.flowfield.vmap_call(x=x, t=t) + compute_v_ind(
+            cs=x,
+            zetas=ArrayList([*zeta_b, *zeta_w]),
+            gammas=ArrayList([*gamma_b, *gamma_w]),
+            kernels=[*self.kernels_b, *self.kernels_w],
+            # only wake edge filament is excluded
+            exclude_edges=[*((False, False),) * self.n_surf, *self.exclude_edge],
+            batch_size=self.batch_size,
+            mirror_normal=self.mirror_normal,
+            mirror_point=self.mirror_point,
+        )
+
     def base_solve_from_grid(
             self,
             q_nm1: AeroFullStates | None,
@@ -1060,27 +1086,12 @@ class UVLM:
         else:
             assert q_nm1 is not None and zeta_b_nm1 is not None
 
-            zeta_full = ArrayList([*zeta_b_nm1, *q_nm1.zeta_w])
-            gamma_full = ArrayList([*q_nm1.gamma_b, *q_nm1.gamma_w])
-
             def v_wake_prop(x_: Array) -> Array:
-                v = self.flowfield.vmap_call(x=x_, t=t_n)
                 if self.free_wake:
-                    v += compute_v_ind(
-                        cs=x_,
-                        zetas=zeta_full,
-                        gammas=gamma_full,
-                        kernels=[*self.kernels_b, *self.kernels_w],
-                        # only wake edge filament is excluded
-                        exclude_edges=[
-                            *((False, False),) * self.n_surf,
-                            *self.exclude_edge,
-                        ],
-                        batch_size=self.batch_size,
-                        mirror_normal=self.mirror_normal,
-                        mirror_point=self.mirror_point,
+                    return self.v_total(
+                        x_, t_n, zeta_b_nm1, q_nm1.zeta_w, q_nm1.gamma_b, q_nm1.gamma_w
                     )
-                return v
+                return self.flowfield.vmap_call(x=x_, t=t_n)
 
             zeta_w_n, gamma_w_n = propagate_wake(
                 gamma_b_nm1=q_nm1.gamma_b,
@@ -1117,7 +1128,9 @@ class UVLM:
         )
 
         # sampled at the physical collocation points, not transformed coordinates
-        v_bc_n = self.flowfield.surf_vmap_call(xs=c_n, t=t_n)  # (n_surf, )(m, n, 3)
+        v_bc_n = ArrayList(
+            [_pg(v) for v in self.flowfield.surf_vmap_call(xs=c_n, t=t_n)]
+        )  # (n_surf, )(m, n, 3)
 
         if not static:
             assert c_dot_n_bar is not None
@@ -1178,17 +1191,7 @@ class UVLM:
 
         def v_total_func(x_: Array) -> Array:
             assert gamma_w_n is not None
-            return self.flowfield.vmap_call(x=x_, t=t_n) + compute_v_ind(
-                cs=x_,
-                zetas=ArrayList([*zeta_b_n, *zeta_w_n]),
-                gammas=ArrayList([*gamma_b_n, *gamma_w_n]),
-                kernels=[*self.kernels_b, *self.kernels_w],
-                # only wake edge filament is excluded
-                exclude_edges=[*((False, False),) * self.n_surf, *self.exclude_edge],
-                batch_size=self.batch_size,
-                mirror_normal=self.mirror_normal,
-                mirror_point=self.mirror_point,
-            )
+            return self.v_total(x_, t_n, zeta_b_n, zeta_w_n, gamma_b_n, gamma_w_n)
 
         f_steady = compute_steady_forcing(
             zeta_b=zeta_b_n,
@@ -1527,7 +1530,7 @@ class UVLM:
         Solve the UVLM for prescribed grid motions.
         :param init_case: StaticAero object containing initial conditions for the solution at time step 0.
         :param hg_t: Beam coordinates over time, ``(n_tstep, n_nodes, 4, 4)``.
-        :param hg_dot_t: Beam coordinate time derivative over time, ``(n_tstep, n_nodes, 4, 4)``.
+        :param hg_dot_t: Exact time derivative of ``hg_t``, ``(n_tstep, n_nodes, 4, 4)``.
         :param cs_ang_t: Control surface angle time history, {name, ``(n_tstep, )``}.
         :param cs_vel_t: Control surface velocity time history, {name, ``(n_tstep, )``}.
         :return: AeroCase solution object.
@@ -1540,7 +1543,9 @@ class UVLM:
                 f"hg_dot_n must have the same shape as hg_n, got {hg_dot_t.shape} vs {hg_t.shape}"
             )
 
-        check_if_all_se3_a(hg_dot_t, True)
+        check_if_all_se3_a(
+            jnp.einsum("...ij,...jk->...ik", vmap(vmap(hg_inv))(hg_t), hg_dot_t), True
+        )
 
         n_tstep = hg_t.shape[0]
 
@@ -1706,7 +1711,7 @@ class UVLM:
             zetas=zeta_b_n
         )  # physical collocation points, used for freestream sampling only
 
-        # Prandtl-Glauert compressibility transformforward solve.
+        # Prandtl-Glauert compressibility transform, as in the forward solve.
         x_hat = inner_case.flowfield.u_inf_dir
         beta = inner_case.flowfield.beta
 
@@ -1747,8 +1752,8 @@ class UVLM:
             mirror_point=mirror_point_bar,
         )
 
-        v_bc_n = inner_case.flowfield.surf_vmap_call(
-            xs=c_n, t=t_n
+        v_bc_n = ArrayList(
+            [_pg(v) for v in inner_case.flowfield.surf_vmap_call(xs=c_n, t=t_n)]
         )  # (n_surf, )(m, n, 3)
 
         # structural component
@@ -1778,19 +1783,7 @@ class UVLM:
                 fn is not None for fn in self.polar_function
         ):
             def v_total_raw(x_: Array) -> Array:
-                return inner_case.flowfield.vmap_call(x=x_, t=t_n) + compute_v_ind(
-                    cs=x_,
-                    zetas=ArrayList([*zeta_b_n, *zeta_w_n_]),
-                    gammas=ArrayList([*gamma_b_nm1_update, *gamma_w_n_]),
-                    kernels=[*inner_case.kernels_b, *inner_case.kernels_w],
-                    exclude_edges=[
-                        *((False, False),) * self.n_surf,
-                        *inner_case.exclude_edge,
-                    ],
-                    batch_size=self.batch_size,
-                    mirror_normal=inner_case.mirror_normal,
-                    mirror_point=inner_case.mirror_point,
-                )
+                return inner_case.v_total(x_, t_n, zeta_b_n, zeta_w_n_, gamma_b_nm1_update, gamma_w_n_)
 
             f_steady_raw = compute_steady_forcing(
                 zeta_b=zeta_b_n,
@@ -1961,23 +1954,11 @@ class UVLM:
         zeta_b_n = inner_case.hg_to_zeta_b(hg_n=hg_n, cs_ang_n=cs_ang_n)
 
         def v_wake_prop(x_: Array) -> Array:
-            v = inner_case.flowfield.vmap_call(x=x_, t=t_n)
             if self.free_wake:
-                v += compute_v_ind(
-                    cs=x_,
-                    zetas=ArrayList([*zeta_b_nm1, *zeta_w_nm1_]),
-                    gammas=ArrayList([*gamma_b_nm1_, *gamma_w_nm1_]),
-                    kernels=[*inner_case.kernels_b, *inner_case.kernels_w],
-                    # only wake edge filament is excluded
-                    exclude_edges=[
-                        *((False, False),) * self.n_surf,
-                        *inner_case.exclude_edge,
-                    ],
-                    batch_size=self.batch_size,
-                    mirror_normal=inner_case.mirror_normal,
-                    mirror_point=inner_case.mirror_point,
+                return inner_case.v_total(
+                    x_, t_n, zeta_b_nm1, zeta_w_nm1_, gamma_b_nm1_, gamma_w_nm1_
                 )
-            return v
+            return inner_case.flowfield.vmap_call(x=x_, t=t_n)
 
         zeta_w_nm1_update, gamma_w_nm1_update = propagate_wake(
             gamma_b_nm1=gamma_b_nm1_,
@@ -2080,19 +2061,7 @@ class UVLM:
         )
 
         def v_total_func(x_: Array) -> Array:
-            return self.flowfield.vmap_call(x=x_, t=t_n) + compute_v_ind(
-                cs=x_,
-                zetas=ArrayList([*zeta_b_n, *zeta_w_n]),
-                gammas=ArrayList([*gamma_b_n, *gamma_w_n]),
-                kernels=[*self.kernels_b, *self.kernels_w],
-                exclude_edges=[
-                    *((False, False),) * self.n_surf,
-                    *self.exclude_edge,
-                ],
-                batch_size=self.batch_size,
-                mirror_normal=self.mirror_normal,
-                mirror_point=self.mirror_point,
-            )
+            return self.v_total(x_, t_n, zeta_b_n, zeta_w_n, gamma_b_n, gamma_w_n)
 
         f_steady = compute_steady_forcing(
             zeta_b=zeta_b_n,
@@ -2225,20 +2194,7 @@ class UVLM:
         nc_n = compute_nc(zetas=zeta_b_n)
 
         def v_total_func(x_: Array) -> Array:
-            return inner_case.flowfield.vmap_call(x=x_, t=t_n) + compute_v_ind(
-                cs=x_,
-                zetas=ArrayList([*zeta_b_n, *zeta_w_n_]),
-                gammas=ArrayList([*gamma_b_n_, *gamma_w_n_]),
-                kernels=[*inner_case.kernels_b, *inner_case.kernels_w],
-                # only wake edge filament is excluded
-                exclude_edges=[
-                    *((False, False),) * self.n_surf,
-                    *inner_case.exclude_edge,
-                ],
-                batch_size=self.batch_size,
-                mirror_normal=inner_case.mirror_normal,
-                mirror_point=inner_case.mirror_point,
-            )
+            return inner_case.v_total(x_, t_n, zeta_b_n, zeta_w_n_, gamma_b_n_, gamma_w_n_)
 
         f_steady = compute_steady_forcing(
             zeta_b=zeta_b_n,

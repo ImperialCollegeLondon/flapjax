@@ -186,7 +186,7 @@ class BeamStructure(BaseBeamStructure):
             ad_mode: ADMode = "reverse",
     ) -> tuple[StructureDesignVariables, Array]:
         r"""
-        Computes the static grads of the structure, which is used to compute gradients of the loss with respect to
+        Computes the static adjoint of the structure, which is used to compute gradients of the loss with respect to
         the structure's parameters.
         :param structure: StructureCase containing the current state of the structure.
         :param objective: Objective function that takes the structure and design variables and returns an array
@@ -486,6 +486,11 @@ class BeamStructure(BaseBeamStructure):
                 else jnp.zeros((inner_case.n_dof, inner_case.n_dof)),
                 v=v_alpha,
             ).reshape(-1, 6)
+
+        if inner_case.nodal_constraints or inner_case.multibody_constraints:
+            f_res_non_iner += inner_case.make_f_constraints(
+                hg=hg_alpha, v=v_alpha, i_ts=i_ts
+            )[0].reshape(-1, 6)
 
         f_res_non_iner += inner_case.add_thrust_force(
             force=jnp.zeros((inner_case.n_nodes, 6)), thrust=thrust_alpha
@@ -940,7 +945,7 @@ class BeamStructure(BaseBeamStructure):
             solver_settings: AdjointSolverSettings = DEFAULT_STRUCT_ADJOINT_SOLVER_SETTINGS,
     ) -> tuple[StructureDesignVariables, Array | None]:
         r"""
-        Dynamic structure grads problem. This computes the gradient of the objective of the dynamic response with
+        Dynamic structure adjoint problem. This computes the gradient of the objective of the dynamic response with
         respect to design variables. The objective has structure
         :math:`J = \sum_{i=1}^N \left(j(\mathbf{x}, \mathbf{y}_i)\right)` where :math:`\mathbf{x}` are the design variables
         and :math:`\mathbf{y}` are the structural states at each timestep, which depend on the design variables through
@@ -998,7 +1003,7 @@ class BeamStructure(BaseBeamStructure):
 
         n_adj_dof = 4 * (
                 self.n_dof - len(structure.prescribed_dofs)
-        )  # number of grads degrees of freedom
+        )  # number of adjoint degrees of freedom
 
         # check adjoint window
         i_ts_start_adj_, i_ts_end_adj_ = resolve_adjoint_i_ts_range(

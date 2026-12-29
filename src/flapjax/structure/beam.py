@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from copy import copy
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Literal, Self, overload
 
@@ -42,7 +43,6 @@ from flapjax.structure.utils import (
     _integrate_m_l,
     _k_t_entry,
     _make_c_t_lumped,
-    _n_elem_per_node,
     _split_connectivity,
     get_solve_dofs,
     transform_nodal_vect,
@@ -97,7 +97,6 @@ class BaseBeamStructure:
         "n_nodes",
         "n_dof",
         "connectivity",
-        "n_elem_per_node",
         "n_elem",
         "dof_per_elem",
         "y_vector_reference",
@@ -198,7 +197,8 @@ class BaseBeamStructure:
         :param alpha_m: Mass-proportional Rayleigh damping coefficient.
         :param beta_k: Stiffness-proportional Rayleigh damping coefficient.
         :param struct_convergence_settings: Structure convergence settings.
-        :param constraints: Named dict ``{name: constraint}``, or None, which add
+        :param constraints: Named dict ``{name: constraint}``, or None. Constraints are copied, so auto-created nodes
+        are only resolved on ``self.constraints``.
         :param coords: Node coordinates in the reference configuration, ``(n_nodes, 3)``. Supplying this (together
         with ``k_cs``) sets the design variables during construction, so that the returned object is immediately
         usable; otherwise call :meth:`set_design_variables` before solving.
@@ -218,7 +218,8 @@ class BaseBeamStructure:
         if constraints is None:
             named_constraints: dict[str, SoftConstraint | HardConstraint] = {}
         elif isinstance(constraints, Mapping):
-            named_constraints = dict(constraints)
+            # copied, as node indices and reference frames are resolved in place
+            named_constraints = {k: copy(c) for k, c in constraints.items()}
         else:
             raise ValueError("Invalid constraint input")
 
@@ -250,9 +251,6 @@ class BaseBeamStructure:
         self.connectivity: tuple[tuple[int, int], ...] = nested_list_to_tuple(
             connectivity.tolist()
         )  # (n_elem, 2)
-        self.n_elem_per_node: tuple[int] = tuple(
-            _n_elem_per_node(connectivity=connectivity, n_nodes=num_nodes).tolist()
-        )  # (n_nodes, )
         self.n_elem: int = connectivity.shape[0]
 
         self.dof_per_elem: tuple[tuple[float]] = nested_list_to_tuple(
@@ -295,7 +293,7 @@ class BaseBeamStructure:
         self.hg0_reference: Array = jnp.zeros((self.n_nodes, 4, 4))  # unoriented
         self.hg0: Array = jnp.zeros((self.n_nodes, 4, 4))  # oriented
 
-        # grads inverse action for the reference rotations
+        # adjoint inverse action for the reference rotations
         self.ad_inv_o0: Array = jnp.zeros((self.n_elem, 6, 6))
 
         # gravity settings
@@ -359,7 +357,7 @@ class BaseBeamStructure:
 
         # set the reference thrust to be zero, which can be overwritten later
         self.thrust_reference: dict[str, Array] = {
-            k: jnp.atleast_1d(1) for k in [k_ for k_, v in self.thrust_nodes]
+            k: jnp.zeros(1) for k in [k_ for k_, v in self.thrust_nodes]
         }
 
         # set the reference orientation, which can be overwritten later.
@@ -1103,9 +1101,8 @@ class BaseBeamStructure:
             )
 
         # mass
-        m_t = self.assemble_matrix_from_entries(
-            self.make_m_t(d=d, int_order=int_order)
-        )  # (n_dof, n_dof)
+        m_t_elem = self.make_m_t(d=d, int_order=int_order)  # (n_elem, 12, 12)
+        m_t = self.assemble_matrix_from_entries(m_t_elem)  # (n_dof, n_dof)
         if self.use_lumped_mass:
             m_t = self.add_lumped_contributions_to_arr(
                 arr=m_t, lumped_arr=self.m_lumped
@@ -1121,7 +1118,7 @@ class BaseBeamStructure:
 
         # stiffness
         k_t = self.make_k_t_full(
-            d=case.d, p_d=p_d, eps=eps, f_ext_dead=f_ext_dead, rmat=rmat, m_t=m_t
+            d=case.d, p_d=p_d, eps=eps, f_ext_dead=f_ext_dead, rmat=rmat, m_t=m_t_elem
         )
 
         k_modal_full = transform_mat_to_global(
@@ -1259,7 +1256,7 @@ class BaseBeamStructure:
         omega = jnp.sqrt(jnp.maximum(omega_sq, 0.0))
         freq_hz = omega / (2.0 * jnp.pi)
 
-        # damping can be obtained directly from the natural of the system and the Raleigh coefficients
+        # damping can be obtained directly from the natural of the system and the Rayleigh coefficients
         # includex filter to not damp the rigid-body modes
         safe_omega = jnp.where(omega > 0.0, omega, 1.0)
         damping = jnp.where(
@@ -1290,6 +1287,8 @@ class BaseBeamStructure:
             freq_range: tuple[float | Array, float | Array],
             damp_range: tuple[float | Array, float | Array],
             remove_complex_conjugate: bool,
+            alpha_m: float | Array = 0.0,
+            beta_k: float | Array = 0.0,
     ) -> tuple[Array, Array, Array, Array, Array]:
         # non-symmetric fallback for follower-load-deformed references
         m_inv_k = jnp.linalg.solve(m_nodal, k_nodal)
@@ -1306,8 +1305,10 @@ class BaseBeamStructure:
         match_idx = jnp.argmin(jnp.abs(omega_sq_l[None, :] - omega_sq[:, None]), axis=1)
         modes_l_matched = modes_l_raw[:, match_idx]
 
-        s = jnp.sqrt(-omega_sq)
-        s = jnp.where(jnp.imag(s) < 0, -s, s)
+        # roots of s^2 + (alpha_m + beta_k * omega^2) * s + omega^2 = 0
+        half_c = 0.5 * (alpha_m + beta_k * omega_sq)
+        s = jnp.sqrt(half_c ** 2 - omega_sq)
+        s = jnp.where(jnp.imag(s) < 0, -s, s) - half_c
         s_mag = jnp.abs(s)
         freq_hz = s_mag / (2.0 * jnp.pi)
         damping = -jnp.real(s) / s_mag
@@ -1322,6 +1323,8 @@ class BaseBeamStructure:
                 remove_complex_conjugate=remove_complex_conjugate,
             ),
             tiebreaker=jnp.real(s),
+            # damping splits the frequencies of a conjugate omega^2 pair, so identify them directly
+            partner=jnp.imag(omega_sq) < 0.0,
         )
 
         ordered_freq = freq_hz[idx]
@@ -1369,6 +1372,8 @@ class BaseBeamStructure:
                 freq_range,
                 damp_range,
                 remove_complex_conjugate,
+                alpha_m=self.alpha_m,
+                beta_k=self.beta_k,
             ),
         )
 
@@ -1551,7 +1556,7 @@ class BaseBeamStructure:
         r"""
         Add nodal constraint contributions to a system matrix.
         :param mat: System matrix to update, ``(n_dof, n_dof)``.
-        :param hg: SE(3) coordiantes, ``(n_nodes, 4, 4)``.
+        :param hg: SE(3) coordinates, ``(n_nodes, 4, 4)``.
         :param i_ts: Time-step index (0 for static solves).
         :param gamma_prime: Time-integrator gamma_prime for damping scaling, or ``None`` to skip damping.
         :return: Updated system matrix.
@@ -1582,11 +1587,6 @@ class BaseBeamStructure:
                     )
 
         return mat
-
-    @property
-    def n_multibody_constraints(self) -> int:
-        r"""Total number of scalar Lagrange-multiplier constraints."""
-        return sum(con.n_constraints for con in self.multibody_constraints)
 
     @property
     def n_holonomic_constraints(self) -> int:
@@ -1633,6 +1633,46 @@ class BaseBeamStructure:
             ]
         )
 
+    @staticmethod
+    def _constraint_pair(
+            con: HardConstraint, arr: Array | None
+    ) -> tuple[Array | None, Array | None]:
+        r"""
+        Values of a nodal array at both ends of a constraint. For a grounded constraint, the second end is the
+        reference frame for SE(3) frames, and zero otherwise.
+        """
+        if arr is None:
+            return None, None
+        if not con.is_grounded:
+            return arr[con.node_i], arr[con.node_j]
+        return arr[con.node_i], con.hg_ref if arr.ndim == 3 else jnp.zeros(6)
+
+    def _assemble_constraint_rows(
+            self,
+            holonomic: bool,
+            solve_dofs: Array,
+            block_func: Callable[[HardConstraint], tuple[Array, Array]],
+    ) -> Array:
+        r"""
+        Assemble the nodal Jacobian blocks of the hard constraints into rows at the solve DOFs.
+        :param holonomic: Whether to assemble the holonomic or the non-holonomic constraints.
+        :param solve_dofs: Free DOF indices, ``(n_solve,)``.
+        :param block_func: Function returning the blocks of a constraint for nodes i and j.
+        :return: Constraint Jacobian at solve DOFs, ``(n_constraints, n_solve)``.
+        """
+        rows = [jnp.zeros((0, self.n_dof))]
+        for con in self.multibody_constraints:
+            if con.is_holonomic != holonomic:
+                continue
+            block_i, block_j = block_func(con)
+            row = jnp.zeros((con.n_constraints, self.n_dof))
+            row = row.at[:, con.node_i * 6 + jnp.arange(6)].set(block_i)
+            if not con.is_grounded:
+                assert con.node_j is not None, "Non-grounded constraint has no node_j"
+                row = row.at[:, con.node_j * 6 + jnp.arange(6)].set(block_j)
+            rows.append(row)
+        return jnp.concatenate(rows)[:, solve_dofs]
+
     def _compute_holonomic_jacobian(
             self,
             hg: Array,
@@ -1646,29 +1686,13 @@ class BaseBeamStructure:
         :param phi: Accumulated configuration increment, ``(n_nodes, 6)`` or ``None``.
         :return: Constraint Jacobian at solve DOFs, ``(n_holonomic_constraints, n_solve)``.
         """
-        n_c = self.n_holonomic_constraints
-        jac_full = jnp.zeros((n_c, self.n_dof))
-        offset = 0
-        for con in self.multibody_constraints:
-            if not con.is_holonomic:
-                continue
-            phi_i = phi[con.node_i] if phi is not None else None
-            hg_j = con.hg_ref if con.is_grounded else hg[con.node_j]
-            phi_j = (
-                None
-                if con.is_grounded
-                else (phi[con.node_j] if phi is not None else None)
-            )
-            jac_i, jac_j = con.jacobian_local(hg[con.node_i], hg_j, phi_i, phi_j)
-            nc = con.n_constraints
-            dofs_i = con.node_i * 6 + jnp.arange(6)
-            jac_full = jac_full.at[offset: offset + nc, dofs_i].set(jac_i)
-            if not con.is_grounded:
-                assert con.node_j is not None, "Non-grounded constraint has no node_j"
-                dofs_j = con.node_j * 6 + jnp.arange(6)
-                jac_full = jac_full.at[offset: offset + nc, dofs_j].set(jac_j)
-            offset += nc
-        return jac_full[:, solve_dofs]
+        return self._assemble_constraint_rows(
+            holonomic=True,
+            solve_dofs=solve_dofs,
+            block_func=lambda con: con.jacobian_local(
+                *self._constraint_pair(con, hg), *self._constraint_pair(con, phi)
+            ),
+        )
 
     def _compute_nonholonomic_vel_violation(self, hg: Array, v: Array) -> Array:
         r"""
@@ -1701,24 +1725,13 @@ class BaseBeamStructure:
         :param solve_dofs: Free DOF indices, ``(n_solve,)``.
         :return: Velocity Jacobian at solve DOFs, ``(n_nonholonomic_constraints, n_solve)``.
         """
-        n_c = self.n_nonholonomic_constraints
-        a_full = jnp.zeros((n_c, self.n_dof))
-        offset = 0
-        for con in self.multibody_constraints:
-            if con.is_holonomic:
-                continue
-            hg_j = con.hg_ref if con.is_grounded else hg[con.node_j]
-            v_j = jnp.zeros(6) if con.is_grounded else v[con.node_j]
-            av_i, av_j = con.a_vel_local(hg[con.node_i], hg_j, v[con.node_i], v_j)
-            nc = con.n_constraints
-            dofs_i = con.node_i * 6 + jnp.arange(6)
-            a_full = a_full.at[offset: offset + nc, dofs_i].set(av_i)
-            if not con.is_grounded:
-                assert con.node_j is not None, "Non-grounded constraint has no node_j"
-                dofs_j = con.node_j * 6 + jnp.arange(6)
-                a_full = a_full.at[offset: offset + nc, dofs_j].set(av_j)
-            offset += nc
-        return a_full[:, solve_dofs]
+        return self._assemble_constraint_rows(
+            holonomic=False,
+            solve_dofs=solve_dofs,
+            block_func=lambda con: con.a_vel_local(
+                *self._constraint_pair(con, hg), *self._constraint_pair(con, v)
+            ),
+        )
 
     def _compute_nonholonomic_a_phi(
             self,
@@ -1736,37 +1749,15 @@ class BaseBeamStructure:
         :param phi: Accumulated configuration increment, ``(n_nodes, 6)`` or ``None``.
         :return: Configuration Jacobian at solve DOFs, ``(n_nonholonomic_constraints, n_solve)``.
         """
-        n_c = self.n_nonholonomic_constraints
-        a_full = jnp.zeros((n_c, self.n_dof))
-        offset = 0
-        for con in self.multibody_constraints:
-            if con.is_holonomic:
-                continue
-            phi_i = phi[con.node_i] if phi is not None else None
-            hg_j = con.hg_ref if con.is_grounded else hg[con.node_j]
-            v_j = jnp.zeros(6) if con.is_grounded else v[con.node_j]
-            phi_j = (
-                None
-                if con.is_grounded
-                else (phi[con.node_j] if phi is not None else None)
-            )
-            ap_i, ap_j = con.a_phi_local(
-                hg[con.node_i],
-                hg_j,
-                v[con.node_i],
-                v_j,
-                phi_i,
-                phi_j,
-            )
-            nc = con.n_constraints
-            dofs_i = con.node_i * 6 + jnp.arange(6)
-            a_full = a_full.at[offset: offset + nc, dofs_i].set(ap_i)
-            if not con.is_grounded:
-                assert con.node_j is not None, "Non-grounded constraint has no node_j"
-                dofs_j = con.node_j * 6 + jnp.arange(6)
-                a_full = a_full.at[offset: offset + nc, dofs_j].set(ap_j)
-            offset += nc
-        return a_full[:, solve_dofs]
+        return self._assemble_constraint_rows(
+            holonomic=False,
+            solve_dofs=solve_dofs,
+            block_func=lambda con: con.a_phi_local(
+                *self._constraint_pair(con, hg),
+                *self._constraint_pair(con, v),
+                *self._constraint_pair(con, phi),
+            ),
+        )
 
     def solve_constrained(
             self,
@@ -1828,30 +1819,6 @@ class BaseBeamStructure:
         sol = jnp.linalg.solve(aug, rhs)
 
         return sol[:n_s], sol[n_s:], jnp.concatenate(violation_parts)
-
-    def compute_centre_of_mass(self, hg: Array) -> Array:
-        r"""
-        Compute the centre of mass for an arbitrary system.
-        :param hg: Node SE(3) coordinates, ``(n_node, 4, 4)`` or ``(n_tstep, n_node, 4, 4)``.
-        :return: Centre of mass, (3) or ``(n_tstep, 3)``.
-        """
-
-        def inner_func(hg_: Array) -> Array:
-            d = self.make_d(hg=hg_)
-            m = self.assemble_matrix_from_entries(self.make_m_t(d=d))  # (n_dof, n_dof)
-            if self.use_lumped_mass:
-                m = self.add_lumped_contributions_to_arr(
-                    arr=m, lumped_arr=self.m_lumped
-                )
-            m_lin = m[::6, ::6]
-            return jnp.einsum("ij,jk->k", m_lin, hg_[:, :3, 3]) / m_lin.sum()  # (3, )
-
-        if hg.ndim == 3:
-            return inner_func(hg)  # single timestep, (3, ).
-        elif hg.ndim == 4:
-            return vmap(inner_func, 0, 0)(hg)  # multiple timesteps, (n_tstep, 3)
-        else:
-            raise ValueError("hg.ndim must be 3 or 4")
 
     def make_f_elem(self, eps: Array) -> Array:
         r"""
@@ -2445,31 +2412,15 @@ class BaseBeamStructure:
                     vec=f_res_vect, lumped_vec=f_grav_lumped
                 )
                 f_abs_sum_vect = self.add_lumped_contributions_to_vec(
-                    vec=f_abs_sum_vect, lumped_vec=f_grav_lumped
+                    vec=f_abs_sum_vect, lumped_vec=jnp.abs(f_grav_lumped)
                 )
 
-        # nodal constraint contributions
-        for con in self.nodal_constraints:
-            node = con.node_index
-            v_node = v[node] if dynamic else jnp.zeros(6)
-            f_constraint = con.f_res(hg[node], v_node, i_ts)
-            dofs = node * 6 + jnp.arange(6)
-            f_res_vect = f_res_vect.at[dofs].add(f_constraint)
-            f_abs_sum_vect = f_abs_sum_vect.at[dofs].add(jnp.abs(f_constraint))
-
-        # hard constraint force contributions (e.g. hinge spring-damper)
-        for con in self.multibody_constraints:
-            if con.has_f_res:
-                assert con.node_j is not None, "Constraint with f_res has no node_j"
-                v_i = v[con.node_i] if dynamic else jnp.zeros(6)
-                v_j = v[con.node_j] if dynamic else jnp.zeros(6)
-                f_i, f_j = con.f_res(hg[con.node_i], hg[con.node_j], v_i, v_j)
-                dofs_i = con.node_i * 6 + jnp.arange(6)
-                dofs_j = con.node_j * 6 + jnp.arange(6)
-                f_res_vect = f_res_vect.at[dofs_i].add(f_i)
-                f_res_vect = f_res_vect.at[dofs_j].add(f_j)
-                f_abs_sum_vect = f_abs_sum_vect.at[dofs_i].add(jnp.abs(f_i))
-                f_abs_sum_vect = f_abs_sum_vect.at[dofs_j].add(jnp.abs(f_j))
+        if self.nodal_constraints or self.multibody_constraints:
+            f_con, f_con_abs = self.make_f_constraints(
+                hg=hg, v=v if dynamic else jnp.zeros((self.n_nodes, 6)), i_ts=i_ts
+            )
+            f_res_vect += f_con
+            f_abs_sum_vect += f_con_abs
 
         # Rayleigh structural damping
         if dynamic and (self.alpha_m != 0.0 or self.beta_k != 0.0):
@@ -2493,6 +2444,39 @@ class BaseBeamStructure:
             ]  # (n_solve_dof, ), (n_solve_dof, )
         else:
             return f_res_vect, f_abs_sum_vect  # (n_dof, ), (n_dof, )
+
+    def make_f_constraints(
+            self, hg: Array, v: Array, i_ts: int | Array
+    ) -> tuple[Array, Array]:
+        r"""
+        Assemble the forces applied by soft constraints, and by hard constraints with a spring or damper.
+        :param hg: Nodal homogeneous transformation matrices, ``(n_nodes, 4, 4)``.
+        :param v: Nodal velocities, ``(n_nodes, 6)``.
+        :param i_ts: Time-step index (0 for static solves).
+        :return: Constraint forces and the sum of their absolute values, ``(n_dof, )`` each.
+        """
+        f = jnp.zeros(self.n_dof)
+        f_abs = jnp.zeros(self.n_dof)
+
+        def _add(node: int, f_node: Array) -> None:
+            nonlocal f, f_abs
+            dofs = node * 6 + jnp.arange(6)
+            f = f.at[dofs].add(f_node)
+            f_abs = f_abs.at[dofs].add(jnp.abs(f_node))
+
+        for con in self.nodal_constraints:
+            node = con.node_index
+            _add(node, con.f_res(hg[node], v[node], i_ts))
+
+        for con in self.multibody_constraints:
+            if con.has_f_res:
+                assert con.node_j is not None, "Constraint with f_res has no node_j"
+                f_i, f_j = con.f_res(
+                    hg[con.node_i], hg[con.node_j], v[con.node_i], v[con.node_j]
+                )
+                _add(con.node_i, f_i)
+                _add(con.node_j, f_j)
+        return f, f_abs
 
     @staticmethod
     def update_hg(hg: Array, phi: Array) -> Array:
@@ -2972,7 +2956,7 @@ class BaseBeamStructure:
             :param i_ts: Time step index.
             :param struct_convergence_status_: ConvergenceStatus object for the current iteration, used to track
             convergence and print messages.
-            :param hg_n: Transformation matrices at iteration varphi, ``(n_nodes, 4, 4)``.
+            :param hg_n: Transformation matrices at iteration n, ``(n_nodes, 4, 4)``.
             :param phi_alpha: Timestep increment to the alpha step, ``(n_nodes, 6)``.
             :param f_ext_aero_alpha_steps: Load steps for the external aerodynamic forcing, ``(n_steps, n_nodes, 6)``.
             :param thrust_alpha: Thrust magnitude at the alpha step, ``{keys: ()}``.
@@ -3924,6 +3908,7 @@ class BaseBeamStructure:
         :param f_ext_follower: Following external forces array, ``(n_tstep, n_node, 6)``, ``(n_node, 6)`` or None for zero external follower forces.
         :param f_ext_dead: Dead external forces array, ``(n_tstep, n_node, 6)``, ``(n_node, 6)`` or None for zero external dead forces.
         :param f_ext_aero: Aerodynamic external forces array, ``(n_tstep, n_node, 6)``, ``(n_node, 6)`` or None for zero external aerodynamic forces.
+        These are prescribed global-frame loads, and are returned as part of ``f_ext_dead``.
         :param thrust_t: Thrust time history, ``{key: (n_tstep, )}``. If none, this will use the reference value.
         :param load_steps: Number of load steps to apply the external loads over.
         :return: Structure dataclass containing results of the dynamic analysis.
@@ -3972,6 +3957,9 @@ class BaseBeamStructure:
             f_ext_follower, "f_ext_follower"
         )  # (n_tstep, n_node, 6)
         f_ext_aero = check_force(f_ext_aero, "f_ext_aero")  # (n_tstep, n_node, 6)
+        aero_as_dead = f_ext_aero is not None
+        if f_ext_aero is not None:
+            f_ext_dead = f_ext_aero if f_ext_dead is None else f_ext_dead + f_ext_aero
 
         # time integration parameters
         self.time_integrator = TimeIntegrator(
@@ -3988,14 +3976,28 @@ class BaseBeamStructure:
             :param init_case__: Structure containing the initial state to evaluate.
             :return: Structure with the forces evaluated for the initial state.
             """
+            # stored forces are in the local frame, whereas prescribed forces are global
+            rmat = init_case__.hg[:, :3, :3]
+            f_dead_global, f_aero_global = (
+                transform_nodal_vect(f, rmat) if f is not None else None
+                for f in (init_case__.f_ext_dead, init_case__.f_ext_aero)
+            )
+            f_follower = init_case__.f_ext_follower
+            if f_ext_dead is not None:
+                f_dead_global = f_ext_dead[0, ...]
+            if aero_as_dead:
+                f_aero_global = None
+            if f_ext_follower is not None:
+                f_follower = f_ext_follower[0, ...]
+
             d, eps, f_ext_dead_, f_ext_aero_, f_grav, f_int, f_gyr, f_iner, f_res = (
                 self.resolve_forces(
                     hg=init_case__.hg,
                     dynamic=True,
-                    f_ext_dead=init_case__.f_ext_dead,
-                    f_ext_aero=init_case__.f_ext_aero,
+                    f_ext_dead=f_dead_global,
+                    f_ext_aero=f_aero_global,
                     thrust=init_case__.thrust,
-                    f_ext_follower=init_case__.f_ext_follower,
+                    f_ext_follower=f_follower,
                     v=init_case__.v,
                     v_dot=init_case__.v_dot,
                 )
@@ -4021,7 +4023,7 @@ class BaseBeamStructure:
                 v=init_case__.v,
                 v_dot=init_case__.v_dot,
                 a=init_case__.v_dot,  # initial pseudo-acceleration set equal to initial acceleration
-                f_ext_follower=init_case__.f_ext_follower,
+                f_ext_follower=f_follower,
                 f_ext_dead=f_ext_dead_,
                 f_ext_aero=f_ext_aero_,
                 f_grav=f_grav,
@@ -4048,7 +4050,7 @@ class BaseBeamStructure:
         # set up initial state
         if init_case is None:
             init_case_: StructureCase = self.reference_configuration(
-                use_f_aero=f_ext_aero is not None,
+                use_f_aero=False,
                 use_f_ext_dead=f_ext_dead is not None,
                 use_f_ext_follower=f_ext_follower is not None,
                 prescribed_dofs=tuple(prescribed_dofs_arr),

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from copy import copy
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import jax
@@ -46,6 +47,7 @@ from flapjax.utils.linear import (
     LinearSystem,
     SliceEntry,
     filter_mode_order_from_eigenvalues,
+    natural_frequency_and_damping,
     pad_unfilled_modes,
 )
 from flapjax.utils.print_utils import (
@@ -117,6 +119,8 @@ class LinearCoupled(
         "n_beam_output_dof",
         "n_nodes",
         "unsteady_force",
+        "wake_type",
+        "int_order",
         "n_inputs",
         "n_states",
         "n_outputs",
@@ -139,6 +143,10 @@ class LinearCoupled(
     ):
         if prescribed_dofs is not None:
             prescribed_dofs = case.structure.make_prescribed_dofs_tuple(prescribed_dofs)
+            reference = copy(reference)
+            reference.structure = reference.structure.with_prescribed_dofs(
+                prescribed_dofs
+            )
 
         self.aero = LinearUVLM(
             case=case.aero,
@@ -193,6 +201,8 @@ class LinearCoupled(
 
         self._case: BaseCoupledAeroelastic = case
         self.unsteady_force: bool = unsteady_force
+        self.wake_type: LinearWakeType = wake_type
+        self.int_order: Literal[3, 4, 5] = int_order
         if batch_size is not False:
             self.sys = self.linearise(batch_size=batch_size)
 
@@ -1045,8 +1055,7 @@ class LinearCoupled(
         n_filled = idx.size if mode_filter.n_modes is None else n_keep
 
         omega_damped = jnp.abs(evals.imag)
-        damping = -evals.real / jnp.abs(evals)
-        omega_natural = omega_damped / jnp.sqrt(1.0 - damping ** 2)
+        omega_natural, damping = natural_frequency_and_damping(evals)
 
         freq_damped_ordered = pad_unfilled_modes(
             omega_damped[idx] / (2.0 * jnp.pi), n_filled
@@ -1227,6 +1236,8 @@ class LinearCoupled(
             # extract force Jacobian
             force_jac = jnp.linalg.pinv(b_d_f_ref) @ delta
 
+            vel_ratio = velocity_ / u_ref
+
             # per-column force scaling
             n_total = a_ref.shape[0]
             q_state_slice = self.state_slices["q"].slices
@@ -1235,13 +1246,25 @@ class LinearCoupled(
             force_col_scale = force_col_scale.at[q_state_slice].set(
                 (density_ * velocity_ ** 2) / (rho_ref * u_ref ** 2)
             )
+            # wake coordinates scale with the displacements, rather than the circulations
+            zeta_w_slices = (
+                self.state_slices["zeta_w"].slices
+                if self.aero.prescribed_wake
+                else ()
+            )
+            for s in zeta_w_slices:
+                force_col_scale = force_col_scale.at[s].multiply(vel_ratio)
             delta_new = b_d_f_new @ (force_jac * force_col_scale[None, :])
 
             a_new = a_ref.at[struct_slice, :].set(delta_new)
             a_new = a_new.at[struct_slice, struct_slice].add(a_struct_new)
 
-            vel_ratio = velocity_ / u_ref
-            a_new = a_new.at[: q_slice.start, q_state_slice].multiply(vel_ratio)
+            state_scale = jnp.full(n_total, vel_ratio).at[q_state_slice].set(1.0)
+            for s in zeta_w_slices:
+                state_scale = state_scale.at[s].set(1.0)
+            a_new = a_new.at[: q_slice.start, :].multiply(
+                state_scale[: q_slice.start, None] / state_scale[None, :]
+            )
 
             # eigenvalue computation
             evals_d, evecs = jnp.linalg.eig(a_new)
@@ -1344,7 +1367,10 @@ class LinearCoupled(
             n_struct_modes=(
                 self.structure.n_modes if self.structure.modal_states else None
             ),
+            wake_type=self.wake_type,
             bound_upwash=True,
+            unsteady_force=self.unsteady_force,
+            int_order=self.int_order,
             skip_checks=True,
         )
         nu_b_zero = jnp.zeros(self._reference.aero.zeta_b.size)

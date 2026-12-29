@@ -1,3 +1,4 @@
+import pytest
 from jax import numpy as jnp
 
 from flapjax.structure import BeamStructure
@@ -64,3 +65,25 @@ class TestModalNonsymmetric:
             "Diagonal of the reduced system should reproduce the reported frequencies, got "
             f"{recovered_freq_hz} vs {freqs}"
         )
+
+    @staticmethod
+    @pytest.mark.parametrize(
+        "alpha_m, beta_k", ((0.0, 0.0), (0.5, 0.0), (0.0, 0.01), (0.5, 0.01))
+    )
+    def test_conjugate_pair_removed_with_damping(alpha_m: float, beta_k: float):
+        r"""
+        A conjugate pair of squared frequencies should be kept once, with or without Rayleigh damping.
+        """
+        k_nodal = jnp.array(
+            ((100.0, 20.0, 0.0), (-20.0, 100.0, 0.0), (0.0, 0.0, 400.0))
+        )
+        *_, n_keep = BeamStructure._base_modal_nonsymmetric(
+            m_nodal=jnp.eye(3),
+            k_nodal=k_nodal,
+            freq_range=(0.0, jnp.inf),
+            damp_range=(-jnp.inf, jnp.inf),
+            remove_complex_conjugate=True,
+            alpha_m=alpha_m,
+            beta_k=beta_k,
+        )
+        assert n_keep == 2

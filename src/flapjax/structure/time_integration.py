@@ -27,13 +27,12 @@ class TimeIntegrator:
         spectral_radius: float,
         dt: Array,
     ):
-        if 1.0 < spectral_radius < 0.0:
+        if not 0.0 <= spectral_radius <= 1.0:
             warn(
                 "Spectral radius should be between 0.0 and 1.0 to guarantee stability."
             )
         self.spectral_radius: float = spectral_radius
         self.dt: Array = dt
-        self.spectral_radius: float = spectral_radius
         self.alpha_m: float = (2.0 * spectral_radius - 1.0) / (spectral_radius + 1.0)
         self.alpha_f: float = spectral_radius / (spectral_radius + 1.0)
         self.gamma: float = (3.0 - spectral_radius) / (2.0 + 2.0 * spectral_radius)

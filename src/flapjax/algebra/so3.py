@@ -63,7 +63,7 @@ def beta(b: Array) -> Array:
     :return: Beta value, ()
     """
     return jnp.where(
-        jnp.inner(b, b) > 0, jnp.sinc(_safe_norm(b) / (2.0 * jnp.pi)) ** 2, 0.5
+        jnp.inner(b, b) > 0, jnp.sinc(_safe_norm(b) / (2.0 * jnp.pi)) ** 2, 1.0
     )
 
 

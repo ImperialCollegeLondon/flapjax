@@ -24,7 +24,7 @@ def generate_flying_spaghetti(
     :return: Beam model, and dead force array corresponding to the passed time array for respective 2D and 3D cases.
     """
 
-    gay, gaz, ea = 10e4, 10e4, 10e4
+    gay, gaz, ea = 1e4, 1e4, 1e4
     eiy, eiz, gj = 500.0, 500.0, 500.0
     j = jnp.array((20.0, 10.0, 10.0))
     y_vector = jnp.array([0.0, 1.0, 0.0])
@@ -57,7 +57,7 @@ def generate_flying_spaghetti(
     conn = conn.at[:, 0].set(jnp.arange(n_elem))
     conn = conn.at[:, 1].set(jnp.arange(1, n_elem + 1))
 
-    # beam goes from (6, 0, 0) to (0, 8, 0)
+    # beam goes from (6, 0, 0) to (0, 0, 8)
     coords = jnp.zeros((n_nodes, 3))
     coords = coords.at[:, 0].set(jnp.linspace(6.0, 0.0, n_nodes))
     coords = coords.at[:, 2].set(jnp.linspace(0.0, 8.0, n_nodes))

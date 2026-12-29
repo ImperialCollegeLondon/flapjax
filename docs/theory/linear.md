@@ -113,8 +113,9 @@ applied to the vertical component at each vertex, and $\mathbf{B}_g$ is obtained
 through the linearised step. This gust penetration effect matters whenever the gust length is comparable to the
 streamwise extent of the aircraft.
 
-`frf()` returns $\mathbf{H}$ sampled at the requested frequencies. Passing a `FrequencyFlowField`; a Von Kármán or
-Dryden turbulence spectrum, or a continuous cosine gust , weights each row by $\sqrt{S (\omega)}$, so that the
-magnitude of the result is the response power spectral density of the output. Integrating that over frequency gives
+`frf()` returns $\mathbf{H}$ sampled at the requested frequencies. Passing a `FrequencyFlowField`, a Von Kármán or
+Dryden turbulence spectrum, or a continuous cosine gust, weights each row by $\sqrt{S (\omega)}$, so that the
+squared magnitude of the result is the response power spectral density of the output. Integrating that over frequency
+gives
 the RMS response to continuous turbulence, which is the usual quantity of interest for a gust load calculation.
 Passing `None` instead returns the raw transfer function.

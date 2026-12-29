@@ -173,9 +173,10 @@ class TestLinearAero:
         hg_t = hg_t.at[...].set(hg0[None, ...])
         hg_t = hg_t.at[:, :, :3, :3].set(rmat_t[:, None, :, :])
 
-        hg_dot_t = jnp.zeros_like(hg_t)
-        hg_dot_t = hg_dot_t.at[:, :, 0, 2].set(alpha_dot_t[:, None])
-        hg_dot_t = hg_dot_t.at[:, :, 2, 0].set(-alpha_dot_t[:, None])
+        ha_tilde_t = jnp.zeros_like(hg_t)
+        ha_tilde_t = ha_tilde_t.at[:, :, 0, 2].set(alpha_dot_t[:, None])
+        ha_tilde_t = ha_tilde_t.at[:, :, 2, 0].set(-alpha_dot_t[:, None])
+        hg_dot_t = hg_t @ ha_tilde_t
 
         # nonlinear case
         dynamic_case = uvlm.prescribed_dynamic_solve(
@@ -260,9 +261,10 @@ class TestLinearAero:
         hg_t = hg_t.at[...].set(hg0[None, ...])
         hg_t = hg_t.at[:, :, :3, :3].set(rmat_t[:, None, :, :])
 
-        hg_dot_t = jnp.zeros_like(hg_t)
-        hg_dot_t = hg_dot_t.at[:, :, 0, 2].set(alpha_dot_t[:, None])
-        hg_dot_t = hg_dot_t.at[:, :, 2, 0].set(-alpha_dot_t[:, None])
+        ha_tilde_t = jnp.zeros_like(hg_t)
+        ha_tilde_t = ha_tilde_t.at[:, :, 0, 2].set(alpha_dot_t[:, None])
+        ha_tilde_t = ha_tilde_t.at[:, :, 2, 0].set(-alpha_dot_t[:, None])
+        hg_dot_t = hg_t @ ha_tilde_t
 
         # nonlinear case
         dynamic_case = uvlm.prescribed_dynamic_solve(

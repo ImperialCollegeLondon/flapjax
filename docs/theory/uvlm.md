@@ -114,10 +114,9 @@ approximately the same length along the streamwise direction. Whilst this method
 of panels to construct a long wake, which can prove expensive. Alternatively, a variable-discretisation can be used.
 This allows for wake streamlines to have an arbitrary discretisation, where both the coordinates and circulation
 strengths are shifted downstream before being projected back onto a given discretisation. This allows for larger panels
-far downstream in the wake, which has shown a reduction in computational costs with minimal loss in accuracy. These can
-be toggled by setting ``variable_wake_disc`` when creating a ``UVLM`` instance. When using a variable discretisation,
-we must set ``delta_w`` when setting the design variables; this is a vector which encodes the length of each wake
-segment, from upstream to downstream.
+far downstream in the wake, which has shown a reduction in computational costs with minimal loss in accuracy. This
+is enabled by passing ``delta_w`` when setting the design variables; this is a vector which encodes the length of each
+wake segment, from upstream to downstream.
 
 For both wakes types, there are two methods for convecting the wake coordinates $\pmb{\zeta}_w$. By default we use a
 prescribed wake convected between time steps using only the background velocity. Alternatively, a free wake can be used,

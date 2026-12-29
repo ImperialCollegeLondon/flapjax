@@ -37,7 +37,6 @@ class TestMirroredWing:
         uvlm_mirror = UVLM(
             grid_shapes=[disc],
             dof_mapping=jnp.arange(n + 1),
-            variable_wake_disc=False,
             mirror_point=jnp.zeros(3),
             mirror_normal=jnp.array((0.0, 1.0, 0.0)),
         )
@@ -60,7 +59,6 @@ class TestMirroredWing:
         uvlm_full = UVLM(
             grid_shapes=[disc],
             dof_mapping=jnp.arange(2 * n + 1),
-            variable_wake_disc=False,
         )
 
         uvlm_full.set_design_variables(

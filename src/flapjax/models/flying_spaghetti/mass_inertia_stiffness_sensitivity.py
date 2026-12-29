@@ -32,7 +32,7 @@ SPECTRAL_RADIUS = 0.7
 N_TSTEP = int(jnp.ceil(T_END / DT)) + 1
 
 # baseline cross-sectional properties
-EA = GAY = GAZ = 10e4
+EA = GAY = GAZ = 1e4
 GJ = 500.0
 EIY = EIZ = 500.0
 M_BAR0 = 1.0

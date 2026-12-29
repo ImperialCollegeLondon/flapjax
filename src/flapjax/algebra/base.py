@@ -83,7 +83,7 @@ def finite_difference(
     def _err() -> Array:
         return jnp.full([n for i, n in enumerate(data.shape) if i != axis], jnp.nan)
 
-    # use lower int_order when not enough data is available
+    # use lower order when not enough data is available
     # for the instance where only a single data point is available, gradient is set to zero
     order_ = jnp.array((order, i_)).min()
     return cond(

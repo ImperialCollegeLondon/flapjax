@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, overload
@@ -137,6 +137,15 @@ class StructureCase:
             convergence if convergence is not None else {}
         )
 
+    def with_prescribed_dofs(self, prescribed_dofs: tuple[int, ...]) -> StructureCase:
+        """Return a shallow copy with different prescribed degrees of freedom."""
+        out = copy(self)
+        out.prescribed_dofs = prescribed_dofs
+        out.free_dofs = get_solve_dofs(
+            n_dof=self.varphi.shape[-2] * 6, prescribed_dofs=prescribed_dofs
+        )
+        return out
+
     @property
     def x(self) -> Array:
         return self.hg[..., :3, 3]
@@ -261,6 +270,7 @@ class StructureCase:
             i_ts=-1,
             prescribed_dofs=self.prescribed_dofs,
             constraint_data=self.constraint_data,
+            local=self.local,
         )
 
         if t is None:
@@ -306,6 +316,7 @@ class StructureCase:
             thrust_direction=self.thrust_direction,
             prescribed_dofs=self.prescribed_dofs,
             constraint_data=self.constraint_data,
+            local=self.local,
         )
 
     def __getitem__(self, i_ts: int | Array) -> StructureCase:
