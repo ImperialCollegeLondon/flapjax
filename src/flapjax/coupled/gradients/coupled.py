@@ -54,6 +54,7 @@ from flapjax.utils.data_structures import (
     TrimSolverSettings,
 )
 from flapjax.utils.print_utils import (
+    VerbosityLevel,
     get_verbosity,
     jax_print,
     map_verbosity_level,
@@ -1701,42 +1702,19 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             else None
         )
 
-        def trim_body(
-                args_: tuple[int, TrimVariables, AeroelasticCase, Array, Array | None],
-        ) -> tuple[int, TrimVariables, AeroelasticCase, Array, Array | None]:
-            i_iter, trim_variables_, sol_, f_clamp_, jac_ = args_
-            jac = (
-                jac_
-                if jac_ is not None
-                else inner_case._trim_adjoint_jacobian(trim_variables_, trim, sol_)
-            )
-
-            # not necessarily square, (n_residual, n_unknowns)
-            step = -jnp.linalg.lstsq(a=jac, b=f_clamp_)[0] * solver_settings.relaxation
-            tv_new = self._step_trim_variables(trim_variables_, trim, step)
-            sol_new, f_clamp_new = solve(tv_new)
-            tv_new.print_values(i_iter=i_iter, f_clamp=f_clamp_new)
-
-            if jac_ is not None:
-                # Broyden rank-1 update
-                jac_ += jnp.outer(
-                    f_clamp_new - f_clamp_ - jac_ @ step, step
-                ) / jnp.dot(step, step)
-            return i_iter + 1, tv_new, sol_new, f_clamp_new, jac_
-
-        def trim_continue(
-                args_: tuple[int, TrimVariables, AeroelasticCase, Array, Array | None],
-        ) -> Array:
-            i_iter, _, _, f_clamp_, _ = args_
-            return jnp.logical_and(
-                jnp.any(jnp.abs(f_clamp_) >= solver_settings.f_abs_tolerance),
-                i_iter < solver_settings.max_iter,
-            )
-
-        _, trim_variables, ae_sol, f_clamp_final, _ = jax.lax.while_loop(
-            trim_continue,
-            body_fun=trim_body,
-            init_val=(0, trim_variables_init, ae_sol_init, f_clamp_init, jac_init),
+        trim_variables, ae_sol, f_clamp_final = inner_case._trim_loop_jit(
+            trim_variables_init,
+            ae_sol_init,
+            f_clamp_init,
+            jac_init,
+            trim,
+            f_ext_follower,
+            f_ext_dead,
+            t_arr,
+            load_steps,
+            horseshoe,
+            solver_settings,
+            get_verbosity(),
         )
         print_table_line(inner_width=104)
 
@@ -2156,6 +2134,74 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             )
             f_clamp = jnp.concatenate([f_clamp, hinge_moment])
         return ae_sol, f_clamp
+
+    @jax.jit(static_argnums=(5, 9, 10, 11, 12))
+    def _trim_loop_jit(
+            self,
+            trim_variables: TrimVariables,
+            ae_sol: AeroelasticCase,
+            f_clamp: Array,
+            jac: Array | None,
+            trim: TrimCondition,
+            f_ext_follower: Array | None,
+            f_ext_dead: Array | None,
+            t: Array,
+            load_steps: int,
+            horseshoe: bool,
+            solver_settings: TrimSolverSettings,
+            verbosity_level: VerbosityLevel,
+    ) -> tuple[TrimVariables, AeroelasticCase, Array]:
+        """
+        Compiled iteration loop of :meth:`trim`, returning ``(trim variables, solution, clamp-force residual)``.
+
+        :param jac: Initial Broyden Jacobian, or None to rebuild it each iteration by the adjoint method.
+        :param verbosity_level: Verbosity active at the call site. Only used to key the compilation cache.
+        """
+        del verbosity_level  # static jit cache key only
+
+        def trim_body(
+                args_: tuple[int, TrimVariables, AeroelasticCase, Array, Array | None],
+        ) -> tuple[int, TrimVariables, AeroelasticCase, Array, Array | None]:
+            i_iter, trim_variables_, sol_, f_clamp_, jac_ = args_
+            jac_eval = (
+                jac_
+                if jac_ is not None
+                else self._trim_adjoint_jacobian(trim_variables_, trim, sol_)
+            )
+
+            # not necessarily square, (n_residual, n_unknowns)
+            step = (
+                    -jnp.linalg.lstsq(a=jac_eval, b=f_clamp_)[0]
+                    * solver_settings.relaxation
+            )
+            tv_new = self._step_trim_variables(trim_variables_, trim, step)
+            sol_new, f_clamp_new = self._trim_solve(
+                tv_new, trim, f_ext_follower, f_ext_dead, t, load_steps, horseshoe
+            )
+            tv_new.print_values(i_iter=i_iter, f_clamp=f_clamp_new)
+
+            if jac_ is not None:
+                # Broyden rank-1 update
+                jac_ += jnp.outer(
+                    f_clamp_new - f_clamp_ - jac_ @ step, step
+                ) / jnp.dot(step, step)
+            return i_iter + 1, tv_new, sol_new, f_clamp_new, jac_
+
+        def trim_continue(
+                args_: tuple[int, TrimVariables, AeroelasticCase, Array, Array | None],
+        ) -> Array:
+            i_iter, _, _, f_clamp_, _ = args_
+            return jnp.logical_and(
+                jnp.any(jnp.abs(f_clamp_) >= solver_settings.f_abs_tolerance),
+                i_iter < solver_settings.max_iter,
+            )
+
+        _, trim_variables, ae_sol, f_clamp, _ = jax.lax.while_loop(
+            trim_continue,
+            body_fun=trim_body,
+            init_val=(0, trim_variables, ae_sol, f_clamp, jac),
+        )
+        return trim_variables, ae_sol, f_clamp
 
     @staticmethod
     def _step_trim_variables(
