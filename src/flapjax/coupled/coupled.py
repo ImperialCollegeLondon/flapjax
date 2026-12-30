@@ -394,7 +394,7 @@ class BaseCoupledAeroelastic:
             f_aero_new = aero_case_n.project_forcing_to_beam(
                 i_ts=0,
                 rmat=struct_case_n.hg[:, :3, :3],
-                zeta_b0=self.aero.zeta_b0,
+                zeta_b0=self.aero.deflected_zeta_b0(self.aero.cs_ang0),
                 include_unsteady=False,
             )  # [n_nodes_, 6], global frame
 
@@ -642,7 +642,7 @@ class BaseCoupledAeroelastic:
                 use_f_ext_follower=f_ext_follower is not None,
                 use_f_ext_dead=f_ext_dead is not None,
                 structure=self.structure,
-                zeta_b0=self.aero.zeta_b0,
+                zeta_b0=self.aero.deflected_zeta_b0(self.aero.cs_ang0),
             )
         else:
             case = AeroelasticCase.initialise(
@@ -651,7 +651,9 @@ class BaseCoupledAeroelastic:
                 use_f_ext_follower=f_ext_follower is not None,
                 use_f_ext_dead=f_ext_dead is not None,
                 structure=self.structure,
-                zeta_b0=self.aero.zeta_b0,
+                zeta_b0=self.aero.deflected_zeta_b0(
+                    {k: jnp.ravel(v)[0] for k, v in init_case.aero.cs_ang.items()}
+                ),
             )
 
         # set forces at timestep 0

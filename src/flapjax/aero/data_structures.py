@@ -582,7 +582,8 @@ class AeroCase:
         r"""Project aerodynamic forcing at ``i_ts`` onto the beam grid (global frame).
         :param i_ts: Time step index (ignored for snapshot).
         :param rmat: Rotation matrix for each node relative to reference, ``(n_nodes, 3, 3)``.
-        :param zeta_b0: Reference coordinates for aerodynamic grid, ``(n_surf, )(zeta_m, zeta_n, 3)``.
+        :param zeta_b0: Local coordinates of the aerodynamic grid, including control surface deflections,
+        ``(n_surf, )(zeta_m, zeta_n, 3)``.
         :param include_unsteady: If true, include unsteady forcing.
         :return: Steady and unsteady forcing projected onto the beam grid, ``(n_nodes, 6)``.
         """

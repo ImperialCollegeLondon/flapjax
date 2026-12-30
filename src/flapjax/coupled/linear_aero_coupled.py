@@ -54,9 +54,9 @@ class NonlinearBeamLinearAero:
         self.fsi_convergence_settings: ConvergenceSettings = fsi_convergence_settings
         self.include_unsteady_force: bool = aero.unsteady_force
 
-    @property
-    def zeta_b0(self) -> ArrayList:
-        return self.aero.case.zeta_b0
+    def deflected_zeta_b0(self, cs_ang: dict[str, Array]) -> ArrayList:
+        r"""Local aerodynamic grid with control surfaces deflected."""
+        return self.aero.case.deflected_zeta_b0(cs_ang)
 
     @property
     def dt(self) -> Array:
@@ -325,7 +325,7 @@ class NonlinearBeamLinearAero:
             use_f_ext_follower=f_ext_follower is not None,
             use_f_ext_dead=f_ext_dead is not None,
             structure=self.structure,
-            zeta_b0=self.aero.case.zeta_b0,
+            zeta_b0=self.deflected_zeta_b0(self.cs_ang0),
         )
 
         if f_ext_follower is not None and case.structure.f_ext_follower is not None:

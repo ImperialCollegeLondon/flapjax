@@ -616,6 +616,14 @@ class UVLM:
                 f_shape=(),
             )
 
+    def deflected_zeta_b0(self, cs_ang: dict[str, Array]) -> ArrayList:
+        r"""
+        Local aerodynamic grid with control surfaces deflected.
+        :param cs_ang: Control surface angles, ``{name: ()}``.
+        :return: Local grid coordinates, ``(n_surf, )(zeta_m, zeta_n, 3)``.
+        """
+        return self.grid_func(self.zeta_b0, **cs_ang)
+
     def hg_to_zeta_b(
             self,
             hg_n: Array,
@@ -2247,7 +2255,7 @@ class UVLM:
             f_total=f_tot,
             rmat=hg_n[:, :3, :3],
             dof_mapping=inner_case.dof_mapping,
-            zeta_b0=inner_case.zeta_b0,
+            zeta_b0=inner_case.deflected_zeta_b0(cs_ang_n),
             mirror_edge_low=inner_case.mirror_edge_low,
             mirror_edge_high=inner_case.mirror_edge_high,
             beam_m=inner_case.beam_m,

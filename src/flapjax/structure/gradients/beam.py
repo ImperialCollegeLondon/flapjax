@@ -414,9 +414,16 @@ class BeamStructure(BaseBeamStructure):
             else None
         )
 
+        # interpolated in the inertial frame, as in the primal
         if f_aero_n is not None and f_aero_nm1 is not None:
-            f_aero_alpha = inner_case.time_integrator.compute_f_alpha(
-                f_nm1=f_aero_nm1, f_n=f_aero_n
+            hg_nm1 = inner_case.compute_hg_from_varphi(varphi_nm1)
+            hg_n = inner_case.compute_hg_from_varphi(varphi_n)
+            f_aero_alpha = inner_case.make_f_dead_ext(
+                inner_case.time_integrator.compute_f_alpha(
+                    f_nm1=transform_nodal_vect(f_aero_nm1, hg_nm1[:, :3, :3]),
+                    f_n=transform_nodal_vect(f_aero_n, hg_n[:, :3, :3]),
+                ),
+                hg_alpha[:, :3, :3],
             )
         else:
             f_aero_alpha = None

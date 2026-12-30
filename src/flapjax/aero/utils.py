@@ -1096,7 +1096,8 @@ def project_forcing_to_beam(
     Project aerodynamic forcing at specified time step onto the beam grid. Returned forces are in the global frame.
     :param f_total: Total force on aerodynamic grid, ``(n_surf, )(m+1, n+1, 3)``
     :param rmat: Rotation matrix for each node relative to reference, ``(n_nodes, 3, 3)``.
-    :param zeta_b0: Reference coordinates for aerodynamic grid, ``(n_surf, )(zeta_m, zeta_n, 3)``.
+    :param zeta_b0: Local coordinates of the aerodynamic grid, including control surface deflections,
+    ``(n_surf, )(zeta_m, zeta_n, 3)``.
     :param dof_mapping: Mapping between aero and beam discretisations.
     :param mirror_edge_low: Per-surface booleans marking whether that surface's ``n=0`` edge lies on a mirror
     plane, ``(n_surf, )()``. Where True, that vertex column's force is halved before being projected onto the beam.
@@ -1195,8 +1196,7 @@ class DynamicAeroSolver(Protocol):
 
     include_unsteady_force: bool
 
-    @property
-    def zeta_b0(self) -> ArrayList: ...
+    def deflected_zeta_b0(self, cs_ang: dict[str, Array]) -> ArrayList: ...
 
     def case_solve(
             self,

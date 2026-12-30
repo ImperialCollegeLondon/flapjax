@@ -63,7 +63,7 @@ from flapjax.utils.print_utils import (
     verbosity,
     warn,
 )
-from flapjax.utils.utils import dv_or_keep, make_pytree, pytree_clone
+from flapjax.utils.utils import dv_or, dv_or_keep, make_pytree, pytree_clone
 
 if TYPE_CHECKING:
     from flapjax.coupled.coupled import AeroelasticCase
@@ -121,6 +121,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             t: Array,
             use_horseshoe: bool,
             force_relative_motion: bool = False,
+            f_ext_dead: Array | None = None,
+            f_ext_follower: Array | None = None,
     ) -> tuple[AeroelasticFullStates, Array]:
         r"""
         Obtain useful states and forcing residual from design variables and a minimal configuration vector.
@@ -128,6 +130,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         static case requires. Set this when ``self.aero.flowfield`` may already have been mutated to
         ``relative_motion=False`` by ``initialise_dynamic``, which would otherwise leave the static solve
         with no freestream at all.
+        :param f_ext_dead: Dead forces in the global frame, used when ``dv.structure.f_ext_dead`` is None.
+        :param f_ext_follower: Follower forces, used when ``dv.structure.f_ext_follower`` is None.
         """
 
         # make a copy of the structure object to prevent modifying the original states
@@ -168,7 +172,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         f_ext_aero_global = aero_sol.project_forcing_to_beam(
             i_ts=0,
             rmat=hg[:, :3, :3],
-            zeta_b0=inner_case.aero.zeta_b0,
+            zeta_b0=inner_case.aero.deflected_zeta_b0(inner_case.aero.cs_ang0),
             include_unsteady=False,
         )
 
@@ -182,15 +186,9 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         else:
             m_t = None
 
-        if dv.structure.f_ext_dead is not None:
-            f_ext_dead = inner_case.structure.make_f_dead_ext(
-                dv.structure.f_ext_dead, hg[:, :3, :3]
-            )
-        else:
-            f_ext_dead = None
-
+        # both in the global frame, as make_f_res rotates them to the local frame
         f_dead_total = inner_case.structure.make_f_ext_dead_tot(
-            f_ext_dead, f_ext_aero_global, i_load_step=None
+            dv_or(struct_dv.f_ext_dead, f_ext_dead), f_ext_aero_global, i_load_step=None
         )
 
         f_res = inner_case.structure.make_f_res(
@@ -198,7 +196,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             p_d=p_d,
             eps=eps,
             hg=hg,
-            f_ext_follower_n=dv.structure.f_ext_follower,
+            f_ext_follower_n=dv_or(struct_dv.f_ext_follower, f_ext_follower),
             f_ext_dead_n=f_dead_total,
             thrust_n=dv.structure.thrust_t
             if dv.structure.thrust_t is not None
@@ -591,9 +589,12 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         """
         struct_case = case.structure
         assert struct_case.f_ext_aero is not None
-        f_dead = transform_nodal_vect(struct_case.f_ext_aero, struct_case.hg[:, :3, :3])
+        rmat = struct_case.hg[:, :3, :3]
+        f_dead = transform_nodal_vect(struct_case.f_ext_aero, rmat)
         if dv.structure.f_ext_dead is not None:
             f_dead += dv.structure.f_ext_dead
+        elif struct_case.f_ext_dead is not None:
+            f_dead += transform_nodal_vect(struct_case.f_ext_dead, rmat)
 
         struct_dv = StructureDesignVariables(
             x0=None,
@@ -633,6 +634,10 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
         if use_horseshoe is None:
             raise ValueError("static_horseshoe not defined")
 
+        struct_dv_full = self.get_design_variables(
+            case=case, grads_to_compute=None
+        ).structure
+
         def _residual(varphi_vec: Array, dv_: AeroelasticDesignVariables) -> Array:
             return self.aeroelastic_states_res_from_dv_varphi(
                 dv=dv_,
@@ -642,6 +647,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                 i_ts=0,
                 use_horseshoe=use_horseshoe,
                 force_relative_motion=True,
+                f_ext_dead=struct_dv_full.f_ext_dead,
+                f_ext_follower=struct_dv_full.f_ext_follower,
             )[1]
 
         return _residual
@@ -736,6 +743,15 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                     dv_full.aero.cs_ang_t is not None and dv_full.aero.cs_vel_t is not None
             )
 
+            cs_ang_n = {
+                k: jnp.atleast_1d(v)[0]
+                for k, v in (
+                    dv_.aero.cs_ang_t
+                    if dv_.aero.cs_ang_t is not None
+                    else dv_full.aero.cs_ang_t
+                ).items()
+            }
+
             # solve aero problem
             hg = inner_case.structure.compute_hg_from_varphi(varphi=varphi_)
             _, _, gamma_b, gamma_w, _, _, zeta_w, _, f_steady, _, _, _, _, _ = (
@@ -747,14 +763,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                     hg_dot_n=None,
                     static=True,
                     horseshoe=horseshoe,
-                    cs_ang_n={
-                        k: jnp.atleast_1d(v)[0]
-                        for k, v in (
-                            dv_.aero.cs_ang_t
-                            if dv_.aero.cs_ang_t is not None
-                            else dv_full.aero.cs_ang_t
-                        ).items()
-                    },
+                    cs_ang_n=cs_ang_n,
                     cs_ang_nm1=None,
                     cs_vel_n={
                         k: jnp.atleast_1d(v)[0]
@@ -771,7 +780,7 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                 f_total=f_steady,
                 rmat=hg[:, :3, :3],
                 dof_mapping=inner_case.aero.dof_mapping,
-                zeta_b0=inner_case.aero.zeta_b0,
+                zeta_b0=inner_case.aero.deflected_zeta_b0(cs_ang_n),
                 mirror_edge_low=inner_case.aero.mirror_edge_low,
                 mirror_edge_high=inner_case.aero.mirror_edge_high,
                 beam_m=inner_case.aero.beam_m,
@@ -879,7 +888,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
     ) -> AeroelasticDesignVariables:
         r"""
         The initial-timestep contribution is differentiated through a single (``i_ts=0``) static snapshot
-        (``case[0].to_static()``), so the thrust gradient comes back without a time axis, as ``(n_j, )``. This places it at the first entry of an ``(n_j, n_tstep)`` history.
+        (``case[0].to_static()``), so the thrust and external force gradients come back without a time axis. This
+        places them at the first entry of an ``(n_j, n_tstep, ...)`` history.
         """
 
         def _pad(v: Array) -> Array:
@@ -889,6 +899,12 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             contrib.structure.thrust_t = {
                 k: _pad(v) for k, v in contrib.structure.thrust_t.items()
             }
+
+        for name in ("f_ext_dead", "f_ext_follower"):
+            v = getattr(contrib.structure, name)  # (n_j, n_nodes, 6)
+            if v is not None:
+                v_t = jnp.zeros((v.shape[0], n_tstep, *v.shape[1:]), dtype=v.dtype)
+                setattr(contrib.structure, name, v_t.at[:, 0].set(v))
 
         def _zero(v: Array) -> Array:
             return jnp.zeros(v.shape[:-1] + (n_tstep,), dtype=v.dtype)
@@ -942,6 +958,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
             thrust_t=thrust_t,
             solve_dofs=solve_dofs,
             approx_grads=approx_grads,
+            f_ext_dead_full=dv_full.structure.f_ext_dead,
+            f_ext_follower_full=dv_full.structure.f_ext_follower,
         )
 
         # Rematerialise the aero pass to reduce memory usage
@@ -1291,6 +1309,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                     thrust_t=case.structure.thrust,
                     solve_dofs=solve_dofs,
                     approx_grads=approx_grads,
+                    f_ext_dead_full=dv_full.structure.f_ext_dead,
+                    f_ext_follower_full=dv_full.structure.f_ext_follower,
                 )
 
             _, pull_struct = jax.vjp(_struct_res, q_nm1.structure, dv.structure)
@@ -1409,6 +1429,8 @@ class CoupledAeroelastic(BaseCoupledAeroelastic):
                 dv=dv.structure,
                 solve_dofs=solve_dofs,
                 approx_grads=approx_grads,
+                f_ext_dead_full=dv_full.structure.f_ext_dead,
+                f_ext_follower_full=dv_full.structure.f_ext_follower,
             )
             assert p_v_dot_res_p_f_ext_n is not None
             e_block = p_v_dot_res_p_f_ext_n[:, solve_dofs_arr]  # (n_solve, n_solve)

@@ -57,7 +57,7 @@ def build_reference_case(
     f_ext_aero_global = aero_sol.project_forcing_to_beam(
         i_ts=0,
         rmat=hg[:, :3, :3],
-        zeta_b0=inner.aero.zeta_b0,
+        zeta_b0=inner.aero.deflected_zeta_b0(inner.aero.cs_ang0),
         include_unsteady=False,
     )
     f_ext_aero_local = transform_nodal_vect(
@@ -158,6 +158,9 @@ def linearised_objective_gradient(
     :return: Primal value of the objective, and its gradient with respect to the design variables.
     """
     varphi = case.structure.varphi
+    struct_dv_full = system.get_design_variables(
+        case=case, grads_to_compute=None
+    ).structure
 
     def _objective(dv_: AeroelasticDesignVariables, z_: Any, varphi_: Array) -> Array:
         states, _ = system.aeroelastic_states_res_from_dv_varphi(
@@ -167,6 +170,8 @@ def linearised_objective_gradient(
             t=case.aero.t,
             i_ts=0,
             use_horseshoe=False,
+            f_ext_dead=struct_dv_full.f_ext_dead,
+            f_ext_follower=struct_dv_full.f_ext_follower,
         )
         return objective(states, dv_, z_)
 
